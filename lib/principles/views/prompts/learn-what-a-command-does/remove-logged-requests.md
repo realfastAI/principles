@@ -13,4 +13,10 @@ each request file the index does not name, which `show-logged-requests` counts a
 written before every kept session's file; with `--keep-sessions 0` every such file stays, since one may belong to a
 session still running.
 
-Its result lists what it deleted under `removed`; `wrote` is empty.
+With request logging on in the user's own settings, the host writes every project's requests to one user-level
+folder, and this command keeps only the sessions registered to this project there. It also removes each session
+there that no project's session-start hook registered, with its files, leaving any request the index does not name,
+and gives only their counts under `pruned`: `sessions`, `files` and `bytes`, never which, since they are other
+projects' sessions. It prunes nothing while any project's registry cannot be read.
+
+Its result lists what it deleted for this project under `removed`; `wrote` is empty.

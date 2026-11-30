@@ -3,8 +3,10 @@
 
 require_relative "command"
 require_relative "member_addition"
+require_relative "member_entry_changes"
 require_relative "plugin_member_addition"
 require_relative "../models/authored_locator"
+require_relative "../models/member_justification"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -17,23 +19,35 @@ module Principles
       # Each command and the method that runs it.
       COMMANDS = {
         "add-member" => :add_member, "move-member" => :move_member,
-        "change-member-role" => :change_member_role, "change-member-check" => :change_member_check,
-        "remove-member-check" => :remove_member_check, "remove-member" => :remove_member
+        "remove-member" => :remove_member
       }.freeze #: Hash[String, Symbol]
 
       # Each location option and the name the agent typed it as.
       LOCATION_OPTIONS = { "section" => "--section", "starting_at" => "--starting-at",
                            "ending_at" => "--ending-at", "query" => "--query" }.freeze #: Hash[String, String]
 
+      # The options beside --role that justify a new member, stored when given, in the order the map holds them.
+      JUSTIFYING_OPTIONS = %w[name reason].freeze #: Array[String]
+
       #: (String, String?, Hash[String, untyped]) -> untyped
       def call(command, id, options)
         naming_the_executable(rerun: ->(member) { rerun(command, id.to_s, member, options) }) do
-          method = COMMANDS[command] or unknown(command)
-          send(method, required_id(id), options)
+          run(command, id, options)
         end
       end
 
       private
+
+      # Runs command on principle id: a change to what a member's entry says of it in MemberEntryChanges, any other
+      # here.
+      #: (String, String?, Hash[String, untyped]) -> untyped
+      def run(command, id, options)
+        changes = MemberEntryChanges::COMMANDS.key?(command)
+        return handed(MemberEntryChanges).call(command, required_id(id), options) if changes
+
+        method = COMMANDS[command] or unknown(command)
+        send(method, required_id(id), options)
+      end
 
       # command as the agent ran it on principle id, with member in place of the member id it gave, and its options
       # as given, each quoted for a shell and named as the agent typed it: a location by LOCATION_OPTIONS, any other,
@@ -48,7 +62,7 @@ module Principles
 
       #: (String, Hash[String, untyped]) -> untyped
       def add_member(id, options)
-        return handed(PluginMemberAddition).add(id, options) if options.key?("plugin")
+        return handed(PluginMemberAddition).add(id, options, justified(options)) if options.key?("plugin")
 
         add_project_member(id, options)
       end
@@ -76,10 +90,19 @@ module Principles
         (opening ? member.merge("starting_at" => opening) : member).merge(played(options))
       end
 
-      # The part a new member plays, and the check that enforces it when one is named.
+      # The part a new member plays, with the name and reason that justify it, each when given, as a plugin member
+      # stores them too.
+      #: (Hash[String, untyped]) -> Hash[String, untyped]
+      def justified(options)
+        Models::MemberJustification.new(options.slice("name", "reason")).check
+        given = JUSTIFYING_OPTIONS.select { |field| options[field] }
+        { "role" => text(options["role"], "--role"), **given.to_h { [it, text(options[it], "--#{it}")] } }
+      end
+
+      # The part a project member plays, as justified, and the check that enforces it when one is named.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def played(options)
-        role = { "role" => text(options["role"], "--role") }
+        role = justified(options)
         options["check"] ? role.merge("check" => text(options["check"], "--check")) : role
       end
 
@@ -108,37 +131,6 @@ module Principles
       #: (Hash[String, untyped], Hash[String, untyped]) -> String
       def new_path(options, old)
         options["path"] ? text(options["path"], "--path") : old.fetch("path")
-      end
-
-      #: (String, Hash[String, untyped]) -> untyped
-      def change_member_role(id, options)
-        map = @principles.find(id)
-        target = Models::Member.new(map.member(text(options["member"], "MEMBER"))).id
-        role = text(options["role"], "--role")
-        write_map(map.changing_role(target, role)) do |printed|
-          map_result.role_changed(printed, member: target, role: role)
-        end
-      end
-
-      # Names the command that enforces a member, which the audit asks the agent to run.
-      #: (String, Hash[String, untyped]) -> untyped
-      def change_member_check(id, options)
-        map = @principles.find(id)
-        target = Models::Member.new(map.member(text(options["member"], "MEMBER"))).id
-        check = text(options["check"], "--check")
-        changed = map.changing_check(target, check)
-        hidden = Models::Member.new(changed.member(target)).check_hidden_characters
-        write_map(changed) { |printed| map_result.check_changed(printed, member: target, hidden: hidden) }
-      end
-
-      #: (String, Hash[String, untyped]) -> untyped
-      def remove_member_check(id, options)
-        map = @principles.find(id)
-        target = Models::Member.new(map.member(text(options["member"], "MEMBER"))).id
-        write_map(map.removing_check(target)) do |printed|
-          map_result.member_replaced(printed, done: "Removed the check of #{target}; the audit no longer asks for " \
-                                                    "its result.")
-        end
       end
 
       #: (String, Hash[String, untyped]) -> untyped

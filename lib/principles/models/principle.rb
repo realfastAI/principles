@@ -89,9 +89,7 @@ module Principles
 
       # Each member as this tool prints it: its id beside the fields shown gives it.
       #: () -> Array[Hash[String, untyped]]
-      def members_shown
-        @members.zip(shown.fetch("members")).map { |member, fields| { "id" => member.id }.merge(fields) }
-      end
+      def members_shown = @members.shown(shown.fetch("members"))
 
       # The map as its file holds it.
       #: () -> Hash[String, untyped]
@@ -146,7 +144,12 @@ module Principles
       end
 
       #: (String, String) -> Principle
-      def changing_role(member_id, role) = changing(member_id, "role" => role)
+      def changing_role(member_id, role) = saying(member_id, "role", role)
+
+      # This principle with member_id's entry giving value as field, one of the fields that say what the member is,
+      # never where: its role, its reason, or its name, which is for display only, so its id and key stay.
+      #: (String, String, String) -> Principle
+      def saying(member_id, field, value) = changing(member_id, field => value)
 
       # Names the command that enforces a member, which an audit asks the agent to run. This tool
       # stores it and never runs it.

@@ -11,9 +11,9 @@ module Principles
     # request shows of each, the template entry each starts with, and what they carry that the request explains.
     class AssessedMembers
       # What the request shows of each member.
-      SHOWN = %w[id role first_line last_line source check check_since_last_audit check_hidden_characters
-                 acknowledged_since_last_audit carried_forward open_finding_ids judge_because moved_from read_the_change
-                 changed_lines mapped_elsewhere].freeze #: Array[String]
+      SHOWN = %w[name id role reason carrier first_line last_line source check check_since_last_audit
+                 check_hidden_characters acknowledged_since_last_audit carried_forward open_finding_ids judge_because
+                 moved_from read_the_change changed_lines mapped_elsewhere].freeze #: Array[String]
 
       # reviewed_check_placeholders is the text a checked member's template prints in each field it may leave as
       # printed to give none, for a check reviewed before it runs; unchanged_check_placeholders, for one the
@@ -36,7 +36,7 @@ module Principles
 
       # What the request shows of a carried member no flag fires on: what names it and its check, whose result
       # the template still asks for, and of its carried assessment only its dates and flags.
-      COMPACT = %w[id role source check check_since_last_audit check_hidden_characters
+      COMPACT = %w[name id role reason carrier source check check_since_last_audit check_hidden_characters
                    carried_forward].freeze #: Array[String]
       # What a compact member shows of its carried assessment.
       CARRIED_COMPACTLY = %w[assessed_at observed_at observed_at_from_assessed_at evidence_changed

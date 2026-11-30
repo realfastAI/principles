@@ -8,3 +8,11 @@ capturing until it is relaunched, which `next_action` says.
 
 Before writing, it refuses with `request_logging_unguarded` while the folder exists without its `.gitignore`, and
 with `request_logging_not_ignored` while git does not ignore every file there.
+
+With `--for-user`, it undoes request logging turned on in the user's own Claude Code settings, which every session
+they start reads, from the Desktop app and IDEs too. It writes nothing there, since the file is the user's: it prints
+the file as `settings_file`, the entry that is request logging's alone under `remove_from_env`, and under
+`remove_if_added_for_this` the telemetry entries the user may also have set for telemetry of their own, which only they
+can say. It deletes no request of this project's, but prunes the user-level folder's sessions that no project
+registered, as `remove-logged-requests` does, giving only their counts under `pruned`. Every host started since the
+entries were added keeps capturing until it is relaunched.

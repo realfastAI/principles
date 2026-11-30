@@ -1,17 +1,20 @@
-Nothing keeps a project's principles held between audits: `principles` reports a changed member, but nothing in the
-project's guidance tells an agent to act on that report, so the drift waits until someone thinks to audit. This
-command shows the map of `sticking-to-your-principles`, the principle that does that keeping, with its description and
-an activation for all work. Run it to set principles up, once a first principle is mapped and audited. It writes
-nothing: no map, and none of the project's guidance. While `already_mapped` is false, `map_file` and `map` are the map the printed `add-member`
-creates, with the passage as its first member, so no map without members waits while the passage waits to be placed.
+Between audits, only a session with a `principles` hook checks a project's principles: the hook reports a changed
+member, but nothing in the project's guidance has every session act on that report, so the drift waits until
+someone thinks to audit. This command shows the map of `sticking-to-your-principles`, the principle that does that
+keeping, with its description and an activation for all work. Run it to set principles up, once a first principle
+is mapped and audited. It writes nothing: no map, and none of the project's guidance. While `already_mapped` is
+false, `map_file` and `map` are the map the printed `add-member` creates, with the passage as its first member, so no
+map without members waits while the passage waits to be placed.
 
 The first member need not be the passage. Any file or setting in the project that keeps the principles in front of
 the agent can be, such as a timer of the project's own, or the committed setting that enables the plugin for the team,
 its `enabledPlugins` line. This helps teammates only if they can install the plugin from a marketplace they can
 access. Map it with the other `add-member` the question prints, whose role names the step it runs
-and what starts it, a hook, a timer or a reader. A completed full audit's `next_action` offers this
-command until the map has a member, of any kind. A mapped member says only that the project names
-something to keep the principles held; this principle's audit judges whether it does. An owner who enables the
+and what starts it, a hook, a timer or a reader. Where `.claude/settings.json` enables the plugin,
+`enabled_in_project_settings` gives its `path` and the `starting_at` that locates its line, and the question says that
+mapping it writes only `.principles/`. A completed full audit's `set_up_offer` asks the user, and each session start
+repeats the ask, until the map has a member, of any kind. A mapped member says only that the project names
+something to check the principles between audits; this principle's audit judges whether it does. An owner who enables the
 plugin only at user scope has nothing in the project to map: the question says so, and names the two ways on, to
 commit the project-scope enablement and map its line, or to leave principles not set up for now.
 
@@ -47,7 +50,7 @@ passage's member carries no check, since a command stored in the map runs on eve
 
 `existing_principles` lists the project's other principles as `list-principles` does. While there are none,
 `next_action` leads to `list-candidate-files` to map the first, since this principle's first full audit has nothing
-to keep held yet. Once there are, it leads to that audit. In git, committing the map and the entry file is the
+to check yet. Once there are, it leads to that audit. In git, committing the map and the entry file is the
 passage member's baseline; outside git, that first full audit gives it one.
 
 Example:

@@ -11,13 +11,13 @@ module Principles
     # add-member --plugin: a member read from a plugin Claude Code installed, which the project maps but never edits.
     class PluginMemberAddition < Command
       # Maps the file options name in an installed plugin whole, pinning the version installed and the hash of its
-      # text, in principle id's map, which it starts when there is none.
-      #: (String, Hash[String, untyped]) -> untyped
-      def add(id, options)
+      # text, in principle id's map, which it starts when there is none, playing the part played gives.
+      #: (String, Hash[String, untyped], Hash[String, untyped]) -> untyped
+      def add(id, options, played)
         refuse_location(options)
         found = installed(options)
         started = !@principles.mapped?(id)
-        write_map(@principles.addable(id).adding(found.member(text(options["role"], "--role")))) do |printed|
+        write_map(@principles.addable(id).adding(found.member(played))) do |printed|
           added = map_result.plugin_member_added(printed, added: found.added)
           started ? added.merge(map_result.map_created(printed)) : added
         end

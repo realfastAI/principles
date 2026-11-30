@@ -16,9 +16,13 @@ baseline, so that line would repeat at every session, and is left out. Then a li
 a later release of principles wrote: this copy does not check its members, so none of them is counted, and the line says
 how to update. Then, while any principle awaits its first full audit, one line counting them, naming none, asks the
 agent to start one background subagent to follow `show-first-audit-brief`, tell the user, and relay its result. At
-resume and compact, when one may be running already, it gives the count alone and asks
-for no second one. Last, while any finding an audit deferred or accepted is open, the one line `list-open-findings
---short` prints, worded for the session's start, and short on resume, whose conversation holds the whole line already.
+resume and compact, when one may be running already, it gives the count alone and asks for no second one. Then, while a
+full audit has completed and nothing in the project has every session check the principles, at startup and clear
+one line counting the audited principles asks the agent to offer setting principles up in its first reply, with
+`show-meta-principle-passage` to run on a yes; at resume and compact it gives the count alone, asking nothing. It
+records no decline, and repeats until setup. Last, while any finding an audit deferred or accepted is open, the one line
+`list-open-findings --short` prints, worded for the session's start, and short on resume, whose conversation holds the
+whole line already.
 
 When the maps or members cannot be read, as `list-member-problems` would refuse, it prints instead the refusal's code
 and that command, whose refusal says why and how to repair it, and still exits 0. Stdin that cannot be read is read as

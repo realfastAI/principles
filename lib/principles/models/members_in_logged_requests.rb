@@ -7,6 +7,10 @@ require_relative "carrier_kind"
 require_relative "member"
 require_relative "member_text_as_sent"
 require_relative "misspelt_member_id"
+require_relative "request_channel"
+require_relative "request_kind"
+require_relative "request_time"
+require_relative "turn_position"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -56,18 +60,21 @@ module Principles
           seen.all? { inside_any?(it, deferred) } ? "present_but_not_loaded" : "present"
         end
 
-        # Where its lines were seen among matches, each place a request, path and segment, with the share of its lines
-        # there, the bytes of every occurrence of them, how many occurrences there are, and the byte offset of each in
-        # its string. holding gives the patterns each matched line holds.
-        #: (Array[Data::KeptLine], Hash[String, String?], Hash[String, Array[String]])
+        # Where its lines were seen among matches, in the order their requests were sent, each place a request, with
+        # what requests says of it by file, a path, segment and channel, with the share of its lines there, the bytes
+        # of every occurrence of them, how many occurrences there are, and the byte offset of each in its string.
+        # holding gives the patterns each matched line holds.
+        #: (Array[Data::KeptLine], Hash[String, Hash[String, String?]], Hash[String, Array[String]])
         #|   -> Array[Hash[String, untyped]]
-        def seen(matches, sources, holding)
-          found = matches.group_by(&:place)
-                         .transform_values { occurrences(it, holding) }
-          found.reject { |_, occurring| occurring.empty? }.map do |(request, path, segment), occurring|
-            { "request" => request, "query_source" => sources[request], "path" => path, "segment" => segment,
-              **measures(occurring) }
+        def seen(matches, requests, holding)
+          places = matches.group_by(&:place).filter_map do |(request, path, segment), kept|
+            occurring = occurrences(kept, holding)
+            next if occurring.empty?
+
+            { "request" => request, **about(requests.fetch(request, {})), "path" => path, "segment" => segment,
+              "channel" => RequestChannel.new(path, segment, role: kept.fetch(0).role).to_s, **measures(occurring) }
           end
+          in_sent_order(places)
         end
 
         # Its id, where it is now.
@@ -83,6 +90,22 @@ module Principles
         def move_placeholders = @mapped.move_placeholders
 
         private
+
+        # What a place says of the request it is in, from request as the scan labelled it: when it was sent, its
+        # query_source, its kind and, for a model turn, its turn position.
+        #: (Hash[String, String?]) -> Hash[String, String?]
+        def about(request)
+          sent = request.slice("request_at", "request_at_from")
+          { **sent, "query_source" => request["query_source"], "request_kind" => request["kind"] }
+            .merge(request.slice("turn_position"))
+        end
+
+        # places in the order their requests were sent, as RequestTime compares them, each keeping the order it was
+        # found in among those sent at the same time.
+        #: (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+        def in_sent_order(places)
+          places.each_with_index.sort_by { |place, found| [RequestTime.new(place["request_at"]), found] }.map(&:first)
+        end
 
         # Whether place, one of where it was seen, lies inside one of tools.
         #: (Hash[String, untyped], Array[[String, String]]) -> bool
@@ -151,7 +174,7 @@ module Principles
       # carrier it is.
       #: (Project, String, PrincipleMembers) { (Member) -> String } -> Array[Measured]
       def self.measured(project, principle, members, &name)
-        loads = project.member_loads(members)
+        loads = project.harness.member_loads(members)
         members.map do |member|
           Measured.new(principle:, member: name.call(member), mapped: member,
                        text: MemberTextAsSent.of(project, member.locator).to_s,
@@ -183,15 +206,21 @@ module Principles
       def patterns = [*@members.flat_map(&:lines), QUOTED].uniq
 
       # How many members have each status, every status counted, then each member with where it was seen, given the
-      # scan's requests, its matches and the tools it found deferred, how many requests the index gives no
-      # query_source, and which requests quote a logged request's path.
+      # scan's requests, each with its kind where its shape was read, its matches and the tools it found deferred, how
+      # many requests the index gives no query_source, which requests quote a logged request's path, and how many
+      # requests are of each kind, and how many model turns are at each turn position, in all and by query_source.
       #: (Array[Hash[String, String?]], Array[Data::KeptLine], Array[[String, String]])
       #|   -> { members_by_status: Hash[String, Integer], members: Array[Hash[String, untyped]], orphans: Integer,
-      #|        quoting_requests: Array[String] }
+      #|        quoting_requests: Array[String], requests_by_kind: Hash[String, Integer],
+      #|        model_turns_by_position: Hash[String, Integer],
+      #|        model_turns_by_query_source: Hash[String, Hash[String, Integer]] }
       def report(requests, matches, deferred)
         members = members_seen(requests, matches, deferred)
         { members_by_status: by_status(members), members: members, orphans: requests.count { it["query_source"].nil? },
-          quoting_requests: matches.select { QUOTING.match?(it.text) }.map(&:request).uniq.sort }
+          quoting_requests: matches.select { QUOTING.match?(it.text) }.map(&:request).uniq.sort,
+          requests_by_kind: RequestKind::NAMES.to_h { |kind| [kind, requests.count { it["kind"] == kind }] },
+          model_turns_by_position: TurnPosition.counted(requests),
+          model_turns_by_query_source: TurnPosition.counted_by_query_source(requests) }
       end
 
       private
@@ -214,13 +243,23 @@ module Principles
       #: (Array[Hash[String, String?]], Array[Data::KeptLine], Array[[String, String]])
       #|   -> Array[Hash[String, untyped]]
       def members_seen(requests, matches, deferred)
-        sources = requests.to_h { [it.fetch("file").to_s, it["query_source"]] }
+        by_file = requests.to_h { [it.fetch("file").to_s, with_request_at(it)] }
         holding = patterns_held(matches)
         @members.map do |member|
-          seen = member.seen(matches, sources, holding)
+          seen = member.seen(matches, by_file, holding)
           { "principle" => member.principle, "member" => member.member, **moved_to(member),
             "status" => member.status(seen, deferred), "seen" => seen }
         end
+      end
+
+      # request with when it was sent, in UTC, from its index line's timestamp, or nil for none; a request with no
+      # index line takes when its file was written, and says so, since a file is written after its request is sent.
+      #: (Hash[String, String?]) -> Hash[String, String?]
+      def with_request_at(request)
+        written = request["written_at"]
+        return request.merge("request_at" => RequestTime.new(request["timestamp"]).utc) unless written
+
+        request.merge("request_at" => RequestTime.new(written).utc, "request_at_from" => "file_written")
       end
 
       # Where member is now, as its id, once a move has left its key naming where it was; nothing while they agree.

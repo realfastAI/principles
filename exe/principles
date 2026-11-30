@@ -27,4 +27,4 @@ if ARGV == ["report-after-commit"]
 end
 
 require_relative "../lib/principles"
-exit Principles::CLI.run(ARGV)
+exit Principles::CLI.run(ARGV, launch: Principles::Launch.of_this_process)

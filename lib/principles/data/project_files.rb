@@ -22,6 +22,21 @@ module Principles
         @root = File.realpath(root) #: String
       end
 
+      # absolute's path inside the project, as a hook names the file a call edits, or nil when it is not a full path
+      # into the project. The folder it is in, or the nearest one there, is resolved, so a root spelled through a link
+      # matches, and a file not written yet has a place.
+      #: (String) -> String?
+      def path_in_project(absolute)
+        return nil unless absolute.start_with?("/")
+
+        folder = File.dirname(absolute)
+        folder = File.dirname(folder) until File.directory?(folder)
+        resolved = File.join(File.realpath(folder), absolute.delete_prefix(folder))
+        resolved.start_with?("#{@root}/") ? resolved.delete_prefix("#{@root}/") : nil
+      rescue SystemCallError
+        nil
+      end
+
       # A project file's text, refused unless it is a readable UTF-8 file inside the project.
       # Models::MemberFile finds a member's place in it.
       #: (String) -> String

@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "../models/evidence_lines_since"
 require_relative "../models/feature"
 require_relative "../models/members_in_logged_requests"
+require_relative "../models/turn_position"
 require_relative "../models/loading_decision"
 require_relative "../models/other_principles"
 require_relative "../models/prior_decision_fields"
@@ -133,7 +134,7 @@ module Principles
       # where a member's part asks, its text now.
       #: (Models::Principle) -> Array[String]
       def package_parts_mapped(map)
-        hooks = @project.hook_commands(Models::HookCommands::ON_EVERY_HOST)
+        hooks = @project.harness.hook_commands(Models::HookCommands::ON_EVERY_HOST)
         map.members.package_parts(hooks) { |member| @project.member_text(member.locator) }
       end
 

@@ -1,0 +1,13 @@
+Run by a PreToolUse hook on Edit and Write, not by the agent: an agent edits a skill, a rule or an instruction file by
+habit, without reading that kind's practices, so the first such edit in a session is stopped once and pointed at the
+page. A hook's added context reaches the agent only after the tool has run, but a denial's reason reaches it before
+it retries, so this denies rather than adds. It reads the hook's JSON on stdin and always exits 0.
+
+When the file is in the project and of a carrier kind a host loads by itself, `instructions`, `rule`, `skill`,
+`subagent` or `hook_configuration`, and this session has not been pointed at that kind yet, it prints the hook's JSON
+with `hookSpecificOutput.permissionDecision` `deny` and a `permissionDecisionReason` naming `show-carrier-practices
+KIND` and asking for the same edit again. It leaves an empty marker for that session and kind under
+`principles-carrier-pages` in the temporary folder, outside the project, so the retry and every later edit of that
+kind go through, and a new session asks again. Any other call, input it cannot read, and a folder it cannot write
+print nothing, and the edit goes through. A script a hook runs is not recognised here, since the path alone does not
+show it.

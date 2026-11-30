@@ -14,10 +14,13 @@ module Principles
     # files, the one passage any of them would take, and the commands that map the passage once the agent has placed
     # it with the user.
     class MetaPrincipleResult
+      # The placeholders each printed add-member leaves for the name and reason that justify its member.
+      JUSTIFYING = "--name NAME --reason REASON" #: String
+
       # How the printed add-member commands map the passage: heading is the passage's heading, which they name as
       # its member's section, beside role, the role they give that member; step_role is the role they give a
       # passage the project has that carries one of the passage's steps, and place_role the one they give any other
-      # place that keeps the principles held, such as a timer or a settings line.
+      # place that has the principles checked, such as a timer or a settings line.
       class PassageMapping
         #: String
         attr_reader :heading, :role, :step_role, :place_role
@@ -76,12 +79,15 @@ module Principles
       # Where the passage can go, as the agent places it from: how this run was started and whether the plugin's
       # session-start hook runs in this session, each root entry file's facts, and the passage.
       class Placement
+        # enabled_in_project_settings is the project settings line that enables the plugin, by path and starting_at.
         #: (runs_from: String, session_start_hook_in_this_session: bool, entry_files: Array[Hash[String, untyped]],
-        #|  passage: Passage) -> void
-        def initialize(runs_from:, session_start_hook_in_this_session:, entry_files:, passage:)
+        #|  passage: Passage, ?enabled_in_project_settings: Hash[String, String]?) -> void
+        def initialize(runs_from:, session_start_hook_in_this_session:, entry_files:, passage:,
+                       enabled_in_project_settings: nil)
           @fields = { "runs_from" => runs_from,
                       "session_start_hook_in_this_session" => session_start_hook_in_this_session,
-                      "entry_files" => entry_files, "passage" => passage.to_h }.freeze #: Hash[String, untyped]
+                      "entry_files" => entry_files, "passage" => passage.to_h,
+                      "enabled_in_project_settings" => enabled_in_project_settings }.freeze #: Hash[String, untyped]
           @passage = passage
           freeze
         end
@@ -92,6 +98,10 @@ module Principles
         # The passage's estimated size, which loads in every session that loads the entry file it goes in.
         #: () -> Integer
         def estimated_tokens = @passage.estimated_tokens
+
+        # The project settings line that enables the plugin, or nil.
+        #: () -> Hash[String, String]?
+        def enabling_line = @fields.fetch("enabled_in_project_settings")
 
         # Whether the plugin's hooks report in this session, so its hook entries need no offer.
         #: () -> bool
@@ -129,7 +139,7 @@ module Principles
           "map" => principle.map, **map_in_project.to_h, **placement.to_h,
           **hook_setup(placement, mapped: map_in_project.already_mapped || existing_principles.any?),
           "existing_principles" => existing_principles,
-          "question" => map_in_project.set_up ? steps_lacking(principle, placement) : question(principle.id),
+          "question" => map_in_project.set_up ? steps_lacking(principle, placement) : question(principle.id, placement),
           "answer_with" => add_member(principle.id), "next_action" => next_action(principle.id, existing_principles) }
       end
 
@@ -146,10 +156,23 @@ module Principles
 
       # What to agree with the user and place, with the command that maps a passage the project has in a step's
       # place, and the one that maps the passage once it is placed.
-      #: (String) -> String
-      def question(id)
-        Prompts.text("set-principles-up/place-the-passage-with-the-user",
-                     command: add_member(id), existing: add_existing(id), any_place: add_place(id))
+      #: (String, Placement) -> String
+      def question(id, placement)
+        place = Prompts.text("set-principles-up/place-the-passage-with-the-user",
+                             command: add_member(id), existing: add_existing(id), any_place: add_place(id),
+                             why: Prompts.text("set-principles-up/why-set-principles-up"))
+        line = placement.enabling_line or return place
+
+        "#{Prompts.text("set-principles-up/map-the-enabling-line-at-no-edit",
+                        path: line.fetch("path"), command: add_enabling_line(id, line))}\n\n#{place}"
+      end
+
+      # The add-member that maps the project settings line enabling the plugin, located by its literal opening.
+      #: (String, Hash[String, String]) -> String
+      def add_enabling_line(id, line)
+        @invocation.in_project("add-member", id, line.fetch("path"),
+                               options: ["--starting-at", line.fetch("starting_at"), "--role", @mapping.place_role,
+                                         *JUSTIFYING.split])
       end
 
       # Each mapped member's place and role, and which keeping step each lacks, with the passage as one way to add a
@@ -162,23 +185,25 @@ module Principles
                      estimated_tokens: placement.estimated_tokens.to_s)
       end
 
-      # The add-member that maps any other place that keeps the principles held, by its path and a role naming the
+      # The add-member that maps any other place that has the principles checked, by its path and a role naming the
       # step it runs and what starts it.
       #: (String) -> String
       def add_place(id)
-        @invocation.in_project("add-member", id, usage: "PATH --role \"#{@mapping.place_role}\"")
+        @invocation.in_project("add-member", id, usage: "PATH --role \"#{@mapping.place_role}\" #{JUSTIFYING}")
       end
 
       # The add-member that maps a passage the project already has, which carries one of the passage's steps.
       #: (String) -> String
       def add_existing(id)
-        @invocation.in_project("add-member", id, usage: "PATH --section \"HEADING\" --role \"#{@mapping.step_role}\"")
+        @invocation.in_project("add-member", id,
+                               usage: "PATH --section \"HEADING\" --role \"#{@mapping.step_role}\" #{JUSTIFYING}")
       end
 
       #: (String) -> String
       def add_member(id)
         @invocation.in_project("add-member", id,
-                               usage: "ENTRY_FILE --section \"#{@mapping.heading}\" --role \"#{@mapping.role}\"")
+                               usage: "ENTRY_FILE --section \"#{@mapping.heading}\" --role \"#{@mapping.role}\" " \
+                                      "#{JUSTIFYING}")
       end
 
       # What follows placing the passage: committing it, which outside git is not the member's baseline, and the

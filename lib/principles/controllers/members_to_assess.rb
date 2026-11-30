@@ -54,7 +54,10 @@ module Principles
         map = audit.map
         carried = carried_assessments(audit)
         elsewhere = elsewhere(map, current)
-        members = map.members_shown.map { |fields| member_listed(fields, carried, elsewhere, current) }
+        kinds = member_loads(map).transform_values { it.carrier_kind.name }
+        members = map.members_shown.map do |fields|
+          justified(fields, kinds).merge(member_listed(fields, carried, elsewhere, current))
+        end
         Listing.new(members: members, open_findings_elsewhere: elsewhere_listed(elsewhere, current))
       end
 
@@ -70,6 +73,13 @@ module Principles
         judged = carried(member, carried, elsewhere)
         located(member, current).merge(checked(member), acknowledged(fields), judged,
                                        changed_since(fields, judged, current), shared_lines(member, elsewhere))
+      end
+
+      # What a member's entry says justifies it, led by its name, which output shows first, and its reason, null
+      # when it has none, for the audit to ask for, beside the kind of carrier its file is, the fact it is judged on.
+      #: (Hash[String, untyped], Hash[String, String]) -> Hash[String, untyped]
+      def justified(fields, kinds)
+        { **fields.slice("name"), "reason" => fields["reason"], "carrier" => kinds.fetch(fields.fetch("id")) }
       end
 
       # Each finding elsewhere names, once, with each evidence item's lines beside this audit's members, where current

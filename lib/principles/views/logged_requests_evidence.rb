@@ -3,6 +3,7 @@
 
 require_relative "invocation"
 require_relative "logged_request_status_meanings"
+require_relative "members_in_logged_requests_result"
 require_relative "prompts"
 require_relative "request_part"
 
@@ -32,15 +33,29 @@ module Principles
       end
 
       # The request's part saying how far each judged member's text reached the captured requests, as reach gives it,
-      # with the command that shows where in the requests one member was seen, its key as KEY, what each status
-      # means, and the question that asks the agent to weigh it.
+      # with how its model turns' positions were told and what a continuation holds, the command that shows where in
+      # the requests one member was seen, its key as KEY, what each status means, and the question that asks the agent
+      # to weigh it.
       #: (Hash[String, untyped]) -> RequestPart
       def reached(reach)
         detail = @invocation.in_project("show-members-in-logged-requests", options: ["--member", "KEY"])
         weigh = Prompts.text("assess-every-member/weigh-what-reached-the-context")
-        shown = reach.merge("detail_with" => detail, "status_meanings" => LoggedRequestStatusMeanings.new.to_h,
+        shown = reach.merge(asked_about(reach.fetch("seen_only_as_read", [])))
+        shown = shown.merge("position_heuristic" => MembersInLoggedRequestsResult::POSITION_HEURISTIC,
+                            "what_a_continuation_holds" => MembersInLoggedRequestsResult.what_a_continuation_holds,
+                            "detail_with" => detail, "status_meanings" => LoggedRequestStatusMeanings.new.to_h,
                             "weigh" => weigh)
         RequestPart.new(shown: { PART => shown }, slots: {})
+      end
+
+      # The member keys in read, each seen only where the agent read, sent or quoted it, under the one question whether
+      # the host loads them; nothing while there is none.
+      #: (Array[String]) -> Hash[String, untyped]
+      def asked_about(read)
+        return {} if read.empty?
+
+        question = Prompts.text("assess-every-member/ask-whether-a-member-seen-only-as-read-is-loaded")
+        { "seen_only_as_read" => { "members" => read, "question" => question } }
       end
 
       # The request's part, by its name alone, for a read of the request that prints none of it, so the captured

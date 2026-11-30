@@ -1,11 +1,11 @@
-Gives your answer, filled from its template, to the request its `request_id` names; a REQUEST_ID you give must
-match. Pass a JSON FILE kept out of git with `--file FILE`; `--file -` reads stdin. This tool writes audit records
-at `.principles/audits/ID.json`, never member guidance. In a full audit, make each fix after the assessment is accepted
-and before you submit the correction that reports it; earlier fixes cause `stale_request` before an assessment's shape
+Gives your answer, filled from its template, to the request its `request_id` names; a REQUEST_ID you give must match.
+Pass a JSON FILE kept out of git with `--file FILE`; `--file -` reads stdin. This tool writes audit records at
+`.principles/audits/ID.json`, never member guidance. In a full audit, make each fix after the assessment is accepted and
+before you submit the correction that reports it; earlier fixes cause `stale_request` before an assessment's shape
 check. A completed full audit or acknowledgement after an assessment/correction request causes
-`audit_completed_since_request`, protecting the newer record and its findings: run `list-open-findings ID`, then start
-again. Keep `basis` unchanged; `last_completed_revision` identifies its preceding record. An identical completed-answer
-retry writes nothing; an assessment whose correction completed is refused.
+`audit_completed_since_request`: run `list-open-findings ID`, then start again. Keep `basis` unchanged;
+`last_completed_revision` identifies its preceding record. An identical completed-answer retry writes nothing; an
+assessment whose correction completed is refused. `set_up_offer`: ask the user `ask_the_user`; on a yes, run `on_yes`.
 
 After prior request checks, a Git-based assessment/correction expires at a committed current-ID map gap on captured
 HEAD's first-parent line (`stale_request`), even after identical recreation; start anew. Unrelated commits are allowed.

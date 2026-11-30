@@ -20,7 +20,7 @@ module Principles
       # The placeholders each printed command leaves for the agent to fill.
       ADD_MEMBER_USAGE = "PATH [--section \"Exact heading text\"] [--starting-at \"text that occurs once\" " \
                          "[--ending-at \"text occurring once after the opening\"]] [--query '$.description'] " \
-                         "--role \"The part it plays\""
+                         "--role \"The part it plays\" --name NAME --reason REASON"
 
       CREATED = "Which files or Markdown sections reinforce this principle? Add each one with the part it plays, " \
                 "for example: states the principle, lists the checks, records settled terms, reminds on a timer, " \
@@ -145,11 +145,12 @@ module Principles
                  start_audit(principle.id), shown: shown)
       end
 
-      # change-member-role: the member's id and its new role, the one part that changed, never the whole map, which
-      # cost 7.9 KB on a 17-member principle.
-      #: (PrintedPrinciple, member: String, role: String) -> Hash[String, untyped]
-      def role_changed(principle, member:, role:)
-        member_replaced(principle, done: "Changed its role.", shown: { "member" => { "id" => member, "role" => role } })
+      # change-member-role, -name or -reason: the member's id, which commands still take, and the field it
+      # changed, the one part that changed, never the whole map, which cost 7.9 KB on a 17-member principle.
+      #: (PrintedPrinciple, member: String, field: String, value: String) -> Hash[String, untyped]
+      def entry_changed(principle, member:, field:, value:)
+        member_replaced(principle, done: "Changed its #{field}.",
+                                   shown: { "member" => { "id" => member, field => value } })
       end
 
       # remove-member: the id removed and how many members are left, never the whole map left, which cost 7.9 KB on

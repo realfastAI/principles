@@ -11,6 +11,7 @@ require_relative "member_state"
 require_relative "locate_refusal"
 require_relative "mapped_baseline"
 require_relative "member_entry"
+require_relative "member_snapshots"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -118,7 +119,7 @@ module Principles
         map = project.principles.find(id)
         members = map.members
         mapping = PrincipleMappingHistory.load_if_linked(current: map, project: project)
-        now = project.current_by_key(members)
+        now = MemberSnapshots.hashes_by_key(project, members)
         new(members: members, now: now, baselines: Baselines.of(project, members, mapping: mapping),
             sources: plugin_sources(project, members, now))
       rescue Error => e

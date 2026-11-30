@@ -6,16 +6,24 @@ require_relative "version"
 require_relative "data/running_version"
 require_relative "data/principles_on_path"
 require_relative "data/tools_on_path"
+require_relative "controllers/command"
 require_relative "controllers/running_tool"
 
 module Principles
-  # This process as its entry point launched it: the executable that entry point names itself by, the file it was
-  # launched as, PATH, the folder it started in and its temporary folder, read here so that no layer reads them. It
-  # gives every controller the same RunningTool.
+  # This process as its entry point launched it: the executable that entry point names itself by, the Gemfile bundler
+  # runs it under, the file it was launched as, PATH, the folder it started in and its temporary folder, read here so
+  # that no layer reads them. It gives every controller the same RunningTool.
   class Launch
-    #: (String) -> void
-    def initialize(executable)
+    # This process as exe/principles launched it, under bundle exec or not: a BUNDLE_GEMFILE left set with no
+    # bundler loaded is not a run under bundler. Only the entry point asks, so a run in process keeps its own.
+    #: () -> Launch
+    def self.of_this_process = new(bundle_gemfile: (ENV.fetch("BUNDLE_GEMFILE", nil) if defined?(::Bundler)))
+
+    # bundle_gemfile is the Gemfile bundler runs this process under, or nil when it runs without bundler.
+    #: (?String, ?bundle_gemfile: String?) -> void
+    def initialize(executable = Controllers::Command::INVOCATION, bundle_gemfile: nil)
       @executable = executable
+      @bundle_gemfile = bundle_gemfile
       freeze
     end
 
@@ -25,7 +33,8 @@ module Principles
     def running_tool
       Controllers::RunningTool.new(executable: @executable, version: -> { running_version }, on_path: path_says,
                                    folders: Controllers::RunningTool::Folders.new(cwd: started_in,
-                                                                                  temp_directory: Dir.tmpdir))
+                                                                                  temp_directory: Dir.tmpdir),
+                                   bundle_gemfile: @bundle_gemfile)
     end
 
     private

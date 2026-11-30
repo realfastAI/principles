@@ -58,8 +58,16 @@ module Principles
         runs_from = @tool.runs_from
         Views::MetaPrincipleResult::Placement.new(
           runs_from: runs_from.to_s, session_start_hook_in_this_session: runs_from.session_start_hook_in_this_session?,
-          entry_files: @project.entry_files.to_a, passage: passage(view)
+          entry_files: @project.entry_files.to_a, passage: passage(view),
+          enabled_in_project_settings: enabling_line
         )
+      end
+
+      # The project settings line enabling the plugin, by its path and literal opening, or nil.
+      #: () -> Hash[String, String]?
+      def enabling_line
+        line = @project.harness.plugin_enabled_in_project_settings or return nil
+        { "path" => line.path, "starting_at" => line.starting_at }
       end
 
       # The view of show-meta-principle-passage's result, with how its printed commands map the passage.
@@ -69,7 +77,7 @@ module Principles
       end
 
       # The passage member's heading and role, the role of a passage the project has that carries one of its steps,
-      # and the role of any other place that keeps the principles held.
+      # and the role of any other place that has the principles checked.
       #: () -> Views::MetaPrincipleResult::PassageMapping
       def passage_mapping
         Views::MetaPrincipleResult::PassageMapping.new(heading: Models::MetaPrinciple::PASSAGE_HEADING,

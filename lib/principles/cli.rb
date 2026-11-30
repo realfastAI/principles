@@ -20,20 +20,19 @@ module Principles
 
     # Runs one invocation and returns its exit status: 0 for a result, 1 for a refusal, 2 for a usage error, and 3
     # when list-member-problems --short finds a member an audit assessed changed, or 4 when it finds only edits to
-    # members no audit has assessed. executable is the command every printed command
-    # names: the entry point says how it is run.
-    #: (Array[String], ?IO, ?IO, ?IO, ?executable: String) -> Integer
-    def self.run(argv, stdout = $stdout, stderr = $stderr, stdin = $stdin,
-                 executable: Controllers::Command::INVOCATION)
-      new(stdout, stderr, stdin, executable: executable).run(argv)
+    # members no audit has assessed. launch is how the entry point launched this run: the command every printed
+    # command names, and the Gemfile bundler runs it under, if any.
+    #: (Array[String], ?IO, ?IO, ?IO, ?launch: Launch) -> Integer
+    def self.run(argv, stdout = $stdout, stderr = $stderr, stdin = $stdin, launch: Launch.new)
+      new(stdout, stderr, stdin, launch:).run(argv)
     end
 
-    #: (IO, IO, IO, executable: String) -> void
-    def initialize(stdout, stderr, stdin, executable:)
+    #: (IO, IO, IO, launch: Launch) -> void
+    def initialize(stdout, stderr, stdin, launch:)
       @stdout = stdout
       @stderr = stderr
       @stdin = stdin
-      @executable = executable
+      @launch = launch
     end
 
     #: (Array[String]) -> Integer
@@ -152,7 +151,7 @@ module Principles
 
     # This run of the tool, as its entry point launched it.
     #: () -> Controllers::RunningTool
-    def running_tool = Launch.new(@executable).running_tool
+    def running_tool = @launch.running_tool
 
     # The version of this tool that is running, as --version prints it.
     #: () -> String

@@ -6,14 +6,12 @@ require_relative "../data/project_root"
 require_relative "../data/principles_store"
 require_relative "../data/repository"
 require_relative "../data/claude_code_home"
+require_relative "../data/user_request_logging_folder"
 require_relative "candidate_inventory"
 require_relative "entry_files"
 require_relative "member"
 require_relative "member_file"
-require_relative "hook_commands"
-require_relative "loaded_files"
 require_relative "located_text"
-require_relative "member_loads"
 require_relative "member_lines"
 require_relative "mapped_principles"
 require_relative "member_snapshots"
@@ -25,9 +23,12 @@ require_relative "principles_folder_move"
 require_relative "sent_answer"
 require_relative "guidance_search_paths"
 require_relative "request_logging"
+require_relative "session_registry"
+require_relative "user_settings_entries"
 require_relative "survey_search_paths"
 require_relative "installed_plugins"
 require_relative "plugin_reference"
+require_relative "project_harness"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -46,12 +47,13 @@ module Principles
       def self.at(root)
         files = Data::ProjectFiles.new(root)
         new(files: files, store: Data::PrinciplesStore.at(files.root), repository: Data::Repository.new(files.root),
-            claude_code: Data::ClaudeCodeHome.from_environment)
+            claude_code: Data::ClaudeCodeHome.from_environment,
+            user_request_logging: Data::UserRequestLoggingFolder.from_environment)
       end
 
       #: (files: Data::ProjectFiles, store: Data::PrinciplesStore, repository: Data::Repository,
-      #|  claude_code: Data::ClaudeCodeHome) -> void
-      def initialize(files:, store:, repository:, claude_code:)
+      #|  claude_code: Data::ClaudeCodeHome, user_request_logging: Data::UserRequestLoggingFolder) -> void
+      def initialize(files:, store:, repository:, claude_code:, user_request_logging:)
         @files = files
         @maps = store.maps #: Data::MapFiles
         @audits = store.audits #: Data::AuditFiles
@@ -59,6 +61,7 @@ module Principles
         @guidance_search_paths = store.guidance_search_paths #: Data::GuidanceSearchPathsFile
         @request_logging = store.request_logging #: Data::RequestLoggingFolder
         @claude_code = claude_code
+        @user_request_logging = user_request_logging
         @history = nil #: ProjectHistory?
         @principle_histories = {} #: Hash[[String, PrincipleMappingHistory?], PrincipleHistory]
       end
@@ -89,9 +92,16 @@ module Principles
 
       # The requests the host sent, captured into a folder git must ignore.
       #: () -> RequestLogging
-      def request_logging = RequestLogging.new(@request_logging, @files)
+      def request_logging
+        RequestLogging.new(@request_logging, @files, registry: SessionRegistry.new(@user_request_logging, @repository),
+                                                     user_folder: @user_request_logging)
+      end
 
       # The plugins Claude Code installed that a session in the project loads, as installed for its main checkout.
+      # The entries in the user's own settings that turn request logging on for every session they start.
+      #: () -> UserSettingsEntries
+      def user_settings_entries = UserSettingsEntries.new(@claude_code, @user_request_logging)
+
       #: () -> InstalledPlugins
       def installed_plugins = InstalledPlugins.new(@claude_code, main_checkout: @repository.main_checkout_root)
 
@@ -178,16 +188,6 @@ module Principles
         @files.file?(OLDER_STATE) ? [OLDER_STATE] : []
       end
 
-      # Each member's hash now by key, or the refusal that says why its text cannot be found or read.
-      #: (PrincipleMembers) -> Hash[String, untyped]
-      def current_by_key(members)
-        members.to_h do |member|
-          [member.key, located_text(member.locator).sha256]
-        rescue Error => e
-          [member.key, e.payload]
-        end
-      end
-
       # A member's text now and how fresh it is, which the block says from its hash. A member whose place
       # in its file is gone is locator_lost; one whose file cannot be read is unavailable. Both keep the
       # refusal. A plugin member no installed plugin gives, for any reason, is plugin_unresolved with that reason, a
@@ -204,20 +204,9 @@ module Principles
         { "freshness" => LocateRefusal.new(e.payload).member_state, "error" => e.payload }
       end
 
-      # Each member's MemberLoads by id: when each host loads it into context, with the size of what loads, and
-      # the project hooks whose commands name its file, read once for them all unless the caller already read them.
-      #: (PrincipleMembers, ?HookCommands) -> Hash[String, MemberLoads]
-      def member_loads(members, hooks = hook_commands)
-        members.to_h { |member| [member.id, MemberLoads.read(@files, member.locator, hooks: hooks)] }
-      end
-
-      # The files members load, each read whole once, with the project's hooks as hooks read them.
-      #: (PrincipleMembers, HookCommands) -> LoadedFiles
-      def loaded_files(members, hooks) = LoadedFiles.read(@files, members, hooks: hooks)
-
-      # The command hooks in each of paths present, the project settings files unless others are given.
-      #: (?Array[String]) -> HookCommands
-      def hook_commands(paths = HookCommands::SETTINGS) = HookCommands.read(@files, paths)
+      # What a host's harness reads from the project's files.
+      #: () -> ProjectHarness
+      def harness = ProjectHarness.new(@files)
 
       # The root entry files every session of a host loads, whether one links the other and which git does not
       # track.

@@ -1,10 +1,10 @@
 Shows each member of principle ID, where its text is now and whether it changed since the last audit. Audit when a
 member is changed, unassessed, locator_lost or unavailable. A member that is locator_lost or unavailable carries
-`repair_with`: a `move-member` with its `NEW_PATH`, `HEADING` or `QUERY` to fill in, for a section or passage a
-second `move-member` for text moved into another file, and a `remove-member`. Run the one that fits;
-`next_action` names those members. A member from an installed plugin carries `source`, with `read_only: true`;
-one no installed plugin gives is `plugin_unresolved`, with its `reason` and no `repair_with`. `--member MEMBER_ID`
-prints that member alone, its `last_assessment` and any `last_acknowledgement` since; an unknown id is `unknown_member`.
+`repair_with`: a `move-member` with its `NEW_PATH`, `HEADING` or `QUERY` to fill in, for a section or passage a second
+`move-member` for text moved into another file, and a `remove-member`. Run the one that fits; `next_action` names those
+members. A member from an installed plugin carries `source`, with `read_only: true`; one no installed plugin gives is
+`plugin_unresolved`, with its `reason` and no `repair_with`. `--member MEMBER_ID` prints that member alone, its
+`last_assessment` and any `last_acknowledgement` since; an unknown id is `unknown_member`. A `name` leads its member.
 
 `--loads` adds each member's `loads` and the rest below. Each member's `loads` says, for each host this tool derives,
 when that host loads the member's file into the agent's context. Only `claude_code` is derived; Codex is not yet.

@@ -27,17 +27,20 @@ The location flags narrow the member; omit them for a whole file. Give both to t
   its `key:` line and the indented or list lines after it. So respelling the key counts as a change,
   as does editing its value. A query takes no other location flag.
 
-`--check COMMAND` names the command that enforces this member, such as the build task that fails on a broken rule.
+A new member needs `--name NAME`, its intent shown first in output, never a lookup key, and `--reason REASON`,
+why its carrier puts the principle in context only when its work is in hand, ending in what would show it false by
+host channel or `seen_only_as_read`; else `unjustified_member`. `format_raised` says if they raise the map to format 5.
+
+`--check COMMAND` names the command that enforces this member, such as a build task that fails on a broken rule.
 Each audit asks you to run it and report its exit status. A check passes when it exits 0 and fails on any other exit
-status. The first audit after a check is added or changed asks for it to be reviewed before it runs. This tool
-stores the command and never runs it. Change it later with `change-member-check`.
+status. It is reviewed first once added or changed. This tool stores the command and never runs it. Change it later
+with `change-member-check`.
 
 If the keeping principle's map was removed, commit that removal before its first add-member recreates it.
 `map_removal_not_committed` refuses while its map is at committed HEAD, `git_history_unavailable` when unverifiable.
 
-When one or two members are mapped and this copy knows no full audit has completed, that reminder asks whether
-every carrier is included and whether a member belongs to another principle. This is a question, not a minimum
-map size or a merge decision; unreadable/newer audit state does not count as known absence.
+While one or two members are mapped and no full audit is known to have completed, that reminder asks whether every
+carrier is included and whether a member belongs to another principle: a question, not a minimum size or a merge.
 
 `added.new_loading_scope` appears when this member has known literal loading-scope qualifiers not already mapped,
 and at least one prior known scope differs. `scope` and `already_mapped` (grouped `member_ids`) show the new and
@@ -61,17 +64,13 @@ principles; location alone does not decide. Unreadable or unknown audit or membe
 least two thirds of `members_in_either`. Either asks whether each should hold only the passages that carry it
 (move-member) or they are one principle: add one map's members to the other, then remove-principle.
 
-When the new member shares a line with members already mapped, `added` names them, so you see that one edit there
-will show as a change to each: `overlaps` lists those in this principle, and `mapped_elsewhere` those in other
-principles, each with its principle, its id, its role there and its `first_line` and `last_line`, which this page
-does not otherwise show; one mapped through a symbolic link to the same file is listed under the path it was mapped
-by. Check that the role you gave fits beside theirs. A member spanning exactly the new member's lines is marked too:
-in this principle by `same_lines_as`, listing those of `overlaps`, and in another by `"same_lines": true` on its
-`mapped_elsewhere` entry. Equal lines may still differ within a line, so decide whether they are one member mapped
-twice under different ids, and keep one, or two meant to share those lines, and say why in the role. A
-`mapped_elsewhere` entry whose lines include all of the new member's gives `"spans_these_lines": true`, and one whose
-lines all lie within the new member's gives `"within_these_lines": true`; one sharing only some is marked neither way.
-Every edit to the held member's text is an edit to the holding one, and an edit outside the shared lines reaches only
-the holding one. These are lines, not text: where two share a first or last line, a passage can start or end partway
-through it, so the question asks you to check the text there, unless the holding member is a whole file, which holds
-every line's text. Each field is listed only when there are some.
+When the new member shares a line with members already mapped, `added` names them, since one edit there shows as a
+change to each: `overlaps` lists those in this principle, and `mapped_elsewhere` those in other principles, each with
+its principle, its id, its role there and its `first_line` and `last_line`, a linked file's under the path it was
+mapped by. Check that your role fits beside theirs. A member spanning exactly the new member's lines is marked: in
+this principle by `same_lines_as`, in another by `"same_lines": true`. Equal lines may still differ within a line, so
+decide whether they are one member mapped twice, and keep one, or two meant to share those lines, and say why in the
+role. A `mapped_elsewhere` entry holding all the new member's lines gives `"spans_these_lines": true`, and one lying
+within them `"within_these_lines": true`. An edit to the held text edits the holder; one outside the shared lines
+reaches only the holder. Where two share a first or last line, a passage can start or end partway through it, so the
+question asks you to check the text there, unless the holder is a whole file. Each field is listed only when there are some.

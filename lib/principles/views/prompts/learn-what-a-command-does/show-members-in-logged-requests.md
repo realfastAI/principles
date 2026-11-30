@@ -14,18 +14,31 @@ installing it, then run the command again.
 It opens with `members_by_status`, how many members have each status, every status named. Then it prints
 `members`, one entry per mapped member: its `principle`, its `member` key, then, for a member moved since it was
 mapped, its `id`, where it is now, since its key names where it was, then its `status`, the `seen_in` requests that
-held its lines, its `most_bytes` in one, and the `segments` it was seen in. That stays within a tool result however
+held its lines, `channels`, how many of them held it by each `channel` below, its `most_bytes` in one, and the
+`segments` it was seen in. That stays within a tool result however
 many requests are logged. `--places` prints instead, under `seen`, each place its lines were found, which grows with
 every request, and `--member KEY`, given once a member, the same for those members alone, refusing a key no map holds
-as `unknown_member`, with any key it is spelled like as `did_you_mean`: the `request` file, the `query_source` the host's index gives it, the
-JSON `path` inside the request, the `segment` (`reminder` inside a system reminder, `plain` elsewhere), the
+as `unknown_member`, with any key it is spelled like as `did_you_mean`, each member's places in the order their
+requests were sent, those with no time last: the `request` file, `request_at`, when it was sent, in ISO 8601 UTC from
+the host's index, or null where its index line gives no time; for a request no index line names, `request_at` is
+when its file was written instead, a little after it was sent, and `request_at_from` says `file_written`; the `query_source` the host's index gives it, its `request_kind`, for a `model_turn` its `turn_position`, the
+JSON `path` inside the request, the `segment` (`reminder` inside a system reminder, `plain` elsewhere), the `channel` it came by, which tells the host loading a member from the agent reading or quoting it: `system`, the system prompt, `system_message`, a message whose role is system, which the host adds, as its skill listing, `tool_definition`, a tool the request lists, `reminder`, a system reminder the host added to a message or a tool result, `tool_input`, what the agent sent a tool, `tool_result`, what a tool gave back, a command's printed output among them, and `message_text`, other text in any other message, whoever wrote it, or `other` anywhere else; the
 `share` of the member's lines found there, the `count` of their occurrences there, the `offsets` at which each
 starts, in bytes into the string at `path`, and their `bytes`, every occurrence counted, since a line sent twice
 costs its bytes twice. A member is measured by its lines of 24 bytes or more, with leading indentation stripped.
 While requests are logged here, `list-member-problems` names each member with no such line under
 `too_short_to_scan`, an `unmeasurable` one here, with the `move-member` that widens it. `orphans` counts the
 captured requests the host's index gives no `query_source`, since it writes an index line only once the response
-succeeds. `quoting_requests` names the
+succeeds. `requests_by_kind` counts the requests read through as `model_turn`, a turn of the agent's own, `side_call`, a
+call the host made on its behalf, such as a summary, under the same `query_source`, and `unclassified`, neither;
+`kind_heuristic` says how each was told, since the host does not say: a request continuing a thread is a model
+turn, any other under a listed side-call source is a side call, a list observed on one log, and any other request
+is told by its shape; weigh a member missing from side calls as no gap. `model_turns_by_position` counts the model turns, each place's `turn_position`, as `turn_opening`, a request
+that opens one of the agent's turns, `mid_turn`, one sent after a tool result, and `unclassified`, neither;
+`model_turns_by_query_source` counts them by each `query_source` the host's index gives, a request it gives none
+under `orphan`. `position_heuristic` says how each was told. `what_a_continuation_holds` says that a request
+continuing a thread holds only what it added, so a member's places and channels there count that text alone.
+`quoting_requests` names the
 requests that name a captured request file, where the agent read or named one, so what was seen there may
 be a quote of an earlier request rather than what the host loaded. `unreadable` names each request the scan could
 not read, by its `request` file and its `reason`: `not_whole_json` for one that is not whole JSON, such as one a
@@ -40,9 +53,10 @@ Nothing from a request's text is printed, and `wrote` is empty.
 
 `--short` prints lines instead of JSON, and no `status_meanings`, to read before or in place of the whole result: first the counts by status,
 then the requests captured, whether the scan was complete, how many requests were unreadable and how many quote a logged
-request; then one tab-separated line a member, with its status, principle, member key, followed by `(now ID)` once
-moved, and the segments it was seen in,
+request, then the requests by kind and the model turns by position, in all and by query_source as `source opening/mid/unclassified`; then what a continuation holds; then what each member line says; then one tab-separated line a member, with its status, principle, member key, followed by `(now ID)` once
+moved, the segments it was seen in, and its requests by channel as `channel:count`, each
 or `-` for none.
 
 `status_meanings` says once what each `status` means, `not_a_carrier` first. A full audit's `logged_requests` part
-prints it too.
+prints it too, with `model_turns_by_position`, `model_turns_by_query_source`, `position_heuristic` and
+`what_a_continuation_holds`.

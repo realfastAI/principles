@@ -70,11 +70,12 @@ module Principles
       # they load and the hook settings not read; without, its next_action names --loads.
       #: (Models::Principle, Models::AuditRecord?, loads: bool?) -> Hash[String, untyped]
       def principle_shown(principle, audit, loads:)
-        hooks = @project.hook_commands
+        harness = @project.harness
+        hooks = harness.hook_commands
         members = shown_members(principle, audit, hooks)
         if loads
           return members_listed(principle, members, hook_settings_not_read: hooks.not_read,
-                                                    loaded_files: @project.loaded_files(principle.members, hooks).to_h)
+                                                    loaded_files: harness.loaded_files(principle.members, hooks).to_h)
         end
 
         read_result.without_loads(members_listed(principle, members.map { it.except("loads") }), principle.id)

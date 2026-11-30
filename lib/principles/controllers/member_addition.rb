@@ -56,7 +56,7 @@ module Principles
         joined = @joined.with_completeness_question(
           asks: added_to.members.asks_about_completeness?(no_completed_audit: no_completed)
         )
-        scopes = Models::MemberLoadingScopes.new(@project.member_loads(added_to.members))
+        scopes = Models::MemberLoadingScopes.new(@project.harness.member_loads(added_to.members))
         joined.with_loading_scope(Views::NewLoadingScope.new(scopes.introduced_by(@member.id)))
       end
 

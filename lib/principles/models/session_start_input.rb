@@ -17,15 +17,24 @@ module Principles
       #: String
       attr_reader :source
 
+      # The session and the directory it started in, as the hook's input names them; nil when it names none.
+      #: String?
+      attr_reader :session_id, :cwd
+
       #: (String) -> void
       def initialize(text)
         given = parsed(text)
-        given = given["source"] if given.is_a?(Hash)
-        @source = SOURCES.include?(given) ? given.to_s : "startup" #: String
+        fields = given.is_a?(Hash) ? given : {} #: Hash[String, untyped]
+        @source = SOURCES.include?(fields["source"]) ? fields["source"].to_s : "startup" #: String
+        @session_id = named(fields["session_id"]) #: String?
+        @cwd = named(fields["cwd"]) #: String?
         freeze
       end
 
       private
+
+      #: (untyped) -> String?
+      def named(value) = value.is_a?(String) && !value.empty? ? value : nil
 
       #: (String) -> untyped
       def parsed(text)

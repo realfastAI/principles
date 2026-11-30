@@ -6,6 +6,7 @@ require_relative "member_problems_report"
 require_relative "audit"
 require_relative "../models/session_start_input"
 require_relative "../views/session_start_report"
+require_relative "../views/set_up_offer_line"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -20,11 +21,23 @@ module Principles
         naming_the_executable do
           unknown(command) unless command == "report-at-session-start"
 
-          printed(Models::SessionStartInput.new(options["stdin"].to_s))
+          input = Models::SessionStartInput.new(options["stdin"].to_s)
+          printed(input).tap { register(input) }
         end
       end
 
       private
+
+      # Registers the session to the project while request logging is on in the user's own settings, in a project
+      # with maps, then prunes every session no project registered, printing nothing of either (022 F4, F8, F11).
+      #: (Models::SessionStartInput) -> void
+      def register(input)
+        logging = @project.request_logging
+        logging.register_session(session_id: input.session_id, cwd: input.cwd) unless @principles.ids.empty?
+        logging.prune_unregistered
+      rescue Error
+        nil
+      end
 
       # The lines the session starts with, from the hook's input: from the plugin, any other version on PATH, then
       # what list-member-problems reports of the members, then the open findings; none of those in a project with no
@@ -55,7 +68,18 @@ module Principles
       # Each line the session starts with, source: startup, resume, clear or compact.
       #: (String) -> Array[String]
       def reported(source)
-        handed(MemberProblemsReport).session_start_lines(source) + handed(Audit).session_start_open_findings(source)
+        handed(MemberProblemsReport).session_start_lines(source) + offer_to_set_up(source) +
+          handed(Audit).session_start_open_findings(source)
+      end
+
+      # While principles is not set up, the line asking to offer setup, once a full audit of a principle has completed
+      # and shown what a map and an audit give (019 F5).
+      #: (String) -> Array[String]
+      def offer_to_set_up(source)
+        return [] if @principles.set_up?
+
+        audited = @audit_records.readable_of(@principles.ids).count(&:last_completed)
+        Views::SetUpOfferLine.new(invocation.without_project).lines(audited, source)
       end
     end
   end

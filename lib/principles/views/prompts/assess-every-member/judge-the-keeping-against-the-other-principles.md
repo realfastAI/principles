@@ -5,3 +5,5 @@ last judged them. This principle's members are what is meant to bring such chang
 listed change against them: where one has waited with nothing in the project carrying the step that would have
 caught it, raise a finding on the member that should carry it. Each listed principle's own audit judges its
 change; this one does not.
+Weigh, too, whether each member here is in context when its work is in hand and out of it otherwise, so usable
+context stays as large as it can.

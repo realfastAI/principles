@@ -4,9 +4,10 @@
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
-    # The hooks that run this tool's two hook commands for a project without the principles plugin, on each host: the
+    # The hooks that run this tool's hook commands for a project without the principles plugin, on each host: the
     # file the project's own hooks go in, and the command each event runs. Claude Code runs a hook after a failed shell
-    # call under an event of its own; Codex has none, its PostToolUse running after every call.
+    # call under an event of its own; Codex has none, its PostToolUse running after every call. Codex has no Edit or
+    # Write tool either, which the hook before a carrier edit matches, so that hook is Claude Code's alone.
     class ReportHooks
       # One hook: the event that runs it, the matcher that picks which of the event's runs, and its command.
       class Hook
@@ -52,14 +53,18 @@ module Principles
       SESSION_START = Hook.new("SessionStart", "startup|resume|clear|compact", "report-at-session-start") #: Hook
       AFTER_A_CALL = Hook.new("PostToolUse", "Bash", "report-after-commit") #: Hook
 
+      # The hook before each file edit, which points the first edit of each carrier kind at its practices page.
+      BEFORE_AN_EDIT = Hook.new("PreToolUse", "Edit|Write", "report-before-carrier-edit") #: Hook
+
       # The commands the hooks run, once each.
-      COMMANDS = [SESSION_START.command, AFTER_A_CALL.command].freeze #: Array[String]
+      COMMANDS = [SESSION_START.command, BEFORE_AN_EDIT.command, AFTER_A_CALL.command].freeze #: Array[String]
 
       # Claude Code first, its file the gitignored local one, since a committed one would run for a teammate without
       # this tool and fail every session start of theirs.
       HOSTS = [
         Host.new("Claude Code", ".claude/settings.local.json",
-                 [SESSION_START, AFTER_A_CALL, Hook.new("PostToolUseFailure", "Bash", "report-after-commit")],
+                 [SESSION_START, BEFORE_AN_EDIT, AFTER_A_CALL,
+                  Hook.new("PostToolUseFailure", "Bash", "report-after-commit")],
                  offered: "always, as the host this tool serves first"),
         Host.new("Codex", ".codex/hooks.json", [SESSION_START, AFTER_A_CALL],
                  offered: "always, since this command does not tell which host runs this project's sessions",

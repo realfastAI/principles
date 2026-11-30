@@ -34,7 +34,7 @@ module Principles
       #: (String) -> String
       def empty_map(id)
         "#{id} has no members. Add its first member: " \
-          "#{@invocation.in_project("add-member", id, usage: "PATH --role ROLE")}"
+          "#{@invocation.in_project("add-member", id, usage: "PATH --role ROLE --name NAME --reason REASON")}"
       end
 
       #: (String) -> String

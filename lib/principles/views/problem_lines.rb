@@ -52,6 +52,18 @@ module Principles
                   status: short.status)
       end
 
+      # short's lines with one stderr line first saying what each last field its changed members' rows end with asks
+      # for, so an agent can tell an acknowledgement from an audit; unchanged when no row does. A row waiting
+      # on an upgrade asks nothing yet, as stderr's update sentence says.
+      #: (Lines, Hash[String, untyped]) -> Lines
+      def explaining_rows(short, report)
+        ending = report.fetch("members").reject { it["waiting_on_an_upgrade"] }.map { it.dig("since", "baseline") }
+        asks = ending.uniq.filter_map { row_asks(it) }
+        return short if asks.empty?
+
+        Lines.new(stdout: short.stdout, stderr: "#{asks.join(" ")}\n#{short.stderr}", status: short.status)
+      end
+
       # short's lines for a session-start hook: on stdout, one line for each principle with a changed member an
       # audit or acknowledgement assessed, as session_start_lines says, from changed, in place of the rows and
       # never-assessed counts, which an always-loaded carrier cannot afford; stderr and the status kept.
@@ -91,6 +103,16 @@ module Principles
       def unresolved(member)
         [member.fetch("principle"), member.fetch("id"), "plugin_unresolved", member.fetch("reason")]
           .map { VisibleText.new(it).to_s }.join("\t")
+      end
+
+      # What a row whose last field names baseline asks for, in the order the rows give.
+      #: (String) -> String?
+      def row_asks(baseline)
+        case baseline
+        when "audit" then Prompts.text("report-after-a-commit/a-row-ending-audit-asks-to-acknowledge-or-audit-again")
+        when "mapping_commit" then Prompts.text("report-after-a-commit/a-row-ending-mapping-commit-asks-for-an-audit")
+        when "pinned" then Prompts.text("report-after-a-commit/a-row-ending-pinned-asks-for-an-audit")
+        end
       end
 
       # The session-start line on principle id's count of changed audited members.

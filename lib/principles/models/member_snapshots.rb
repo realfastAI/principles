@@ -25,6 +25,17 @@ module Principles
         new(found)
       end
 
+      # Each of members' hash now by key, or the refusal that says why its text cannot be found or read, so every
+      # member is listed whether or not it can be located.
+      #: (Project, PrincipleMembers) -> Hash[String, untyped]
+      def self.hashes_by_key(project, members)
+        members.to_h do |member|
+          [member.key, project.located_text(member.locator).sha256]
+        rescue Error => e
+          [member.key, e.payload]
+        end
+      end
+
       # Each of members located by id, and the entry of each that cannot be, with its refusal: the project's
       # members apart from the plugin members no installed plugin gives.
       #: (Project, PrincipleMembers)

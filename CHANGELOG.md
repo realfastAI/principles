@@ -8,10 +8,40 @@ Write each entry for the person deciding whether to upgrade: whoever runs agents
 2. Then say how they get it, naming the command or option they or their agent will use.
 3. Give the measured effect as a plain comparison, such as "about a tenth of the bytes" or "one answer instead of one per principle", where the change or its commits measure it.
 
-The agent's mechanics are the means, never the lead: do not open with "An agent no longer…". Leave refusal codes, field names and JSON shapes to the help text unless the reader must act on one; mark a breaking change "**Breaking:**", before or after the lead, and say what to change. Word a change with no user-visible effect for contributors. Claim only value the change or its commits show; never invent it. At release, use the actual version and `YYYY-MM-DD` date; never infer publication from a version bump. Preserve released history.
+The agent's mechanics are the means, never the lead: do not open with "An agent no longer…". Leave refusal codes, field names and JSON shapes to the help text unless the reader must act on one; mark a breaking change "**Breaking:**", before or after the lead, and say what to change. Word a change with no user-visible effect for contributors. Claim only value the change or its commits show; never invent it. At release, use the actual version and `YYYY-MM-DD` date; never infer publication from a version bump. At the cut, each lead maps to a passed claim in the release file, `releases/<version>.md`, which is not published, or the lead is cut. Preserve released history.
 -->
 
 ## Unreleased
+
+## [0.1.5] - 2026-11-30
+
+**0.1.5: know which of your principles actually reach your agent.** Until now, a rule your agent merely opened looked exactly like one Claude Code loads into every turn, so a principle could look covered when it never reached the agent. 0.1.5 tells the two apart, shows what each turn's context is spent on, and asks every place a principle lives why it is there.
+
+### Added
+
+- **See whether a principle's text was loaded by Claude Code or only read by your agent.** `principles show-members-in-logged-requests` counts how each place's text arrived, such as `system 1, reminder 40, tool_result 3`: `system` and `reminder` mean Claude Code loaded it, `tool_result` means your agent read it. It lists places in the order their requests were sent, and labels each request a turn's first, a mid-turn request, a side request such as the summary while you're away, or unclassified, so a principle absent from a side request no longer reads as one that failed to load. While your requests are logged, a full audit names each place your agent only read and asks whether Claude Code really loads it. A mid-turn request is logged with only what it added, so a principle absent there tells you nothing, and a `system` count can include text your agent quoted from another agent's report.
+
+- **See where your context goes before your agent does any work.** `principles show-context-budget` splits the first request of each turn into the system prompt, tool definitions, reminders and conversation, and shows how much of it your principles take; `--short` gives one line a session. It reads your whole request log, so it is slow on a big one: about 45 seconds on our log of 13,077 files.
+
+- **Turn request logging on once, in your own settings, instead of with a flag on every launch.** `principles turn-on-request-logging --for-user` prints the lines to add to your own Claude Code settings, once your agent has asked you, and never writes them itself; other projects' requests are deleted when a session next starts in a project that uses `principles`. We have not yet checked it from the Desktop app or a signed-in launch, and an install without the plugin's hooks keeps no sessions.
+
+- **Once an audit has shown it's worth it, your agent offers to keep your principles checked between audits.** A completed full audit asks your agent to put the question to you, with the reason: where no `principles` hook is wired, nothing notices an edit to a file a principle depends on until the next audit. Until you set it up, each new session adds one line of under 200 bytes while the plugin's hooks run; a gem-only install, or a project with nothing mapped, gets no such line.
+
+- **Your agent reads how to write a kind of file before it first edits one.** The plugin's new hook stops your agent's first edit of a `CLAUDE.md`, rule, skill, subagent or hook once for each of those kinds in a session, with a short reason pointing at `principles show-carrier-practices KIND`, then lets the retry through. `principles show-hook-setup` gives the same hook to a project without the plugin. We saw this by running the hook directly, not yet in a live Claude Code session.
+
+- **Every place a principle lives is now asked why it is there.** `principles add-member` refuses a new member without a short `--name` and a `--reason`: when that file puts the principle in front of your agent, and what would prove that wrong. Each full audit asks whether every reason still holds and every place earns its bytes; we have not yet seen one catch a wrong reason. **Breaking:** scripts that call `add-member` must pass both, and 0.1.4 or earlier refuses a map that carries a name or reason, asking you to upgrade, so upgrade every copy that reads it first.
+
+### Changed
+
+- **`principles list-member-problems --short` says what each row needs.** Before its commands, it prints a line for each kind of row it shows, saying which to acknowledge and which to audit again.
+
+- **The plugin's skill no longer sends your agent to a file kind the command refuses.** Its checklist named a `hook` kind that `show-carrier-practices` rejects; it now names `hook_configuration` and `hook_script`, and its always-loaded description drops a word the reader could not unpack.
+
+- **A teammate without `principles` is no longer told to run it.** The passage `principles show-meta-principle-passage` proposes for your `CLAUDE.md` asks for its checks only where `principles` can run and none of its hooks is wired, a checkout included.
+
+### Fixed
+
+- **Commands `principles` prints work when pasted, even under Bundler.** Run from a checkout with `bundle exec`, the commands it prints now start with `BUNDLE_GEMFILE=… bundle exec`, so a fresh shell runs them as you did.
 
 ## [0.1.4] - 2026-11-28
 

@@ -3,6 +3,7 @@
 
 require_relative "command"
 require_relative "../models/members_in_logged_requests"
+require_relative "../models/request_kind"
 require_relative "../views/members_in_logged_requests_result"
 
 module Principles
@@ -22,7 +23,9 @@ module Principles
           @tool.feature(command).refuse_while_off
           view = Views::MembersInLoggedRequestsResult.new
           report = report_for(options)
-          options["short"] ? view.short(report) : view.result(report)
+          next view.short(report) if options["short"]
+
+          view.result(report, side_call_sources: Models::RequestKind::SIDE_CALL_SOURCES)
         end
       end
 
@@ -30,10 +33,7 @@ module Principles
 
       # The scan's report in the form options ask for: every place each member --member names was seen, or each
       # member's, or each member's reach.
-      #: (Hash[String, untyped])
-      #|   -> { members_by_status: Hash[String, Integer], members: Array[Hash[String, untyped]], orphans: Integer,
-      #|        quoting_requests: Array[String], unreadable: Array[Hash[String, String]],
-      #|        completeness: Hash[String, untyped] }
+      #: (Hash[String, untyped]) -> Models::RequestLogging::report
       def report_for(options)
         named = options["member"]
         return logging.members_seen(mapped.only(named)) if named

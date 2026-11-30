@@ -81,7 +81,7 @@ module Principles
                                    never_assessed: problems.never_assessed, names_a_command:)
         return view.at_session_start(lines, changed: problems.assessed_changes) if session_start
 
-        view.saying_nothing_changed(lines, members: report.fetch("counts").values.sum)
+        view.saying_nothing_changed(view.explaining_rows(lines, report), members: report.fetch("counts").values.sum)
       end
 
       # list-member-problems' JSON result for map id, or every map, without the files it wrote.

@@ -32,7 +32,7 @@ module Principles
       # A new member field that changes what an audit asks or records gets the next format, and
       # Data::MapFiles::NEWEST_FORMAT moves with it.
       FIELD_FORMATS = { "path" => 1, "section" => 1, "starting_at" => 1, "ending_at" => 1, "role" => 1,
-                        "key" => 1, "check" => 2, "query" => 2,
+                        "key" => 1, "check" => 2, "query" => 2, "name" => 5, "reason" => 5,
                         "pinned" => 4 }.freeze #: Hash[String, Integer]
 
       # The fields that say where a member's text is; a move replaces them whole.
@@ -112,6 +112,11 @@ module Principles
       def role
         @fields["role"]
       end
+
+      # The short name stating its intent, which output leads with, as {"name" => NAME}; empty for a member with none.
+      # Display only: no command finds a member by it.
+      #: () -> Hash[String, String]
+      def named = @fields.slice("name")
 
       # What add-member read of a plugin's file when it mapped it, its version and the hash of its text, which no
       # commit holds; nil for a project file.

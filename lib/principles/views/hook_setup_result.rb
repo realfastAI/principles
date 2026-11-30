@@ -76,9 +76,11 @@ module Principles
 
       # command, followed by the echo that runs when it exits other than 0, which it never does once started: plain
       # text at session start, and after a call the hook's JSON, since the agent never reads such a hook's plain
-      # stdout.
+      # stdout. Before an edit it says nothing and lets the edit through, since the other hooks already say so.
       #: (String, String) -> String
       def guarded(event, command)
+        return "#{EXECUTABLE} #{command} || true" if event == "PreToolUse"
+
         said = if event == "SessionStart"
                  FAILED
                else

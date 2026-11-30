@@ -10,12 +10,18 @@ module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
     # The changes a correction declares it made to the map after the audit began: the members it moved,
-    # and the members whose role or check a fix changed, which each fixed disposition lists in
+    # and the members whose role, check, name or reason a fix changed, which each fixed disposition lists in
     # changed_map_entries, and the members fixed dispositions removed. This tool checks them against the
     # map at the base commit, which may also hold
     # members added since, needing no declaration, as a fix maps a member a finding said was missing (T69); whether a
     # change fixes its finding is the agent's judgement.
     class DeclaredMapChanges
+      # The fields of a member's entry, beside its place, that say what it is, which a fix may claim it changed.
+      CLAIMED = %w[role check name reason].freeze #: Array[String]
+
+      # Those a fix sets, as change-member-name and change-member-reason do, and never removes.
+      SAID = %w[name reason].freeze #: Array[String]
+
       # The answer's moved_members and each disposition's changed_map_entries and removed_members.
       #: (untyped) -> DeclaredMapChanges
       def self.declared_in(response)
@@ -85,7 +91,7 @@ module Principles
       end
 
       # The map file, when the correction moved a member in it, even under its own id, a fix changed a
-      # member's role or check in it, or added/removed members in it, so the agent commits it too.
+      # member's role, check, name or reason in it, or added/removed members in it, so the agent commits it too.
       #: (String, ?added: Array[String]) -> Array[String]
       def files_to_commit(map_file, added: [])
         empty? && added.empty? ? [] : [map_file]
@@ -93,7 +99,7 @@ module Principles
 
       private
 
-      # Replay removals, then moves and role/check changes, then include members added during the correction.
+      # Replay removals, then moves and role, check, name and reason changes, then members added during the correction.
       #: (Principle, Principle) -> Principle
       def reconstructed(base, current)
         retained = @removals.applied(base, current)
@@ -124,16 +130,18 @@ module Principles
         end
         return replayed(map, id, current.member(id)) unless as_at_base?(map, current, id)
 
-        raise Error.new("claimed_change_missing", "#{id}'s role and check did not change during this audit",
-                        "The role and check of #{id} are as they were at the base commit; remove it from " \
-                        "changed_map_entries.")
+        raise Error.new("claimed_change_missing", "#{id}'s role, check, name and reason did not change during this " \
+                                                  "audit",
+                        "The role, check, name and reason of #{id} are as they were at the base commit; remove it " \
+                        "from changed_map_entries.")
       end
 
-      # The map with the member's role and check changed to now's, as change-member-role, change-member-check
-      # and remove-member-check changed them.
+      # The map with the member's role, name, reason and check changed to now's, as change-member-role, -name,
+      # -reason, change-member-check and remove-member-check changed them; no command removes a name or reason.
       #: (Principle, String, Hash[String, untyped]) -> Principle
       def replayed(map, id, now)
-        roled = map.changing_role(id, now.fetch("role"))
+        said = (SAID & now.keys).reduce(map) { |each, field| each.saying(id, field, now.fetch(field)) }
+        roled = said.changing_role(id, now.fetch("role"))
         return roled.changing_check(id, now.fetch("check")) if now.key?("check")
 
         roled.member(id).key?("check") ? roled.removing_check(id) : roled
@@ -141,13 +149,13 @@ module Principles
 
       #: (String, Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
       def changed_fields(id, was, now)
-        changed = %w[role check].reject { |field| was[field] == now[field] }
+        changed = CLAIMED.reject { |field| was[field] == now[field] }
         { "member_id" => id, **changed.to_h { |field| [field, { "was" => was[field], "now" => now[field] }] } }
       end
 
       #: (Principle, Principle, String) -> bool
       def as_at_base?(map, current, id)
-        map.member(id).slice("role", "check") == current.member(id).slice("role", "check")
+        CLAIMED.all? { |field| map.member(id)[field] == current.member(id)[field] }
       end
 
       #: (String, String) -> Error
@@ -160,8 +168,9 @@ module Principles
         Error.new("stale_map", "The map of #{principle_id} changed during this audit",
                   "If you moved a member to fix a finding, declare it in the answer's moved_members as " \
                   "{\"from\": OLD_ID, \"to\": NEW_ID}, and a move that kept its id, as narrowing or widening a " \
-                  "passage, as {\"from\": ID, \"to\": ID}; if a fix changed a member's role or check, list the " \
-                  "member's id in that fixed disposition's changed_map_entries. If a fix removed a member with " \
+                  "passage, as {\"from\": ID, \"to\": ID}; if a fix changed a member's role, check, name or reason, " \
+                  "list the member's id in that fixed disposition's changed_map_entries. If a fix removed a " \
+                  "member with " \
                   "remove-member, list its original id in that fixed disposition's removed_members. " \
                   "In git, a member you added with " \
                   "add-member needs no declaration, as long as nothing else changed.\n" \

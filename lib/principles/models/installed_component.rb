@@ -38,9 +38,9 @@ module Principles
       #: () -> Hash[String, untyped]
       def source = @reference.source(version)
 
-      # Its entry in a map, playing role.
-      #: (String) -> Hash[String, untyped]
-      def member(role) = { "path" => member_path, "role" => role, "pinned" => pinned }
+      # Its entry in a map, playing the part played gives: its role, and any name, reason and check.
+      #: (Hash[String, untyped]) -> Hash[String, untyped]
+      def member(played) = { "path" => member_path, **played, "pinned" => pinned }
 
       # What add-member reports of it: its id, the lines it spans and where it comes from. No host's loading of a
       # plugin's file is derived yet.

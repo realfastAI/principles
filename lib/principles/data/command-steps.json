@@ -8,8 +8,8 @@
       "writes": "Removes only `.principles/maps/ID.json`, listed under `removed`; `wrote` is empty. Commit the removal if the map was tracked. Retains member files and audit entries." },
     { "id": "write-guidance-search-paths", "heading": "Write the recorded guidance search paths, which the project commits",
       "writes": "Writes `.principles/guidance-search-paths.json`; commit it as it changes. Never a map, audit or guidance file." },
-    { "id": "write-request-logging", "heading": "Switch request logging; these write only inside `.principles/request-logging/`, which git ignores",
-      "writes": "Writes only inside `.principles/request-logging/`, listed under `wrote`, and refuses unless git confirms it ignores that folder. Never commit it: a logged request holds a session's whole context." },
+    { "id": "write-request-logging", "heading": "Switch request logging; these write only in git-ignored `.principles/request-logging/` and the user-level folder",
+      "writes": "Writes only inside `.principles/request-logging/`, listed under `wrote`, and refuses unless git confirms it ignores that folder. Never commit it: a logged request holds a session's whole context. With --for-user, writes only the user-level folder outside every repository, and never the user's settings." },
     { "id": "write-audit-record", "heading": "Audit; these write only the audit record, `.principles/audits/ID.json`, which the project commits",
       "writes": "Writes `.principles/audits/ID.json`, listed under `wrote` when it does; commit it. Never the map or a member's file." }
   ],
@@ -131,8 +131,17 @@
       ]
     },
     {
+      "name": "report-before-carrier-edit", "usage": "report-before-carrier-edit", "group": "read", "options": [],
+      "summary": "Stops a session's first edit of each carrier kind once, naming its practices page.",
+      "help": "learn-what-a-command-does/report-before-carrier-edit",
+      "steps": [
+        { "id": "report-before-carrier-edit", "actor": "cli",
+          "does": "Reads the PreToolUse hook's JSON on stdin and always exits 0. When the call would edit a file in the project of a carrier kind a host loads by itself, and this session has not been pointed at that kind's page yet, prints the hook's JSON denying the call once, its reason naming show-carrier-practices KIND and asking for the same edit again, and leaves a marker for that session and kind in the temporary folder; otherwise prints nothing, and the edit goes through." }
+      ]
+    },
+    {
       "name": "report-at-session-start", "usage": "report-at-session-start", "group": "read", "options": [],
-      "summary": "What the agent should act on as a session starts, for a SessionStart hook to add to its context.",
+      "summary": "What the agent should act on as a session starts, for a SessionStart hook's context.",
       "help": "learn-what-a-command-does/report-at-session-start",
       "steps": [
         { "id": "report-at-session-start", "actor": "cli",
@@ -168,7 +177,7 @@
     },
     {
       "name": "show-first-audit-brief", "usage": "show-first-audit-brief [ID]", "group": "read", "options": [],
-      "summary": "Print the instructions for one background subagent to run a principle's first full audit.",
+      "summary": "Print the brief for one background subagent to run a principle's first full audit.",
       "help": "learn-what-a-command-does/show-first-audit-brief",
       "steps": [
         { "id": "print-first-audit-brief", "actor": "cli",
@@ -182,25 +191,25 @@
     },
     {
       "name": "show-meta-principle-passage", "usage": "show-meta-principle-passage", "group": "read", "options": [],
-      "summary": "Set principles up: propose the passage that keeps the others held between audits, and the add-member that maps it.",
+      "summary": "Set principles up: propose the passage that has agents check the others between audits, and the add-member that maps it.",
       "help": "learn-what-a-command-does/show-meta-principle-passage",
       "steps": [
         { "id": "propose-meta-principle-passage", "actor": "cli",
           "does": "Writes nothing. Shows the sticking-to-your-principles map that the printed add-member creates, its description and an activation for all work, or, where that map is already there, shows it and names its members already in an entry file; says which of CLAUDE.md and AGENTS.md exist and whether one links the other, and proposes the passage each would take, with its size.",
           "refuses_like": ["read-map"] },
         { "id": "place-the-passage", "actor": "agent",
-          "does": "With no member mapped, show the user the passage, agree where it goes, write it there, and map it as the principle's member, or map another file or setting that keeps the principles held, such as a timer. With a member mapped, agree with the user which step each member lacks, and add any that is missing.",
+          "does": "With no member mapped, show the user the passage, agree where it goes, write it there, and map it as the principle's member, or map another file or setting that has every session check the principles, such as a timer. With a member mapped, agree with the user which step each member lacks, and add any that is missing.",
           "cannot_check": "where the passage belongs, or whether a passage or member already in the project does its job; agree that with the user.",
           "answer_with": "add-member" }
       ]
     },
     {
       "name": "show-hook-setup", "usage": "show-hook-setup", "group": "read", "options": [],
-      "summary": "Show the hook entries that run the session-start and after-commit reports without the principles plugin.",
+      "summary": "Show the hook entries that run the session-start and after-commit reports without the plugin.",
       "help": "learn-what-a-command-does/show-hook-setup",
       "steps": [
         { "id": "show-hook-entries", "actor": "cli",
-          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start and report-after-commit after each shell call, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
+          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit and Write, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
         { "id": "write-the-hook-entries", "actor": "agent",
           "does": "Show the user the entries for this session's host and the file they go in, and write them there only once the user agrees; remove them when the principles plugin is enabled.",
           "cannot_check": "whether the user agrees, or whether the host runs the entries; start a new session to see the report." }
@@ -233,15 +242,15 @@
       ]
     },
     {
-      "name": "turn-on-request-logging", "usage": "turn-on-request-logging", "group": "write-request-logging", "options": [],
+      "name": "turn-on-request-logging", "usage": "turn-on-request-logging [--for-user]", "group": "write-request-logging", "options": ["for-user"],
       "summary": "Set up the git-ignored folder where the host can write each request it sends.",
       "help": "learn-what-a-command-does/turn-on-request-logging",
       "steps": [
         { "id": "write-ignored-request-logging-folder", "actor": "cli",
-          "does": "Writes `.principles/request-logging/.gitignore`, holding `*`, unless it is there, then asks git whether it ignores the folder, its files and every file already in it. Refuses outside git, or when git tracks a file there, and removes what it wrote. Once git confirms it, writes the launch file `settings.json`, whose `env` asks the host to write each request's body under `requests/` with no telemetry exporter, and prints the launch line.",
+          "does": "Writes `.principles/request-logging/.gitignore`, holding `*`, unless it is there, then asks git whether it ignores the folder, its files and every file already in it. Refuses outside git, or when git tracks a file there, and removes what it wrote. Once git confirms it, writes the launch file `settings.json`, whose `env` asks the host to write each request's body under `requests/` with no telemetry exporter, and prints the launch line. With --for-user, writes nothing in the project: makes the user-level folder outside every repository, and its `requests/`, readable only by the user, prints the user's settings file and the `env` entries to add to it, which it never writes, and prunes that folder's sessions no project registered, by counts alone.",
           "refuses": ["request_logging_not_ignored"] },
         { "id": "launch-with-the-line", "actor": "agent",
-          "does": "Give the user the launch line, and say that capture starts only when they relaunch the host with it and that each logged request holds the session's whole working context.",
+          "does": "Give the user the launch line, and say that capture starts only when they relaunch the host with it and that each logged request holds the session's whole working context. With --for-user, give the user `explain_to_user` and get their agreement before they add the entries to their settings and relaunch.",
           "cannot_check": "whether the user relaunched the host with the line, or whether the host wrote any request." }
       ]
     },
@@ -256,15 +265,28 @@
       ]
     },
     {
-      "name": "turn-off-request-logging", "usage": "turn-off-request-logging", "group": "write-request-logging", "options": [],
-      "summary": "Stop the host capturing each request it sends, keeping every logged request already captured.",
+      "name": "show-context-budget", "usage": "show-context-budget [--short] [--session ID]", "group": "read", "options": ["short", "session"],
+      "summary": "Show the bytes loaded at each turn's opening, beside its tokens.",
+      "help": "learn-what-a-command-does/show-context-budget",
+      "steps": [
+        { "id": "measure-turn-openings", "actor": "cli",
+          "does": "Writes nothing. Refuses while the request-logging folder exists without its `.gitignore`, or git does not ignore it, and while jq is not on PATH. Refuses a --session no turn opening was sent in. Otherwise lists, by session, each captured request that opens a turn, with its bytes and the input tokens its response counted, and each session's trend, or with --short a line a session, and no text from a request.",
+          "refuses": ["request_logging_unguarded", "request_logging_not_ignored", "fast_tools_missing", "unknown_session"] },
+        { "id": "judge-the-budget", "actor": "agent",
+          "does": "Judge from the bytes and tokens how much of each turn's context the host loads before the work starts, and tell the user.",
+          "cannot_check": "what any request held, since it prints no text from one." }
+      ]
+    },
+    {
+      "name": "turn-off-request-logging", "usage": "turn-off-request-logging [--for-user]", "group": "write-request-logging", "options": ["for-user"],
+      "summary": "Stop the host capturing requests, keeping those already captured.",
       "help": "learn-what-a-command-does/turn-off-request-logging",
       "steps": [
         { "id": "empty-launch-file", "actor": "cli",
-          "does": "Refuses while the folder exists without its `.gitignore`, or git does not ignore it. Otherwise empties the launch file's `env`, so a host started with it captures nothing, and writes nothing where request logging was never turned on. Deletes no logged request.",
+          "does": "Refuses while the folder exists without its `.gitignore`, or git does not ignore it. Otherwise empties the launch file's `env`, so a host started with it captures nothing, and writes nothing where request logging was never turned on. Deletes no logged request. With --for-user, writes nothing: prints the user's settings file, the entry to remove from its `env` and those to remove only if they were added for request logging, and prunes the user-level folder's sessions no project registered, by counts alone.",
           "refuses": ["request_logging_unguarded", "request_logging_not_ignored"] },
         { "id": "relaunch-the-host", "actor": "agent",
-          "does": "Tell the user the host they started with the launch file keeps capturing until they relaunch it.",
+          "does": "Tell the user the host they started with the launch file keeps capturing until they relaunch it. With --for-user, ask the user whether they set any of the telemetry entries for their own use, then have them remove the entries from their settings and relaunch every host they started since.",
           "cannot_check": "whether the host was relaunched." }
       ]
     },
@@ -325,13 +347,13 @@
       ]
     },
     {
-      "name": "add-member", "usage": "add-member ID PATH [--section HEADING] [--starting-at TEXT [--ending-at TEXT]] [--query QUERY] [--plugin NAME@MARKETPLACE] --role ROLE [--check COMMAND]", "group": "write-map", "options": ["plugin", "section", "starting-at", "ending-at", "query", "role", "check"],
+      "name": "add-member", "usage": "add-member ID PATH [--section HEADING] [--starting-at TEXT [--ending-at TEXT]] [--query QUERY] [--plugin NAME@MARKETPLACE] --role ROLE --name NAME --reason REASON [--check COMMAND]", "group": "write-map", "options": ["plugin", "section", "starting-at", "ending-at", "query", "role", "name", "reason", "check"],
       "summary": "Add a file, a Markdown section or a passage.",
       "help": "learn-what-a-command-does/add-member",
       "steps": [
         { "id": "locate-new-member", "actor": "cli",
           "does": "Loads the map, or starts sticking-to-your-principles only after verifying its map path is absent at committed HEAD, requiring any prior removal to be committed. Then finds the member's text, so a locator that matches nothing is refused now rather than at the audit. With --plugin, finds the plugin's install in Claude Code's record instead.",
-          "refuses": ["invalid_answer", "ending_without_start", "ambiguous_passage_end", "map_removal_not_committed", "git_history_unavailable", "plugin_component_not_plain", "plugin_member_located", "plugin_not_installed", "plugin_from_directory_marketplace", "plugin_marketplace_unknown", "plugin_component_linked", "plugin_component_not_found"], "refuses_like": ["read-map", "locate-text", "read-plugin-registry"] },
+          "refuses": ["invalid_answer", "unjustified_member", "ending_without_start", "ambiguous_passage_end", "map_removal_not_committed", "git_history_unavailable", "plugin_component_not_plain", "plugin_member_located", "plugin_not_installed", "plugin_from_directory_marketplace", "plugin_marketplace_unknown", "plugin_component_linked", "plugin_component_not_found"], "refuses_like": ["read-map", "locate-text", "read-plugin-registry"] },
         { "id": "write-member", "actor": "cli",
           "does": "Refuses a member already in the map, then adds it with its role; the first member of sticking-to-your-principles creates its map. Reports, without deciding, other maps holding a whole-file member's file whole, and those whose member set nearly matches this one's.",
           "refuses": ["member_exists"] },
@@ -343,7 +365,7 @@
     },
     {
       "name": "move-member", "usage": "move-member ID MEMBER [--path PATH] [--section HEADING] [--starting-at TEXT [--ending-at TEXT]] [--query QUERY]", "group": "write-map", "options": ["path", "section", "starting-at", "ending-at", "query"],
-      "summary": "Point a member at a new place in its file, or in another file: the one its file was renamed to, or one its text moved into.",
+      "summary": "Point a member at a new place: in its file, its renamed file, or a file its text moved into.",
       "help": "learn-what-a-command-does/move-member",
       "steps": [
         { "id": "find-member", "actor": "cli", "does": "Finds MEMBER in the map.",
@@ -351,6 +373,24 @@
         { "id": "locate-new-place", "actor": "cli",
           "does": "Finds the text at the new locator, in PATH when --path names the file the member's file was renamed to or its text moved into, or else in its own file. The locator replaces the old one whole, and the member keeps its role and the key its audit is filed under.",
           "refuses": ["invalid_answer", "ending_without_start", "ambiguous_passage_end", "member_exists"], "refuses_like": ["locate-text"] }
+      ]
+    },
+    {
+      "name": "change-member-name", "usage": "change-member-name ID MEMBER --name NAME", "group": "write-map", "options": ["name"],
+      "summary": "Rename a member for display; commands still take its id.",
+      "help": "learn-what-a-command-does/change-member-name",
+      "steps": [
+        { "id": "write-name", "actor": "cli", "does": "Finds MEMBER in the map by its id and replaces its name, keeping its id, key and audit.",
+          "refuses": ["unknown_member", "invalid_answer"], "refuses_like": ["read-map"] }
+      ]
+    },
+    {
+      "name": "change-member-reason", "usage": "change-member-reason ID MEMBER --reason REASON", "group": "write-map", "options": ["reason"],
+      "summary": "Rewrite why a member's carrier puts its principle in context.",
+      "help": "learn-what-a-command-does/change-member-reason",
+      "steps": [
+        { "id": "write-reason", "actor": "cli", "does": "Finds MEMBER in the map and replaces its reason.",
+          "refuses": ["unknown_member", "invalid_answer"], "refuses_like": ["read-map"] }
       ]
     },
     {
@@ -364,7 +404,7 @@
     },
     {
       "name": "change-member-check", "usage": "change-member-check ID MEMBER --check COMMAND", "group": "write-map", "options": ["check"],
-      "summary": "Name the command that enforces a member, which each audit asks you to run.",
+      "summary": "Name the command enforcing a member, which each audit asks you to run.",
       "help": "learn-what-a-command-does/change-member-check",
       "steps": [
         { "id": "write-check", "actor": "cli", "does": "Finds MEMBER in the map and stores COMMAND as its check. This tool never runs it.",

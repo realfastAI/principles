@@ -15,9 +15,11 @@ require_relative "controllers/open_correction"
 require_relative "controllers/first_audit_brief"
 require_relative "controllers/session_start_report"
 require_relative "controllers/after_commit_report"
+require_relative "controllers/carrier_edit_report"
 require_relative "controllers/hook_setup"
 require_relative "controllers/request_logging"
 require_relative "controllers/members_in_logged_requests"
+require_relative "controllers/context_budget"
 require_relative "controllers/carrier_practices"
 
 module Principles
@@ -63,6 +65,8 @@ module Principles
       "add-member" => Route.new(Controllers::MemberEntries, %w[id path]),
       "move-member" => Route.new(Controllers::MemberEntries, %w[id member]),
       "change-member-role" => Route.new(Controllers::MemberEntries, %w[id member]),
+      "change-member-name" => Route.new(Controllers::MemberEntries, %w[id member]),
+      "change-member-reason" => Route.new(Controllers::MemberEntries, %w[id member]),
       "change-member-check" => Route.new(Controllers::MemberEntries, %w[id member]),
       "remove-member-check" => Route.new(Controllers::MemberEntries, %w[id member]),
       "remove-member" => Route.new(Controllers::MemberEntries, %w[id member]),
@@ -74,12 +78,14 @@ module Principles
       "show-hook-setup" => Route.new(Controllers::HookSetup, []),
       "turn-on-request-logging" => Route.new(Controllers::RequestLogging, []),
       "show-members-in-logged-requests" => Route.new(Controllers::MembersInLoggedRequests, []),
+      "show-context-budget" => Route.new(Controllers::ContextBudget, []),
       "turn-off-request-logging" => Route.new(Controllers::RequestLogging, []),
       "show-logged-requests" => Route.new(Controllers::RequestLogging, []),
       "remove-logged-requests" => Route.new(Controllers::RequestLogging, []),
       "show-carrier-practices" => Route.new(Controllers::CarrierPractices, %w[kind]),
       "report-at-session-start" => Route.new(Controllers::SessionStartReport, [], reads_hook_input: true),
-      "report-after-commit" => Route.new(Controllers::AfterCommitReport, [], reads_hook_input: true)
+      "report-after-commit" => Route.new(Controllers::AfterCommitReport, [], reads_hook_input: true),
+      "report-before-carrier-edit" => Route.new(Controllers::CarrierEditReport, [], reads_hook_input: true)
     }.freeze #: Hash[String, Route]
 
     # Each command's positional arguments, in order, as CommandLine takes them.

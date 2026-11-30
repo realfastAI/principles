@@ -22,6 +22,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/principles report-before-carrier-edit 2>/dev/null || true",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [

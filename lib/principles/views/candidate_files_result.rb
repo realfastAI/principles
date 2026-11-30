@@ -107,7 +107,7 @@ module Principles
         create = @invocation.in_project("create-principle", usage: CREATE_PRINCIPLE_USAGE)
         return create if existing_maps.empty?
 
-        add = @invocation.in_project("add-member", usage: "ID PATH --role ROLE")
+        add = @invocation.in_project("add-member", usage: "ID PATH --role ROLE --name NAME --reason REASON")
         "To add a member to an existing principle: #{add}\nTo map a distinct principle: #{create}"
       end
 

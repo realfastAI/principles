@@ -14,9 +14,9 @@ module Principles
       ID = "sticking-to-your-principles"
 
       DESCRIPTION = "Every other principle stays held: each place that carries one is mapped, a change to any of " \
-                    "them is judged against the rest before work goes on, and the agent loads only the guidance its " \
-                    "task needs, so harness drift and debt stay visible and an agent can be trusted with longer, " \
-                    "wider unsupervised work."
+                    "them is judged against the rest before work goes on, and each member is in context when its " \
+                    "work is in hand and out of it otherwise, so usable context stays as large as it can, harness " \
+                    "drift and debt stay visible, and an agent can be trusted with longer, wider unsupervised work."
 
       # Its work is in hand in every session, since it brings the other principles back into attention.
       ACTIVATION = Activation.new({ "when" => "always" }) #: Activation
@@ -40,7 +40,7 @@ module Principles
       # so the step is said once.
       STEP_ROLE = "Says, for this project, one of the keeping steps"
 
-      # The part any other place that keeps the principles held plays as a member, such as a timer or the committed
+      # The part any other place that has the principles checked plays as a member, such as a timer or the committed
       # setting that enables the plugin: the agent replaces STEP with the keeping step it runs and TRIGGER with what
       # starts it, a hook, a timer or a reader.
       KEEPING_PLACE_ROLE = "Runs STEP, started by TRIGGER"

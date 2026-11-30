@@ -30,3 +30,15 @@ project still holds it.
 `explain_to_user` is a paragraph for the agent to give the user before the relaunch: what a logged request holds and
 who can read it, that subagents' and side calls' requests are logged too, its disk use, `remove-logged-requests` and
 `turn-off-request-logging`, and that `--resume` keeps the conversation while any relaunch stops background agents.
+
+With `--for-user`, it turns request logging on for every session the user starts, from the Desktop app and IDEs too,
+which a launch line cannot reach. It writes nothing in the project. It makes the user-level folder outside every
+repository, readable only by the user, and lists it under `wrote` when it is new. It prints the user's Claude Code
+settings file as `settings_file` and the `env` entries to add to it as `add_to_env`, and never writes that file.
+`add_to_env` leaves out each telemetry exporter the settings already set, reading only the names of their `env`
+entries; it holds every exporter when the file cannot be read, and an exporter set in the shell or a project's
+settings is not read, so `next_action` has you ask the user. Give
+the user `explain_to_user` and get their agreement before they add the entries: every session in every project is then
+logged, and only the sessions of mapped projects, each registered by the session-start hook once the folder exists,
+are kept. Like every request-logging command, it prunes the folder's sessions no project registered, giving only their
+counts under `pruned`. `turn-off-request-logging --for-user` names what to remove.

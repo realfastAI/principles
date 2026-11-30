@@ -38,8 +38,18 @@ module Principles
       def context
         { "principle_id" => @principle_id, "findings" => @findings,
           **({ "carrier_checks" => @carrier_checks } unless @carrier_checks.empty?),
-          "question" => Prompts.text("dispose-of-each-finding/fix-or-record-each-finding"),
+          "question" => question,
           "answer_guide" => self.class.answer_guide(@disposition.reason) }
+      end
+
+      # What the correction asks, and, when it carries carrier checks, to read a kind's page before fixing a member
+      # there, since a page command printed beside the members was skipped (019 F4).
+      #: () -> String
+      def question
+        fix = Prompts.text("dispose-of-each-finding/fix-or-record-each-finding")
+        return fix if @carrier_checks.empty?
+
+        "#{fix}\n#{Prompts.text("dispose-of-each-finding/read-the-carrier-page-before-fixing")}"
       end
 
       # The guide to every disposition's shape, whose deferred sample's reason is reason_placeholder, the template's,

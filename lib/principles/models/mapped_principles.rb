@@ -121,7 +121,8 @@ module Principles
         return map unless map.members.empty?
 
         raise Error.new("map_has_no_members", "#{id} has no members to audit",
-                        "Add its members: #{Error::EXECUTABLE} add-member #{id} PATH --role ROLE", file(id))
+                        "Add its members: #{Error::EXECUTABLE} add-member #{id} PATH --role ROLE " \
+                        "--name NAME --reason REASON", file(id))
       end
 
       # Writes map's file and names it, relative to the project.

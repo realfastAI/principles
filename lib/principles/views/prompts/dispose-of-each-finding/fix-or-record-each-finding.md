@@ -21,7 +21,7 @@ or wider, move the member with `move-member`, then list the move in the answer a
 `"moved_members": [{"from": OLD_ID, "to": NEW_ID}]`, or `[{"from": ID, "to": ID}]` when the move kept its id, and
 name the id after the move in the finding's `changed_members`. In git, the move is checked against the map
 the audit began from.
-If the fix is to a member's role or check in the map, make it with `change-member-role` or `change-member-check`
+If the fix is to a member's role, check, name or reason in the map, make it with that field's `change-member-` command
 and list the member's id in the finding's `changed_map_entries`. In git, the change is checked against the map the
 audit began from.
 If the fix is to map a member the finding says is missing, add it with `add-member` and name its id in the finding's

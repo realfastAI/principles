@@ -10,7 +10,7 @@ holds everything you judge under `context`, its `question` included; one whose `
 
 Usage: %{executable} [--project PATH] COMMAND [ARGUMENTS]
 %{project_selection}
-An argument that starts with `-`, such as the path `-x.md`, goes after `--`, which ends the options, so put every option, `--project` too, before it; this tool prints its commands that way.
+An argument that starts with `-`, such as the path `-x.md`, goes after `--`, which ends the options, so put every option, `--project` too, before it; it prints commands that way, and under `bundle exec` with the same prefix.
 
 Explicit selection can establish an independent project inside a monorepo. Without it, discovery stops at the nearest
 Git repository or worktree boundary; the current directory is used for first setup when no enclosing store exists.

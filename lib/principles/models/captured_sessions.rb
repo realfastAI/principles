@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../data/request_logging_folder"
+require_relative "request_time"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -25,7 +26,8 @@ module Principles
         def to_h = { "files" => @files, "bytes" => @bytes }
       end
 
-      # One session's tally: its requests, the files they and their responses fill, and those files' bytes.
+      # One session's tally: its requests, the files they and their responses fill, and those files' bytes, and when
+      # its first and last requests were sent, in UTC, from those of its index lines' timestamps that are times.
       class Session
         #: String
         attr_reader :session_id
@@ -34,32 +36,60 @@ module Principles
         #: Tally
         attr_reader :tally
 
-        #: (String, Integer, Tally) -> void
-        def initialize(session_id, requests, tally)
+        # sent_at is when each of its requests was sent, as its index lines give it.
+        #: (String, Integer, Tally, Array[RequestTime]) -> void
+        def initialize(session_id, requests, tally, sent_at)
           @session_id = session_id
           @requests = requests
           @tally = tally
+          @sent_at = sent_at.select(&:utc).sort.freeze #: Array[RequestTime]
           freeze
         end
 
+        # When its first request was sent; none, sorting last, when no line of it gives a time.
+        #: () -> RequestTime
+        def first_sent = @sent_at.first || RequestTime.new(nil)
+
         #: () -> Hash[String, untyped]
-        def to_h = { "session_id" => @session_id, "requests" => @requests, **@tally.to_h }
+        def to_h
+          { "session_id" => @session_id, "requests" => @requests, **@tally.to_h,
+            "first_request_at" => @sent_at.first&.utc, "last_request_at" => @sent_at.last&.utc }
+        end
       end
 
-      #: (Array[Data::RequestLoggingFolder::CapturedFile], Array[Data::RequestLoggingFolder::IndexLine]) -> void
+      #: (Array[Data::CapturedRequests::CapturedFile], Array[Data::CapturedRequests::IndexLine]) -> void
       def initialize(files, index_lines)
-        @files = files.to_h { |file| [file.name, file] } #: Hash[String, Data::RequestLoggingFolder::CapturedFile]
+        @files = files.to_h { |file| [file.name, file] } #: Hash[String, Data::CapturedRequests::CapturedFile]
         @index_lines = index_lines
         freeze
       end
 
-      # Each session the index names, in the order it first names them.
+      # Only the sessions session_ids names, with the files their lines name, so no other session's file, and no
+      # request no line names, is counted or removed.
+      #: (Array[String]) -> CapturedSessions
+      def of(session_ids)
+        lines = @index_lines.select { |line| session_ids.include?(line.session_id) }
+        CapturedSessions.new(lines.flat_map { |line| named_files(line) }.uniq, lines)
+      end
+
+      # Each session the index names, once, in the order it first names it.
+      #: () -> Array[String]
+      def session_ids = @index_lines.map(&:session_id).uniq
+
+      # The files counted here that other does not count.
+      #: (CapturedSessions) -> Array[Data::CapturedRequests::CapturedFile]
+      def files_apart_from(other) = @files.values.reject { |file| other.file_names.include?(file.name) }
+
+      # The name of each file counted here.
+      #: () -> Array[String]
+      def file_names = @files.keys
+
+      # Each session the index names, by when its first request was sent, those with no time last in the order the
+      # index first names them.
       #: () -> Array[Session]
       def sessions
-        @index_lines.group_by(&:session_id).map do |session_id, lines|
-          named = lines.flat_map { |line| named_files(line) }.uniq
-          Session.new(session_id, lines.size, Tally.new(files: named.size, bytes: named.sum(&:bytes)))
-        end
+        named = @index_lines.group_by(&:session_id).map { |session_id, lines| session(session_id, lines) }
+        named.each_with_index.sort_by { |session, first| [session.first_sent, first] }.map(&:first)
       end
 
       # The request files no index line names, counted, and their bytes.
@@ -98,7 +128,15 @@ module Principles
 
       private
 
-      #: (Array[Data::RequestLoggingFolder::IndexLine]) -> Array[String]
+      # The session session_id names, from its index lines: their count, the files they name and when each was sent.
+      #: (String, Array[Data::CapturedRequests::IndexLine]) -> Session
+      def session(session_id, lines)
+        files = lines.flat_map { |line| named_files(line) }.uniq
+        Session.new(session_id, lines.size, Tally.new(files: files.size, bytes: files.sum(&:bytes)),
+                    lines.map { |line| RequestTime.new(line.timestamp) })
+      end
+
+      #: (Array[Data::CapturedRequests::IndexLine]) -> Array[String]
       def orphans_written_before(kept)
         oldest = kept.flat_map { |line| named_files(line) }.map(&:modified_at).min
         return [] unless oldest
@@ -106,20 +144,20 @@ module Principles
         unnamed_requests.select { |file| file.modified_at < oldest }.map(&:name)
       end
 
-      #: () -> Array[Data::RequestLoggingFolder::CapturedFile]
+      #: () -> Array[Data::CapturedRequests::CapturedFile]
       def unnamed_requests
         indexed = @index_lines.map { |line| base_name(line.request_file) }
         @files.values.select { |file| file.name.end_with?(".request.json") && !indexed.include?(file.name) }
       end
 
-      #: (Array[Data::RequestLoggingFolder::IndexLine]) -> Array[String]
+      #: (Array[Data::CapturedRequests::IndexLine]) -> Array[String]
       def names(lines) = lines.flat_map { |line| named_files(line) }.map(&:name).uniq
 
       #: (String) -> String
       def base_name(path) = path.split("/").last.to_s
 
       # The files a line names that the folder holds, by name, since the index names them by their full paths.
-      #: (Data::RequestLoggingFolder::IndexLine) -> Array[Data::RequestLoggingFolder::CapturedFile]
+      #: (Data::CapturedRequests::IndexLine) -> Array[Data::CapturedRequests::CapturedFile]
       def named_files(line)
         [line.request_file, line.response_file].filter_map { |path| @files[base_name(path)] }
       end

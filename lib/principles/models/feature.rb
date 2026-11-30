@@ -18,7 +18,8 @@ module Principles
         LOGGED_REQUEST_SCAN => {
           "jq" => "decodes each captured request into its text lines",
           "rg" => "finds mapped members' lines in the decoded requests"
-        }
+        },
+        "show-context-budget" => { "jq" => "reads each captured request's shape, to find the turns it opened" }
       }.freeze #: Hash[String, Hash[String, String]]
 
       # The feature command runs, with on_path saying whether PATH holds a tool.

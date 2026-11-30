@@ -87,6 +87,13 @@ module Principles
         in_files(paths).map { |member| { "id" => member.id, "path" => member.path } }
       end
 
+      # Each member as this tool prints it: led by its name when it has one, since the name says what it is for and
+      # the id only where it is, then its id beside fields, its entry as shown, in the map's order.
+      #: (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+      def shown(fields)
+        @list.each_with_index.map { |member, at| { **member.named, "id" => member.id }.merge(fields.fetch(at)) }
+      end
+
       # A small first map prompts an agent question, not a minimum member count or a verdict of incompleteness.
       # no_completed_audit is known absence from the record owner; false also covers unknown state.
       #: (no_completed_audit: bool) -> bool

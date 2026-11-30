@@ -5,6 +5,7 @@ require_relative "bounded_file"
 require_relative "plugin_registry"
 require_relative "known_marketplaces"
 require_relative "plugin_folder"
+require_relative "settings_env_keys"
 
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -39,6 +40,22 @@ module Principles
       def marketplaces
         text = read("known_marketplaces.json", "Claude Code's record of its plugin marketplaces")
         KnownMarketplaces.new(text) if text
+      end
+
+      # The user's own settings file, which this tool never writes.
+      #: () -> String
+      def settings_file = File.join(@directory, "settings.json")
+
+      # The names of the env entries the user's settings set, as SettingsEnvKeys reads them: none while there is no
+      # settings file, and nil when it cannot be read.
+      #: () -> Array[String]?
+      def settings_env_keys
+        path = settings_file
+        return [] unless File.exist?(path)
+
+        SettingsEnvKeys.of(BoundedFile.new(path, named: "Claude Code's user settings").read_text)
+      rescue Error, SystemCallError
+        nil
       end
 
       # The folder the host installed a plugin's copy in, at the path its registry gives.

@@ -6,6 +6,7 @@ require_relative "../error"
 require_relative "../models/answer_text"
 require_relative "../models/audit"
 require_relative "../models/carried_assessments"
+require_relative "../models/map_format_raise"
 require_relative "../models/member"
 require_relative "../models/member_grounds"
 require_relative "../models/principle_history"
@@ -16,6 +17,7 @@ require_relative "../models/record_judged_against"
 require_relative "../views/audit_result"
 require_relative "../views/invocation"
 require_relative "../views/lines_shared_with_member"
+require_relative "../views/map_format_raised"
 require_relative "../views/carrier_checks"
 require_relative "../views/map_result"
 require_relative "../views/record_waiting_on_an_upgrade"
@@ -60,11 +62,13 @@ module Principles
         @project.principle_history(principle_id)
       end
 
-      # Saves the map, and nothing else, then prints the result the block builds from the map as written.
+      # Saves the map, and nothing else, then prints the result the block builds from the map as written, saying
+      # when the write raised the map to a format some earlier release cannot read.
       #: (Models::Principle) { (Views::PrintedPrinciple) -> Hash[String, untyped] } -> untyped
       def write_map(map, &)
+        raised = Views::MapFormatRaised.new(map.id, **Models::MapFormatRaise.new(@principles, map).to_h)
         wrote = @principles.save(map)
-        yield(printed_principle(map)).merge("wrote" => [wrote])
+        yield(printed_principle(map)).merge("wrote" => [wrote]).merge(raised.to_h)
       end
 
       # Runs the block, putting the running executable into any refusal a model raised, followed by this project,
@@ -168,7 +172,7 @@ module Principles
       # When each of the map's members loads, by id, which a full audit's request lists against the activation and
       # show-principle prints, from the project's hooks as hooks read them.
       #: (Models::Principle, ?Models::HookCommands) -> Hash[String, Models::MemberLoads]
-      def member_loads(map, hooks = @project.hook_commands) = @project.member_loads(map.members, hooks)
+      def member_loads(map, hooks = @project.harness.hook_commands) = @project.harness.member_loads(map.members, hooks)
 
       # The check for each carrier kind the map's members are in, or only those ids names, in the order given, once
       # each, for a request where the agent judges or edits them.

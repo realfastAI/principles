@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "principles_directory"
-require_relative "logged_request_scan"
+require_relative "captured_requests"
 require "fileutils"
 require "json"
 require "tempfile"
@@ -18,42 +18,12 @@ module Principles
       FOLDER = "#{PrinciplesDirectory::FOLDER}/#{NAME}".freeze #: String
       IGNORE = ".gitignore"
       SETTINGS = "settings.json"
+      # The sessions this project's session-start hook registered while request logging is on in the user's own
+      # settings, one JSON object a line.
+      REGISTRY = "sessions.jsonl"
       REQUESTS = "requests"
       # The host's one line per response it received, naming the request and response files and the session.
-      INDEX = "#{REQUESTS}/index.jsonl".freeze #: String
-
-      # A file the host wrote under requests/: its name there, its size and when it was last written.
-      class CapturedFile
-        #: String
-        attr_reader :name
-        #: Integer
-        attr_reader :bytes
-        #: Time
-        attr_reader :modified_at
-
-        #: (name: String, bytes: Integer, modified_at: Time) -> void
-        def initialize(name:, bytes:, modified_at:)
-          @name = name
-          @bytes = bytes
-          @modified_at = modified_at
-          freeze
-        end
-      end
-
-      # One line of the host's index: the session, when, and the paths of the request and response files it names.
-      class IndexLine
-        #: String
-        attr_reader :session_id, :timestamp, :request_file, :response_file
-
-        #: (Hash[String, String]) -> void
-        def initialize(fields)
-          @session_id = fields.fetch("session_id") #: String
-          @timestamp = fields.fetch("timestamp") #: String
-          @request_file = fields.fetch("request_file") #: String
-          @response_file = fields.fetch("response_file") #: String
-          freeze
-        end
-      end
+      INDEX = "#{REQUESTS}/#{CapturedRequests::INDEX}".freeze #: String
 
       #: (String) -> void
       def initialize(root)
@@ -80,25 +50,17 @@ module Principles
         Dir.glob("**/*", File::FNM_DOTMATCH, base: base).select { |name| File.file?(File.join(base, name)) }.sort
       end
 
-      # Every file the host wrote under requests/, but its index, sorted by name.
-      #: () -> Array[CapturedFile]
-      def captured_files
-        base = File.join(@directory.path, REQUESTS)
-        (Dir.exist?(base) ? Dir.children(base).sort : []).filter_map do |name|
-          path = File.join(base, name)
-          next if name == File.basename(INDEX) || !File.file?(path)
+      # The host's requests/ folder here, with what it wrote there.
+      #: () -> CapturedRequests
+      def requests = CapturedRequests.new(File.join(@directory.path, REQUESTS), shown_as: relative(REQUESTS))
 
-          stat = File.stat(path)
-          CapturedFile.new(name: name, bytes: stat.size, modified_at: stat.mtime.utc)
-        end
-      end
+      # Every file the host wrote under requests/, but its index, sorted by name.
+      #: () -> Array[CapturedRequests::CapturedFile]
+      def captured_files = requests.captured_files
 
       # Each line of the host's index, leaving out a line that is not a JSON object naming a session and its files.
-      #: () -> Array[IndexLine]
-      def index_lines
-        path = File.join(@directory.path, INDEX)
-        File.file?(path) ? IndexLines.new(File.read(path)).lines : []
-      end
+      #: () -> Array[CapturedRequests::IndexLine]
+      def index_lines = requests.index_lines
 
       # Writes name, creating the folder readable only by its owner, since what it holds is a whole session's context.
       #: (String, String) -> void
@@ -112,6 +74,23 @@ module Principles
         end
       end
 
+      # Each line of the registry, as written; none while it is absent.
+      #: () -> Array[String]
+      def registry_lines
+        path = File.join(@directory.path, REGISTRY)
+        File.file?(path) ? File.readlines(path, chomp: true) : []
+      end
+
+      # Each session the registry names, in the order it was registered, leaving out a line that names none.
+      #: () -> Array[String]
+      def registered_session_ids = RegistryLines.new(registry_lines).session_ids
+
+      # Adds line to the end of the registry, so two sessions starting at once each keep theirs.
+      #: (String) -> void
+      def append_to_registry(line)
+        File.open(File.join(@directory.path, REGISTRY), "a", 0o600) { it.write("#{line}\n") }
+      end
+
       # Writes the launch file, its fields as JSON.
       #: (Hash[String, untyped]) -> void
       def write_settings(fields) = write(SETTINGS, "#{JSON.pretty_generate(fields)}\n")
@@ -119,20 +98,13 @@ module Principles
       #: (String) -> void
       def remove(name) = File.delete(File.join(@directory.path, name))
 
-      # Removes one file the host wrote directly under requests/, refusing any other name, an index line's included,
-      # so a line naming a path elsewhere or the index itself cannot reach it.
+      # Removes one file the host wrote directly under requests/, refusing any other name.
       #: (String) -> void
-      def remove_request(name)
-        unless name.match?(%r{\A[^/]+\z}) && !%w[. ..].include?(name) && name != File.basename(INDEX)
-          raise ArgumentError, "not a captured file under #{REQUESTS}/: #{name.inspect}"
-        end
-
-        remove("#{REQUESTS}/#{name}")
-      end
+      def remove_request(name) = requests.remove_request(name)
 
       # The requests the host captured here, scanned by jq and rg.
       #: () -> LoggedRequestScan
-      def scan = LoggedRequestScan.new(File.join(@directory.path, REQUESTS))
+      def scan = requests.scan
 
       # Removes the folder when nothing is left in it.
       #: () -> void
@@ -141,23 +113,19 @@ module Principles
       end
     end
 
-    # The host's index text read as lines, shared by the folder and its stand-in.
-    class IndexLines
-      FIELDS = %w[session_id timestamp request_file response_file].freeze #: Array[String]
-
-      #: (String) -> void
-      def initialize(text)
-        @text = text
+    # The registry's lines read as the sessions they name, shared by the folder and its stand-in.
+    class RegistryLines
+      #: (Array[String]) -> void
+      def initialize(lines)
+        @lines = lines
         freeze
       end
 
-      #: () -> Array[RequestLoggingFolder::IndexLine]
-      def lines
-        @text.each_line.filter_map do |line|
+      #: () -> Array[String]
+      def session_ids
+        @lines.filter_map do |line|
           fields = JSON.parse(line)
-          next unless fields.is_a?(Hash) && FIELDS.all? { |field| fields[field].is_a?(String) }
-
-          RequestLoggingFolder::IndexLine.new(fields)
+          fields["session_id"] if fields.is_a?(Hash) && fields["session_id"].is_a?(String)
         rescue JSON::ParserError
           nil
         end

@@ -16,3 +16,4 @@ correction the same way. On a stale_request refusal, start once more. Its templa
 5. Return at most 600 bytes, nothing else: a sentence on whether the members carry %{id}; a line per finding that
 needs the user, its id and question; each path under wrote, from the project root; each command next_action offers
 the user, a line each, from its subcommand on.
+If the result gives set_up_offer, also return, beyond those bytes, its ask_the_user word for word and its on_yes.

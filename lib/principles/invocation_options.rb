@@ -8,12 +8,12 @@ module Principles
   # against what its command takes.
   class InvocationOptions
     # The options that take a value; --help, -h and --version take none.
-    VALUE_OPTIONS = %w[project file description path section starting-at ending-at query role
-                       check plugin session-start commits-after hook-event as instruction
-                       keep-sessions].freeze #: Array[String]
+    VALUE_OPTIONS = %w[project file description path section starting-at ending-at query role name
+                       reason check plugin session-start commits-after hook-event as instruction
+                       keep-sessions session].freeze #: Array[String]
     # The options that take no value, as list-member-problems --short.
     FLAG_OPTIONS = %w[short lines when-invoked always write-ups confirm open-findings history
-                      loads findings places].freeze #: Array[String]
+                      loads findings places for-user].freeze #: Array[String]
     # The options that may be given more than once, each value kept in order, as change-activation --when-files and
     # start-audit --member and --part.
     LIST_OPTIONS = %w[when-files also only member part].freeze #: Array[String]

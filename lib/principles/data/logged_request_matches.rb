@@ -14,19 +14,22 @@ module Principles
   module Data
     # What a scan found in the captured requests. RawRequestFilter picks the request files that may hold a pattern,
     # StringCounts counts the strings of the others, and only the picked ones are decoded: one jq run writes each
-    # string in them as one line, request<TAB>path<TAB>string, the path and string as JSON, and one rg run keeps those
-    # holding a pattern, escaped by the same jq, as fixed strings. Each distinct kept string is then split into its
-    # lines once. It holds each line holding a pattern as a KeptLine, how many strings each request it read through
-    # held, by request, and whether the scan was whole.
+    # string in them as one line, request<TAB>path<TAB>role<TAB>string, the path, its message's role and the string as
+    # JSON, and one rg run keeps those holding a pattern, escaped by the same jq, as fixed strings. Each distinct kept
+    # string is then split into its lines once. It holds each line holding a pattern as a KeptLine, how many strings
+    # each request it read through held, by request, and whether the scan was whole.
     class LoggedRequestMatches
-      # Each string in a request, prefixed by the request file and its JSON path, both written as JSON, so no string
-      # can stop the run or split a line. After a request's strings comes its end line, request<TAB><TAB>strings,
-      # giving how many it held; only an end line has an empty path, so a request with none was not decoded to its
-      # end.
+      # Each string in a request, prefixed by the request file, its JSON path and the role of the message it sits in,
+      # null outside a message or for a role not a string, the path and role written as JSON, so no string can stop the
+      # run or split a line, and no absent role leaves an empty column. After a request's strings comes its end line,
+      # request<TAB><TAB>strings, giving how many it held; only an end line has an empty path, so a request with none
+      # was not decoded to its end.
       DECODE = <<~JQ
         (input_filename | split("/") | last) as $request
         | [paths(type == "string")] as $paths
-        | ($paths[] as $path | [$request, ($path | tojson), (getpath($path) | tojson)] | join("\\t")),
+        | ($paths[] as $path
+           | ((if $path[0] == "messages" then getpath($path[0:2]).role? | strings else empty end) // null) as $role
+           | [$request, ($path | tojson), ($role | tojson), (getpath($path) | tojson)] | join("\\t")),
           ([$request, "", ($paths | length | tostring)] | join("\\t"))
       JQ
       # The fixed string rg keeps each end line by: no other line holds two tabs together.
@@ -95,24 +98,27 @@ module Principles
       # The lines rg kept: the end lines count each request's strings, and each other names a string holding a pattern.
       #: (Array[String], Array[String], bool) -> LoggedRequestMatches
       def self.kept_lines(kept, patterns, whole)
-        endings, strings = kept.map { it.split("\t", 3).map(&:to_s) }.partition { |_, path, _| path.to_s.empty? }
+        endings, strings = kept.map { it.split("\t", 4).map(&:to_s) }.partition { |_, path, _| path.to_s.empty? }
         leaves = endings.to_h { |request, _, count| [request.to_s, Integer(count)] }
         new(found: lines_holding(strings, patterns), leaves:, whole:)
       end
 
-      # Each line of strings, each as [request, path, string] in JSON, holding one of patterns, as [request, path,
-      # segment, line, offset], offset the byte in the string it starts at, each distinct string read once.
+      # Each line of strings, each as [request, path, role, string], the last three in JSON, holding one of patterns,
+      # as a KeptLine, each distinct string read once.
       #: (Array[Array[String]], Array[String]) -> Array[KeptLine]
       def self.lines_holding(strings, patterns)
         held = strings.map(&:last).uniq.to_h { [it, DecodedLeaf.new(JSON.parse(it.to_s)).holding(patterns)] }
-        strings.flat_map { |request, path, leaf| kept_in(request.to_s, path.to_s, held.fetch(leaf)) }
+        strings.flat_map do |request, path, role, leaf|
+          kept_in(request.to_s, path.to_s, JSON.parse(role.to_s), held.fetch(leaf))
+        end
       end
 
-      # Each of lines, as DecodedLeaf#holding gives them, kept in request at path, the path in JSON.
-      #: (String, String, Array[[String, String, Integer]]) -> Array[KeptLine]
-      def self.kept_in(request, path, lines)
+      # Each of lines, as DecodedLeaf#holding gives them, kept in request at path, the path in JSON, in a message of
+      # role, or none.
+      #: (String, String, String?, Array[[String, String, Integer]]) -> Array[KeptLine]
+      def self.kept_in(request, path, role, lines)
         place = JSON.parse(path).join(".")
-        lines.map { |segment, line, at| KeptLine.new(request, place, segment, line, at) }
+        lines.map { KeptLine.new(request, place, role, it) }
       end
       private_class_method :decoded, :escaped, :decode_and_match, :whole?, :kept_lines, :lines_holding, :kept_in
 

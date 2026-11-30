@@ -16,7 +16,7 @@ module Principles
     class MapFiles
       # The newest map format ordinary current-map reads accept. Models::Principle says which member fields need which
       # format, and a spec ties the two together.
-      NEWEST_FORMAT = 4
+      NEWEST_FORMAT = 5
 
       # The formats up to NEWEST_FORMAT a current read still refuses: 3 is an earlier map's history link, which only
       # parse_history reads.

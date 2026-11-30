@@ -1,3 +1,5 @@
+Tell the user first why setting principles up matters: %{why}
+
 Show the user the passage, which suits any entry file, and agree with them where it goes: an entry file that every
 session of their agents loads. If a passage there already says all of it, map that one instead. If a member listed
 in members_in_entry_files already says it, the passage is placed and mapped: go on to next_action. This tool writes
@@ -7,8 +9,8 @@ The first member need not be the passage: it can be any file or setting in the p
 in front of the agent, such as a timer of the project's own, or the committed setting that enables the plugin for
 the team, its enabledPlugins line. This helps teammates only if they can install the plugin from a marketplace
 they can access. Map it with a role that names, as STEP, the step it runs and, as TRIGGER, what
-starts that step: a hook, a timer or a reader. Mapping it says only that the project names something to keep them
-held; this principle's audit judges whether it does.
+starts that step: a hook, a timer or a reader. Mapping it says only that the project names something to check them
+between audits; this principle's audit judges whether it does.
 
 To map such a place: %{any_place}
 

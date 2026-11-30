@@ -7,6 +7,7 @@ require_relative "../models/principles_package"
 require_relative "../models/principles_on_path"
 require_relative "../models/runs_from"
 require_relative "../views/invocation"
+require_relative "../views/shell_word"
 require_relative "../views/meta_principle_passage"
 
 module Principles
@@ -65,10 +66,13 @@ module Principles
       end
 
       # version gives the version running, read only when a command needs it, since in a checkout reading it
-      # asks git; on_path is what PATH says of this run; folders are the folders the process was given.
-      #: (executable: String, version: ^() -> String, folders: Folders, ?on_path: OnPath) -> void
-      def initialize(executable:, version:, folders:, on_path: OnPath.new)
+      # asks git; on_path is what PATH says of this run; folders are the folders the process was given;
+      # bundle_gemfile is the Gemfile bundler ran this run under, or nil when it did not.
+      #: (executable: String, version: ^() -> String, folders: Folders, ?on_path: OnPath, ?bundle_gemfile: String?)
+      #|  -> void
+      def initialize(executable:, version:, folders:, on_path: OnPath.new, bundle_gemfile: nil)
         @executable = executable
+        @bundle_gemfile = bundle_gemfile
         @version = version
         @on_path = on_path
         @folders = folders
@@ -76,9 +80,15 @@ module Principles
       end
 
       # The executable every printed command names: the bare principles when that runs this copy, else the entry
-      # point's own.
+      # point's own, under the bundler it ran under, so a command pasted into a shell that lacks bundler's environment
+      # runs as this one did.
       #: () -> String
-      def executable = bare_from_path? ? ON_PATH : @executable
+      def executable
+        return ON_PATH if bare_from_path?
+        return @executable unless @bundle_gemfile
+
+        "BUNDLE_GEMFILE=#{Views::ShellWord.new(@bundle_gemfile)} bundle exec #{@executable}"
+      end
 
       #: () -> String
       def version = @version.call
@@ -86,6 +96,10 @@ module Principles
       # Whether this run was launched as the first principles on PATH, so a bare principles runs this same copy.
       #: () -> bool
       def launched_on_path? = @on_path.launched?
+
+      # This machine's temporary folder, as the process was given it.
+      #: () -> String
+      def temp_directory = @folders.temp_directory
 
       # Where this run comes from, by the entry point it was invoked through, whatever its commands are printed as.
       #: () -> Models::RunsFrom

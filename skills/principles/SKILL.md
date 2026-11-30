@@ -1,9 +1,9 @@
 ---
 name: principles
-description: Keeps a project's principles held: maps the instruction files, skills, hooks and checks that carry each principle, changes a rule everywhere it is carried, and audits whether they still agree. Use when the user mentions principles, asks to change a rule the agent follows, wants a rule to always hold, or asks why guidance keeps drifting; before changing CLAUDE.md, a skill, a hook or any file a map in .principles/maps/ names; at the start of a session in a project with a .principles/ folder; when `principles list-member-problems --short` exits 3. Start with `principles list-principles`.
+description: Maps the instruction files, skills, hooks and checks that carry each of a project's principles, changes a rule everywhere it is carried, and audits whether they still agree. Use when the user mentions principles, asks to change a rule the agent follows, wants a rule to always hold, or asks why guidance keeps drifting; before changing CLAUDE.md, a skill, a hook or any file a map in .principles/maps/ names; at the start of a session in a project with a .principles/ folder; when `principles list-member-problems --short` exits 3. Start with `principles list-principles`.
 ---
 
-# Keep a project's principles held
+# Keep a project's principles in agreement
 
 `principles` is a command on your PATH while this plugin is enabled. Call it by its bare name, `principles`, in
 every command and every note you keep. Never write down a path to it, because the path changes each time the
@@ -27,6 +27,9 @@ it, not only the one you were pointed at. Copy this checklist and work it:
 - [ ] Find the principle: `principles list-principles`, then `principles show-principle ID` for its members.
       If no principle carries the rule, edit the guidance, then map it as Start below says.
 - [ ] Edit every member the change touches, so they still agree; finish the whole related set before going on.
+      Before judging or editing an instruction file, rule, skill, subagent, hook configuration or hook script,
+      run `principles show-carrier-practices KIND` and follow its page; KIND is `instructions`, `rule`, `skill`,
+      `subagent`, `hook_configuration`, `hook_script` or `none`.
 - [ ] Run `principles list-member-problems --short` and do what it prints: acknowledge the members that still
       say the same thing, or start the audit it names when one's meaning changed.
 - [ ] Repeat the last step until it exits 0, then commit, and tell the user what each member now says.
