@@ -52,7 +52,7 @@ module Principles
         captured = logging.captured
         result.shown(sessions: captured.sessions.map(&:to_h), orphan_requests: captured.orphans.to_h,
                      newest_request_written_at: captured.newest_request_written_at,
-                     newest_session_id: captured.newest_session_id)
+                     newest_session_id: captured.newest_session_id, folders: logging.folders)
       end
 
       #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped]) -> Hash[String, untyped]

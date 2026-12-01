@@ -65,11 +65,18 @@ module Principles
       #: (String) -> Hash[String, untyped]
       def entry(id)
         map = @principles.find(id)
-        row = map.description_with_id.merge("members_by_freshness" => members_by_freshness(map))
+        row = map.description_with_id.merge("members_by_freshness" => members_by_freshness(map), **unstated(map))
         row = row.merge(read_result.no_members(@principles.file(id))) if map.unstarted?
         row.merge(waiting_on_an_upgrade(id)&.marker || {})
       rescue Error => e
         { "id" => id, "refusal" => e.payload }
+      end
+
+      # How many of map's members state no name and how many no reason, and the command naming the first unnamed one.
+      #: (Models::Principle) -> Hash[String, untyped]
+      def unstated(map)
+        members = map.members
+        { **members.unstated_counts, **read_result.name_the_first(map.id, members.without("name").first) }
       end
 
       # How many of map's members are in each freshness state, against its principle's last audit, or the hashes a

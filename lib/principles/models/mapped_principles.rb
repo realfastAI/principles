@@ -7,15 +7,14 @@ require_relative "principle"
 require_relative "meta_principle"
 require_relative "unknown_principle"
 require_relative "project_history"
+require_relative "new_principle_id"
+require_relative "former_principle_ids"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
     # Every principle the project maps, each loaded and saved as its map through Data::MapFiles.
     class MappedPrinciples
-      # A principle id names its principle in lower-kebab-case.
-      ID_FORMAT = Data::PrincipleId::FORMAT #: Regexp
-
       #: (Data::MapFiles, ProjectHistory) -> void
       def initialize(files, history)
         @files = files
@@ -93,13 +92,11 @@ module Principles
         Principle.from_map(id, @files.parse_history(id, text, commit: commit), files: @files, commit: commit)
       end
 
-      # A new map for id with no members, not yet saved. It is refused unless id is lower-kebab-case and not
-      # yet mapped, and is not the meta-principle's, which setup starts; only then is the description asked for.
+      # A new map for id with no members, not yet saved, refused as NewPrincipleId refuses id; only then is the
+      # description asked for.
       #: (String) { () -> String } -> Principle
       def create(id, &)
-        refuse_unavailable(id)
-        MetaPrinciple.refuse_explicit_creation(id)
-        refuse_uncommitted_removal(id)
+        new_id.refuse(id)
         Principle.new(id, { "description" => yield, "members" => [] })
       end
 
@@ -110,7 +107,7 @@ module Principles
       def addable(id)
         return find(id) if mapped?(id) || !MetaPrinciple.id?(id)
 
-        refuse_uncommitted_removal(id)
+        new_id.refuse_uncommitted_removal(id)
         Principle.new(id, MetaPrinciple.starting_fields)
       end
 
@@ -155,15 +152,24 @@ module Principles
         @files.earlier_relative(id)
       end
 
-      private
-
-      #: (String) -> void
-      def refuse_uncommitted_removal(id)
-        return unless [file(id), earlier_file(id)].any? { |path| @history.entry_at_head?(path) }
-
-        raise Error.new("map_removal_not_committed", "#{id}'s map is still present at committed HEAD",
-                        "Commit its removal or ID change before recreating #{id}, then retry this command.", file(id))
+      # Every file map id is or was kept in, in either folder: under id, then under each id it had before a rename,
+      # newest first, so a commit before a rename reads the map under the id it had then. A map that cannot be read
+      # now gives its own files only.
+      #: (String) -> Array[String]
+      def history_files(id)
+        former = begin
+          find(id).former_ids
+        rescue Error
+          []
+        end
+        [id, *former.reverse].flat_map { |each| [file(each), earlier_file(each)] }
       end
+
+      # The checks on an id a new map is about to take.
+      #: () -> NewPrincipleId
+      def new_id = NewPrincipleId.new(@files, @history)
+
+      private
 
       # A principle no map names, with the commands that create one and list the rest. For the meta-principle's id the
       # repair leads to setup, not create-principle, which would give its map another description and no activation;
@@ -172,20 +178,8 @@ module Principles
       def refuse_unknown(id)
         return if mapped?(id)
 
+        FormerPrincipleIds.new(@files).refuse(id)
         raise UnknownPrinciple.new(id).refusal
-      end
-
-      #: (String) -> void
-      def refuse_unavailable(id)
-        unless id.match?(ID_FORMAT)
-          raise Error.new("invalid_id", "#{id} is not lower-kebab-case",
-                          "Name the principle in lower-kebab-case, such as express-intent.")
-        end
-        return unless @files.exist?(id)
-
-        raise Error.new("principle_exists", "#{id} is already mapped",
-                        "To change its description: #{Error::EXECUTABLE} change-description #{id} --description TEXT",
-                        file(id))
       end
     end
   end

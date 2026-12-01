@@ -85,6 +85,16 @@ module Principles
         end
       end
 
+      # list-principles' change-member-name for member_id, the first of principle_id's members without a name, left
+      # for the agent to give the name; nothing when every member has one.
+      #: (String, String?) -> Hash[String, String]
+      def name_the_first(principle_id, member_id)
+        return {} unless member_id
+
+        named = @invocation.in_project("change-member-name", principle_id, member_id, usage: "--name NAME")
+        { "name_the_first" => named }
+      end
+
       # list-principles' note on the meta-principle's map, kept in file, when it has no members, with the two ways on.
       #: (String) -> Hash[String, String]
       def no_members(file)

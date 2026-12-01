@@ -1,11 +1,10 @@
 # typed: strict
 # frozen_string_literal: true
 
-require "json"
-
 require_relative "../error"
 require_relative "../data/audit_files"
 require_relative "audit_record"
+require_relative "audit_records_in_history"
 require_relative "audit_entry_protecting_map"
 require_relative "member_hashes_as_written"
 require_relative "recorded_hashes"
@@ -23,16 +22,13 @@ module Principles
         @history = history
       end
 
-      # The file id's record was in at commit, and that record, or nil when commit holds it in neither the folder
-      # nor its earlier name, as outside git. It is read only at a commit an agent names; nothing walks history.
+      # The file id's record was in at commit, and that record, as AuditRecordsInHistory reads it.
       #: (String, String) -> [String, AuditRecord]?
-      def at(id, commit)
-        [file(id), earlier_file(id)].each do |path|
-          text = @history.at(commit).text(path) or next
-          return [path, AuditRecord.new(@files.parse(id, text) { refuse_unreadable(it, path) })]
-        end
-        nil
-      end
+      def at(id, commit) = in_history.at(id, commit)
+
+      # One exact historical selection, as AuditRecordsInHistory parses it.
+      #: (String, String) -> AuditRecord
+      def parsed_history(id, text) = in_history.parsed_history(id, text)
 
       # id's record, or nil when it has none; Data::AuditFiles refuses one that is unparseable, and one its schema
       # refuses, unless a later copy wrote it.
@@ -40,18 +36,6 @@ module Principles
       def find(id)
         fields = @files.read(id) { refuse_unreadable(it, file(id)) }
         fields && AuditRecord.new(fields)
-      end
-
-      # One exact historical selection, without a routed lookup or a format stamp.
-      #: (String, String) -> AuditRecord
-      def parsed_history(id, text)
-        fields = @files.parse(id, text) { refuse_unreadable(it, file(id)) }
-        refuse_unreadable(fields, file(id))
-        record = AuditRecord.new(JSON.parse(JSON.generate(fields), freeze: true))
-        return record if record.principle_id == id && record.completed?
-
-        raise Error.new("invalid_audit_record", "#{file(id)} is not a completed record of #{id}",
-                        "Preserve this record and inspect its identity and status before changing an ID.", file(id))
       end
 
       # Optional mapping feedback: a missing record is known absence; unreadable records leave this unknown.
@@ -168,6 +152,13 @@ module Principles
         file(id)
       end
 
+      # Removes id's record, after a rename saved it under another id, and names its file, relative to the project.
+      #: (String) -> String
+      def remove(id)
+        @files.remove(id)
+        file(id)
+      end
+
       # The file id's record is kept in, relative to the project.
       #: (String) -> String
       def file(id)
@@ -181,6 +172,9 @@ module Principles
       end
 
       private
+
+      #: () -> AuditRecordsInHistory
+      def in_history = AuditRecordsInHistory.new(@files, @history)
 
       # The member hashes of id's record as a later copy wrote it, read without this copy's schema, which refuses it;
       # none when it cannot be parsed at all.

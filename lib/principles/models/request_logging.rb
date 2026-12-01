@@ -13,6 +13,7 @@ require_relative "logged_request_reach"
 require_relative "member_reach"
 require_relative "request_kind"
 require_relative "kept_sessions"
+require_relative "logged_requests_here"
 require_relative "members_in_logged_requests"
 require_relative "turn_opening"
 
@@ -44,6 +45,7 @@ module Principles
         @guard = RequestLoggingGuard.new(folder, files) #: RequestLoggingGuard
         @registry = registry
         @user_folder = user_folder
+        @here = LoggedRequestsHere.new(folder, registry:, user_folder:) #: LoggedRequestsHere
         freeze
       end
 
@@ -171,6 +173,10 @@ module Principles
         TurnOpening.by_session(requests, scan, MembersByPart.by_request(seen, deferred))
       end
 
+      # Which folder the commands here read, and what the project's own folder holds unread, as LoggedRequestsHere says.
+      #: () -> Hash[String, untyped]
+      def folders = @here.folders
+
       private
 
       # The scan of the requests read, those of the kept sessions alone when the folder holds other sessions', once
@@ -196,16 +202,9 @@ module Principles
         [members.report(opened, scan.matches(members.patterns).found, deferred).fetch(:members), deferred]
       end
 
-      # The requests the commands here read, and the sessions they keep: the user-level folder's, kept to the
-      # sessions registered here, once the registry names one; this project's own folder's, all kept, otherwise.
+      # The requests the commands here read, and the sessions they keep, as LoggedRequestsHere says.
       #: () -> [Data::CapturedRequests, Array[String]?]
-      def read
-        user = @user_folder
-        registered = user&.exist? ? @registry&.session_ids || [] : []
-        return [@folder.requests, nil] if user.nil? || registered.empty?
-
-        [user.requests, registered]
-      end
+      def read = @here.read
 
       # Where each of members' text was seen, as members_seen gives it, and how many requests the scan read whole.
       #: (MembersInLoggedRequests)

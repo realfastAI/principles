@@ -68,9 +68,11 @@ module Principles
 
       # newest names facts for the agent to judge whether capture is running; it never says a session is capturing.
       #: (sessions: Array[Hash[String, untyped]], orphan_requests: Hash[String, Integer],
-      #|  newest_request_written_at: Time?, newest_session_id: String?) -> Hash[String, untyped]
-      def shown(sessions:, orphan_requests:, newest_request_written_at:, newest_session_id:)
-        { "status" => "logged_requests_shown", "sessions" => sessions, "orphan_requests" => orphan_requests,
+      #|  newest_request_written_at: Time?, newest_session_id: String?, folders: Hash[String, untyped])
+      #|   -> Hash[String, untyped]
+      def shown(sessions:, orphan_requests:, newest_request_written_at:, newest_session_id:, folders:)
+        { "status" => "logged_requests_shown", "folders" => folders, "sessions" => sessions,
+          "orphan_requests" => orphan_requests,
           "newest" => { "request_written_at" => newest_request_written_at&.utc&.iso8601,
                         "session_id" => newest_session_id },
           "wrote" => [] }

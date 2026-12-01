@@ -47,6 +47,10 @@ module Principles
         @fields["description"]
       end
 
+      # The ids this principle had before change-principle-id renamed it, oldest first.
+      #: () -> Array[String]
+      def former_ids = @fields.fetch("former_ids", [])
+
       # Its identity and stated rule, for a listing that compares principles without their members.
       #: () -> Hash[String, untyped]
       def description_with_id = { "id" => @id, "description" => description }
@@ -79,9 +83,10 @@ module Principles
       def auditable? = !@members.empty?
 
       # The map's version: the digest of what its JSON says, so any change to it gives a new version, and a hand
-      # edit or a formatter that only reorders its keys does not.
+      # edit or a formatter that only reorders its keys does not. The ids it had before a rename say nothing of the
+      # principle, so a rename alone leaves its version as its last audit recorded it.
       #: () -> String
-      def version = JsonDigest.new(@fields).to_s
+      def version = JsonDigest.new(@fields.except("former_ids")).to_s
 
       # Whether other would write the same file as this principle, so saving it would change nothing.
       #: (Principle) -> bool

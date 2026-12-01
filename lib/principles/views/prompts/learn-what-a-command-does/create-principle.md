@@ -8,6 +8,9 @@ Unavailable Git history refuses with `git_history_unavailable`; restore access a
 outside Git can still create maps. Before a repository's first commit, verification needs Git supporting
 `show-ref --exists`; otherwise make an initial commit or upgrade Git, then retry.
 
+An id a principle had before change-principle-id renamed it is refused with `principle_renamed`, naming
+the id it has now.
+
 `sticking-to-your-principles` is refused as `meta_principle_id`: run `show-meta-principle-passage`, whose
 printed `add-member` creates that map with its first member.
 

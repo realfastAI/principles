@@ -6,6 +6,8 @@
       "writes": "Writes `.principles/maps/ID.json`; commit it as it changes. Never a member's file." },
     { "id": "remove-map", "heading": "Remove an obsolete map; retain its member files and audit history",
       "writes": "Removes only `.principles/maps/ID.json`, listed under `removed`; `wrote` is empty. Commit the removal if the map was tracked. Retains member files and audit entries." },
+    { "id": "rename-principle", "heading": "Rename a principle: move its map and audit record to a new id, which the project commits",
+      "writes": "Writes `.principles/maps/NEW_ID.json` and `.principles/audits/NEW_ID.json`, and removes them under ID, listed under `wrote` and `removed`; commit them together. Never a member's file, prose or history." },
     { "id": "write-guidance-search-paths", "heading": "Write the recorded guidance search paths, which the project commits",
       "writes": "Writes `.principles/guidance-search-paths.json`; commit it as it changes. Never a map, audit or guidance file." },
     { "id": "write-request-logging", "heading": "Switch request logging; these write only in git-ignored `.principles/request-logging/` and the user-level folder",
@@ -15,7 +17,7 @@
   ],
   "refusal_groups": {
     "any-command": ["file_too_large", "invalid_invocation", "invalid_shape", "filesystem_error", "unknown_command", "missing_id", "invalid_command_steps"],
-    "read-map": ["principles_folder_not_moved", "both_principles_folders", "symlinked_directory", "unknown_principle", "unparseable_map", "invalid_map", "newer_format", "duplicate_member"],
+    "read-map": ["principles_folder_not_moved", "both_principles_folders", "symlinked_directory", "unknown_principle", "principle_renamed", "unparseable_map", "invalid_map", "newer_format", "duplicate_member"],
     "read-audit": ["principles_folder_not_moved", "both_principles_folders", "symlinked_directory", "unparseable_audit", "invalid_audit_record"],
     "rewrite-audit": ["newer_audit_record"],
     "read-plugin-registry": ["unreadable_plugin_registry", "unsupported_plugin_registry"],
@@ -68,7 +70,7 @@
       "help": "learn-what-a-command-does/list-principles",
       "steps": [
         { "id": "count-members-by-freshness", "actor": "cli",
-          "does": "Reads every map and the audit record of each, and counts its members as current, changed, unassessed, locator_lost or unavailable. With --open-findings, adds each principle's open findings, one line each, saying whom it waits on, or that it is accepted, and how many days it has been open. With --lines, prints each principle's id alone, one per line, and reads no map.",
+          "does": "Reads every map and the audit record of each, and counts its members as current, changed, unassessed, locator_lost or unavailable. Counts the members with no name and with no reason, each only when not zero, and prints the change-member-name for the first unnamed member. With --open-findings, adds each principle's open findings, one line each, saying whom it waits on, or that it is accepted, and how many days it has been open. With --lines, prints each principle's id alone, one per line, and reads no map.",
           "refuses_like": ["read-map", "read-audit"] }
       ]
     },
@@ -209,7 +211,7 @@
       "help": "learn-what-a-command-does/show-hook-setup",
       "steps": [
         { "id": "show-hook-entries", "actor": "cli",
-          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit and Write, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
+          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit, Write and Bash call, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
         { "id": "write-the-hook-entries", "actor": "agent",
           "does": "Show the user the entries for this session's host and the file they go in, and write them there only once the user agrees; remove them when the principles plugin is enabled.",
           "cannot_check": "whether the user agrees, or whether the host runs the entries; start a new session to see the report." }
@@ -307,7 +309,7 @@
       "steps": [
         { "id": "write-new-map", "actor": "cli",
           "does": "Checks that ID is lower-kebab-case, not yet mapped and not sticking-to-your-principles, which setup starts. Verifies that its map is absent at committed HEAD, requiring any prior removal to be committed, then writes a map with the description and no members.",
-          "refuses": ["invalid_id", "principle_exists", "meta_principle_id", "invalid_answer", "map_removal_not_committed", "git_history_unavailable"] },
+          "refuses": ["invalid_id", "principle_exists", "principle_renamed", "meta_principle_id", "invalid_answer", "map_removal_not_committed", "git_history_unavailable"] },
         { "id": "choose-members", "actor": "agent",
           "does": "Choose the files, sections or passages that reinforce the principle, and the part each plays, using list-candidate-files to survey the guidance first if no survey has been done.",
           "cannot_check": "whether the members you choose are the right ones.",
@@ -325,6 +327,19 @@
         { "id": "inspect-remaining-maps", "actor": "agent",
           "does": "Commit the map removal if it was tracked, then inspect the remaining principles.",
           "answer_with": "list-principles" }
+      ]
+    },
+    {
+      "name": "change-principle-id", "usage": "change-principle-id ID NEW_ID", "group": "rename-principle", "options": [],
+      "summary": "Rename a principle when its name no longer says what it has come to mean.",
+      "help": "learn-what-a-command-does/change-principle-id",
+      "steps": [
+        { "id": "move-map-and-audit-record", "actor": "cli",
+          "does": "Checks NEW_ID as create-principle checks an id, and refuses either id being sticking-to-your-principles, an audit record under NEW_ID, a record a later copy wrote and an audit whose correction is not submitted. Then writes the map under NEW_ID, adding ID to its former_ids, and its audit record naming NEW_ID with every audit and finding kept, before removing both under ID. Every later command given ID, or a former id, refuses it naming NEW_ID.",
+          "refuses_like": ["read-map", "read-audit", "rewrite-audit"], "refuses": ["invalid_id", "principle_exists", "meta_principle_id", "map_removal_not_committed", "git_history_unavailable", "audit_record_exists", "audit_open", "store_remove_failed", "symlinked_store_file", "not_a_file"] },
+        { "id": "commit-the-rename", "actor": "agent",
+          "does": "Commit the removed and written files together, then change any prose that should name the new id; this tool leaves it alone.",
+          "answer_with": "show-principle" }
       ]
     },
     {

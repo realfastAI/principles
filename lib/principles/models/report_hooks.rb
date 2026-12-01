@@ -53,8 +53,9 @@ module Principles
       SESSION_START = Hook.new("SessionStart", "startup|resume|clear|compact", "report-at-session-start") #: Hook
       AFTER_A_CALL = Hook.new("PostToolUse", "Bash", "report-after-commit") #: Hook
 
-      # The hook before each file edit, which points the first edit of each carrier kind at its practices page.
-      BEFORE_AN_EDIT = Hook.new("PreToolUse", "Edit|Write", "report-before-carrier-edit") #: Hook
+      # The hook before each file edit or shell call, which points the first edit of each carrier kind at its
+      # practices page, a shell command's write of one included.
+      BEFORE_AN_EDIT = Hook.new("PreToolUse", "Edit|Write|Bash", "report-before-carrier-edit") #: Hook
 
       # The commands the hooks run, once each.
       COMMANDS = [SESSION_START.command, BEFORE_AN_EDIT.command, AFTER_A_CALL.command].freeze #: Array[String]

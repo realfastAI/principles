@@ -147,9 +147,10 @@ module Principles
         @mapping&.revisions&.keys || @history.commits_touching(map_paths).map { |commit| commit.fetch("sha") }
       end
 
-      # Map files used by member history: certified selected IDs, or the legacy current ID, in either folder.
+      # Map files used by member history: certified selected IDs, or the legacy current ID and the ids it had before a
+      # rename, in either folder.
       #: () -> Array[String]
-      def map_paths = @mapping&.map_paths || [@principles.file(@id), @principles.earlier_file(@id)]
+      def map_paths = @mapping&.map_paths || @principles.history_files(@id)
 
       # The member's placements at commit, as that commit's map placed it and as now_at does, once each.
       #: (String, String, Hash[String, untyped]) -> Array[Placement]

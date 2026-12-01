@@ -8,6 +8,13 @@ It writes nothing. It refuses with `request_logging_unguarded` while `.principle
 without its `.gitignore`, and with `request_logging_not_ignored` while git does not ignore every file there, before
 reading a logged request.
 
+`folders` says under `read` which folder the sessions come from: `project_folder`, this project's
+`.principles/request-logging/requests/`, where a launch with the launch file writes, or `user_folder`, the user-level
+folder request logging in the user's own settings writes every project's requests to, which is read, kept to the
+sessions this project's session-start hook registered, once it holds one of them. `unread_in_project_folder` counts
+the `files` and `bytes` the project's own folder holds while the user-level folder is read; when it is not zero, a
+session launched with the launch file is not shown, so tell the user.
+
 `sessions` lists each session the host's `requests/index.jsonl` names, by when its first request was sent, with its
 `session_id`, its `requests`, the `files` its requests and their responses fill, their `bytes`, and
 `first_request_at` and `last_request_at`, in ISO 8601 UTC from the index's timestamps; a session none of whose lines

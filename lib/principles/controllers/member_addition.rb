@@ -12,6 +12,7 @@ require_relative "../views/consecutive_sections_elsewhere"
 require_relative "../views/whole_file_elsewhere"
 require_relative "../views/member_sets_overlap"
 require_relative "../views/new_loading_scope"
+require_relative "../views/member_in_context"
 
 module Principles
   module Controllers
@@ -28,11 +29,12 @@ module Principles
       # Locate and report the added member after the caller saved exactly its new map.
       #: (Views::PrintedPrinciple, added_to: Models::Principle) -> Hash[String, untyped]
       def printed(principle, added_to:)
-        added = located_member
+        loads = @project.harness.member_loads(added_to.members)
+        in_context = Views::MemberInContext.new(loads.fetch(@member.id).claude_code)
         shared = lines_shared(@member, @map)
-        joined = joined_for(added_to)
-        map_result.member_added(principle, added: added, shared: shared, joined: joined,
-                                           other_maps: other_maps(added_to))
+        joined = joined_for(added_to, loads)
+        map_result.member_added(principle, added: located_member, shared: shared, joined: joined,
+                                           cues: [in_context, *other_maps(added_to)])
       end
 
       private
@@ -50,13 +52,13 @@ module Principles
       end
 
       # The updated map's after-save context, keeping the reminder facts captured before the write.
-      #: (Models::Principle) -> Views::MapAddedTo
-      def joined_for(added_to)
+      #: (Models::Principle, Hash[String, Models::MemberLoads]) -> Views::MapAddedTo
+      def joined_for(added_to, loads)
         no_completed = @audit_records.known_no_completed_audit?(@map.id)
         joined = @joined.with_completeness_question(
           asks: added_to.members.asks_about_completeness?(no_completed_audit: no_completed)
         )
-        scopes = Models::MemberLoadingScopes.new(@project.harness.member_loads(added_to.members))
+        scopes = Models::MemberLoadingScopes.new(loads)
         joined.with_loading_scope(Views::NewLoadingScope.new(scopes.introduced_by(@member.id)))
       end
 

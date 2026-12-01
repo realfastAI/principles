@@ -58,6 +58,15 @@ module Principles
       #: (String) -> bool
       def self.id?(id) = id == ID
 
+      # The meta-principle keeps its id, which setup and its hooks name: no principle is renamed to or from it.
+      #: (String, String) -> void
+      def self.refuse_rename(from, to)
+        return unless id?(from) || id?(to)
+
+        raise Error.new("meta_principle_id", "#{ID} keeps its id, which setup and its hooks name; no principle is " \
+                                             "renamed to or from it", "Choose another id.")
+      end
+
       # Setup's add-member writes this map with its first member, preserving its shipped description/activation.
       #: (String) -> void
       def self.refuse_explicit_creation(id)

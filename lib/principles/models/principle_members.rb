@@ -42,6 +42,17 @@ module Principles
       #: () -> Array[String]
       def ids = @list.map(&:id)
 
+      # The id of each member whose map entry has no field, in the map's order, such as those without a name.
+      #: (String) -> Array[String]
+      def without(field) = @list.reject { |member| member.to_h.key?(field) }.map(&:id)
+
+      # How many members state no name and how many no reason, each only when some do not, as list-principles lists
+      # them: a map whose members all state both adds nothing to its row.
+      #: () -> Hash[String, Integer]
+      def unstated_counts
+        %w[name reason].to_h { |field| ["without_a_#{field}", without(field).size] }.reject { |_, count| count.zero? }
+      end
+
       # Each member's key, in the map's order: its stored key, or its id when it has none.
       #: () -> Array[String]
       def keys = @list.map(&:key)

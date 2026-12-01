@@ -21,6 +21,7 @@ require_relative "controllers/request_logging"
 require_relative "controllers/members_in_logged_requests"
 require_relative "controllers/context_budget"
 require_relative "controllers/carrier_practices"
+require_relative "controllers/principle_id_change"
 
 module Principles
   # Every command this tool runs, each with its route: the positional words it takes, which CommandLine parses, and
@@ -62,6 +63,7 @@ module Principles
       "remove-principle" => Route.new(Controllers::Mapping, %w[id]),
       "change-description" => Route.new(Controllers::Mapping, %w[id]),
       "change-activation" => Route.new(Controllers::Mapping, %w[id]),
+      "change-principle-id" => Route.new(Controllers::PrincipleIdChange, %w[id new_id]),
       "add-member" => Route.new(Controllers::MemberEntries, %w[id path]),
       "move-member" => Route.new(Controllers::MemberEntries, %w[id member]),
       "change-member-role" => Route.new(Controllers::MemberEntries, %w[id member]),

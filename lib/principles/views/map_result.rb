@@ -77,11 +77,11 @@ module Principles
       # shared says which members share a line with the new one; added lists them only when there are some, as it
       # carries a check only when one is named. joined is what the result says of the map the member joined.
       #: (PrintedPrinciple, added: Hash[String, untyped], ?shared: LinesSharedWithMember, ?joined: MapAddedTo,
-      #|  ?other_maps: Array[ConsecutiveSectionsElsewhere | WholeFileElsewhere | MemberSetsOverlap])
+      #|  ?cues: Array[AddedMember::cue])
       #|  -> Hash[String, untyped]
       def member_added(principle, added:, shared: LinesSharedWithMember.new, joined: MapAddedTo.new,
-                       other_maps: [])
-        member = AddedMember.new(added, shared: shared, other_maps: other_maps)
+                       cues: [])
+        member = AddedMember.new(added, shared: shared, cues: cues)
         after = joined.after_member(principle, member: member.id, invocation: @invocation, in_git: @in_git)
         question(principle, "#{member.opening}#{after}".rstrip,
                  add_member_command(principle.id), shown: { "member_count" => principle.members.length })

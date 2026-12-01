@@ -42,17 +42,17 @@ If the keeping principle's map was removed, commit that removal before its first
 While one or two members are mapped and no full audit is known to have completed, that reminder asks whether every
 carrier is included and whether a member belongs to another principle: a question, not a minimum size or a merge.
 
+`added.in_context` says when Claude Code loads the file, its `bytes_each_time` (imports uncounted), the member's own
+`member_bytes` and `description_when`; loaded every session or with files read, it asks if a page would serve.
 `added.new_loading_scope` appears when this member has known literal loading-scope qualifiers not already mapped,
 and at least one prior known scope differs. `scope` and `already_mapped` (grouped `member_ids`) show the new and
 prior facts. `loading_basis` is `host: claude_code`, `kind: documented_prediction`, `session_start_assumption:
 project_root`; it is not observed delivery or a Codex derivation. The question asks whether carriers will be
-available where the principle applies, or should link to another carrier. This cue does not depend on audit history
-or the per-sitting reminder; adding another member in an already represented scope does not repeat it.
-The projection keeps when, context, invoked_by, skill_part and description qualifiers, with literal files and
-paths_field lines in their original order; it excludes sizes and hook references and does not interpret globs.
-`not_loaded` is a known no-load prediction. `not_determined` and `no_known_carrier`, even nested, are unclassified:
-`not_compared` lists each unclassified `member_id` and `scope` only beside a positive hint, never as evidence
-of equal scope, difference or delivery. Unknown new scopes or only unknown prior scopes give no new-scope field or cue.
+available where the principle applies, or should link to another carrier; it is asked once per new scope.
+The projection keeps when, context, invoked_by, skill_part, description, files and paths_field as written, without
+sizes, hook references or reading globs. `not_loaded` is a known no-load prediction. `not_determined` and
+`no_known_carrier`, even nested, are unclassified: `not_compared` lists each such `member_id` and `scope` only beside a
+positive hint, never as evidence. Unknown new scopes or only unknown prior scopes give no new-scope field or cue.
 
 `added.consecutive_sections_elsewhere` names other maps' members in consecutive complete Markdown sections of the
 same underlying file (heading locators alone, meeting without overlap or gap), with path, role and current lines,

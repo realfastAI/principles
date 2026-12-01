@@ -69,6 +69,9 @@ module Principles
         @directory.write(id, "#{JSON.pretty_generate(record)}\n")
       end
 
+      #: (String) -> void
+      def remove(id) = @directory.remove(id, shown_as: relative(id))
+
       #: (String) -> String
       def relative(id)
         File.join(PrinciplesSubfolder::FOLDER, "audits", "#{id}.json")
