@@ -7,6 +7,7 @@ require_relative "../models/acknowledgement_placeholders"
 require_relative "../models/check_since_last_audit"
 require_relative "../models/list_member_problems_check"
 require_relative "../models/listed_members"
+require_relative "../models/problem_report"
 require_relative "../models/member"
 require_relative "../views/member_change_since_baseline"
 require_relative "../views/printed_json"
@@ -90,10 +91,12 @@ module Principles
       end
 
       # What the member's check lists now beside the members the answer acknowledges, when the check is this
-      # tool's own list-member-problems --short; nil for any other check.
+      # tool's own list-member-problems --short, read through the report that command prints from, over the same
+      # scope; nil for any other check.
       #: (Array[[String, String]]) -> Models::ListedMembers?
       def listed(acknowledging)
-        own_listing&.listed(@project, principle_id: @id, acknowledging:)
+        check = own_listing
+        check && Models::ProblemReport.for(@project, check.principle_id).listed(principle_id: @id, acknowledging:)
       end
 
       # The request's check_instruction for a checked member, how to run and report its check; none without one.

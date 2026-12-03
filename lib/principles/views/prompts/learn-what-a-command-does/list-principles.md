@@ -8,7 +8,8 @@ mapped principle's id alone, one per line, a map it cannot read included, and no
 With nothing mapped, `next_action` names `list-candidate-files`, which surveys the project's principles for the user.
 When some of a principle's members have no name or no stated reason, as in a map written before members had them,
 its row adds `without_a_name` and `without_a_reason`, each only when not zero. `name_the_first` is the
-`change-member-name` for its first member without a name, in map order; give it the name and run it.
+`change-member-name` for its first member without a name, in map order; give it the name and run it. Where naming
+would raise a map older copies read, it first states the raise and the release that reads it, and adds `--raise-format`.
 When the `sticking-to-your-principles` map has no members, its row adds `no_members`: setup no longer writes
 that map before its first member, so an earlier setup, or removing its last member, left it. It names the map's
 file to remove, and the command whose printed add-member adds its first member.

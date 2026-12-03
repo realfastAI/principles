@@ -5,6 +5,7 @@ require "json"
 require "open3"
 require "tempfile"
 require_relative "decoded_leaf"
+require_relative "file_batches"
 require_relative "kept_line"
 require_relative "raw_request_filter"
 require_relative "string_counts"
@@ -71,28 +72,35 @@ module Principles
         [lines, status.success? == true && errors.empty? && lines.size == patterns.size]
       end
 
-      # Each line rg kept, and both processes' exit statuses, their errors going to errors_path.
-      #: (String, Array[String], String, String) -> [Array[String], Array[Process::Status]]
+      # Each line rg kept, and both processes' exit statuses for each batch of files, a run a batch, their errors
+      # going to errors_path.
+      #: (String, Array[String], String, String) -> [Array[String], Array[Array[Process::Status]]]
       def self.decode_and_match(requests, files, patterns_file, errors_path)
         kept = [] #: Array[String]
-        statuses = [] #: Array[Process::Status]
-        Open3.pipeline_r(["jq", "-r", DECODE, *files], ["rg", "--no-config", "-F", "-f", patterns_file, "-"],
-                         chdir: requests, err: errors_path) do |output, waits|
-          kept = output.each_line(chomp: true).to_a
-          statuses = waits.map(&:value)
-        end
+        statuses = FileBatches.new.of(files).map { decoded_batch(requests, it, patterns_file, errors_path, kept) }
         [kept, statuses]
+      end
+
+      # Both processes' exit statuses for one run over batch, adding each line rg kept to kept.
+      #: (String, Array[String], String, String, Array[String]) -> Array[Process::Status]
+      def self.decoded_batch(requests, batch, patterns_file, errors_path, kept)
+        ran = [] #: Array[Process::Status]
+        Open3.pipeline_r(["jq", "-r", DECODE, *batch], ["rg", "--no-config", "-F", "-f", patterns_file, "-"],
+                         chdir: requests, err: errors_path) do |output, waits|
+          kept.concat(output.each_line(chomp: true).to_a)
+          ran = waits.map(&:value)
+        end
+        ran
       end
 
       # Whether jq ran through every file, which its exit status alone does not say, as it names only the last file's
       # error, so any error either process wrote counts too; and rg read all jq gave it, finding a line or none. The
       # errors' words are never kept, since jq's can quote a value from a request.
-      #: (Array[Process::Status], String) -> bool
+      #: (Array[Array[Process::Status]], String) -> bool
       def self.whole?(statuses, errors_path)
-        case statuses.map(&:exitstatus)
-        in [0, 0 | 1] then File.empty?(errors_path)
-        else false
-        end
+        return false unless File.empty?(errors_path)
+
+        statuses.all? { |batch| [[0, 0], [0, 1]].include?(batch.map(&:exitstatus)) }
       end
 
       # The lines rg kept: the end lines count each request's strings, and each other names a string holding a pattern.
@@ -120,7 +128,8 @@ module Principles
         place = JSON.parse(path).join(".")
         lines.map { KeptLine.new(request, place, role, it) }
       end
-      private_class_method :decoded, :escaped, :decode_and_match, :whole?, :kept_lines, :lines_holding, :kept_in
+      private_class_method :decoded, :escaped, :decode_and_match, :decoded_batch, :whole?, :kept_lines, :lines_holding,
+                           :kept_in
 
       #: Array[KeptLine]
       attr_reader :found

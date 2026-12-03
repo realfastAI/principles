@@ -31,11 +31,6 @@ module Principles
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
       def map_entry_changes(_submitted) = []
 
-      # Each member the answer carries forward whose kept assessment names a prior finding it decides other than
-      # still_holds, which only a full audit's assessment decides.
-      #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
-      def carried_naming_decided(_submitted) = []
-
       # Each prior finding whose write-up pointer the answer drops with null, with the pointer it had, which only a
       # full audit's assessment decides.
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]

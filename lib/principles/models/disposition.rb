@@ -5,6 +5,7 @@ require_relative "../error"
 require_relative "answer_fields"
 require_relative "answer_place"
 require_relative "answer_text"
+require_relative "check_to_add"
 require_relative "disposition_placeholders"
 require_relative "disposition_text_field"
 require_relative "fix_only_fields"
@@ -58,13 +59,13 @@ module Principles
       #: () -> String?
       def recorded_path = recorded_at&.file
 
-      # What the audit record keeps of this disposition beside its finding: the action, and why a finding left
-      # unfixed was left so, which a fix's reassessment answers instead; where the finding is written up and
-      # what a deferral waits on, when given.
+      # What the audit record keeps of this disposition beside its finding: the action, and its reason, which for a fix
+      # says what changed, where the problem escaped and its countermeasure, for the next full audit to check;
+      # where the finding is written up, what a deferral waits on and the check it lacks, when given.
       #: () -> Hash[String, untyped]
       def recorded_outcome
-        { "action" => action, "reason" => (@disposition["reason"] unless fixed?), "recorded_at" => recorded_at&.to_h,
-          "waits_on" => @disposition["waits_on"] }.compact
+        { "action" => action, "reason" => @disposition["reason"], "recorded_at" => recorded_at&.to_h,
+          "waits_on" => @disposition["waits_on"], "check_to_add" => @disposition["check_to_add"] }.compact
       end
 
       # Where the finding is written up, if anywhere, as checked_fields located it.
@@ -78,7 +79,7 @@ module Principles
       # left empty, as the template's placeholder or as the answer guide's sample, and so a fix's reassessment,
       # which applies to no other action, and a waits_on left as the guide's sample.
       #: () -> Array[UnfinishedField]
-      def unfinished = [*unchosen_action, *unwritten_text, *waits_on_left_as_sample, *unfixed_part&.unfinished]
+      def unfinished = [*unchosen_action, *unwritten_text, *lines_left_as_samples, *unfixed_part&.unfinished]
 
       # The part of its finding a fix leaves unfixed, as the agent gave it, or nil when it gives none.
       #: () -> UnfixedPart?
@@ -132,27 +133,11 @@ module Principles
         end
       end
 
-      # A deferral's waits_on left as the answer guide's sample, which illustrates the line without saying whom the
-      # finding waits on. It is one line, so WaitsOn would keep it.
-      #: () -> UnfinishedField?
-      def waits_on_left_as_sample
-        sample = @samples.dig(@disposition["action"], "waits_on")
-        return unless sample && @disposition["waits_on"] == sample
-
-        UnfinishedField.new(@place.child("waits_on"), "waits_on", problem: DispositionTextField::SAMPLE_UNCHANGED,
-                                                                  repair: WaitsOn::REPAIR)
-      end
-
-      # A fix's claimed members, each of which must have changed. A fix may claim no member's text when it
-      # claims a map entry instead, which DeclaredMapChanges has checked changed.
+      # A fix's claimed members, each of which must have changed, as FixOnlyFields checks.
       #: (Array[untyped], Array[untyped], Array[String]) -> Array[untyped]
       def fixed_members(members, entries, changed)
         refuse_plugin_members(members)
-        return members unless (members.empty? && entries.empty?) || (members - changed).any?
-
-        raise Error.new("claimed_change_missing",
-                        "Finding #{finding_id} claims changes its members do not show: #{members.join(", ")}",
-                        "Make the authorised change and reassess it, or record a deferral.")
+        fix_fields.claimed_by_fix(members, entries, changed)
       end
 
       # A fix never claims a plugin's member changed, whatever its text did: principles never edits an installed
@@ -169,14 +154,35 @@ module Principles
                         "to deferred, with recorded_at {\"url\": ...} where it is raised upstream; or to accepted.")
       end
 
-      # The disposition's evidence and recorded_at, which a deferral must give, if only as null, and the
-      # one line a deferral may give saying what it waits on.
+      # Each one-line field of a deferral left as the answer guide's sample for its action.
+      #: () -> Array[UnfinishedField]
+      def lines_left_as_samples
+        { "waits_on" => waits_on, "check_to_add" => check_to_add }.filter_map do |name, line|
+          line.left_as(@samples.dig(action_given, name), @place.child(name))
+        end
+      end
+
+      # The check a deferral that waits on no one may say it lacks.
+      #: () -> CheckToAdd
+      def check_to_add
+        CheckToAdd.new(@disposition["check_to_add"], action: action_given, waits_on: @disposition["waits_on"])
+      end
+
+      # The one line a deferral may give saying what it waits on.
+      #: () -> WaitsOn
+      def waits_on = WaitsOn.new(@disposition["waits_on"], action: action_given)
+
+      #: () -> untyped
+      def action_given = @disposition["action"]
+
+      # The disposition's evidence and recorded_at, which a deferral must give, if only as null, the one line a
+      # deferral may give saying what it waits on, and the check one that waits on no one may say it lacks.
       #: () -> void
       def checked_fields
         locate_pointers
         unrecorded_deferral if @disposition["action"] == "deferred" && !@disposition.key?("recorded_at")
-        WaitsOn.new(@disposition["waits_on"], action: @disposition["action"])
-               .check(code: "invalid_disposition", subject: "Finding #{finding_id}")
+        waits_on.check(code: "invalid_disposition", subject: "Finding #{finding_id}")
+        check_to_add.check(code: "invalid_disposition", subject: "Finding #{finding_id}")
       end
 
       #: () -> FixOnlyFields

@@ -5,6 +5,7 @@ require_relative "../error"
 require_relative "../prose_list"
 require_relative "agent_loads"
 require_relative "hook_commands"
+require_relative "member_file"
 require_relative "plugin_reference"
 
 module Principles
@@ -69,6 +70,21 @@ module Principles
       def name
         by_path = BY_PATH.find { |_, paths| paths.any? { it.match?(@path) } }&.first
         by_path || (@named_in_hooks ? "hook_script" : NONE)
+      end
+
+      # The file name endings of prose an agent reads, beside Markdown: plain text, reStructuredText and AsciiDoc.
+      PROSE = /\.(txt|rst|adoc)\z/i #: Regexp
+
+      # What runs a file no host loads into context, or reads it as it runs: a hook runs a hook script, a host reads
+      # its hook configuration, and any other file that is not prose, a script or a configuration file, runs as a
+      # check or is read by one. Nil for prose and every other kind, which the agent reads when it needs it.
+      #: () -> String?
+      def run_by
+        case name
+        when "hook_script" then "hook"
+        when "hook_configuration" then "host_for_hooks"
+        when NONE then ("check" unless [MemberFile::MARKDOWN, PROSE].any? { it.match?(@path) })
+        end
       end
 
       # Whether a host loads a file of this kind by itself, so its absence from a request is not expected.

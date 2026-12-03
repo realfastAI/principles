@@ -17,7 +17,7 @@ out or a tool it calls is missing?
 
 ## Exit status
 - Exit 0 for success, including when the script chose to say nothing.
-- Exit 2, with the reason on stderr, to block an action that can be blocked. Exit 1 does not block. (Claude Code)
+- Exit 2, with the reason on stderr, to block an action that can be blocked: pre-tool, prompt submission and Stop can, post-tool and session start cannot. Exit 1 does not block. (Claude Code)
 - On a Stop event, a block tells the agent to keep working, using the reason as its next prompt. Make that reason a concrete task. (both)
 
 ## Determinism and speed

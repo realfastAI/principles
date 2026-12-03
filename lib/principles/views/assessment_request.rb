@@ -15,11 +15,6 @@ module Principles
     # One assessment request start-audit prints: the principle and its members as the agent assesses them, as
     # AssessedMembers, and the answer's template. Its hash travels in the request id, not here.
     class AssessmentRequest
-      # The recent_decision the request's template prints, which names the other form in the guide beside it.
-      IN_GUIDE = {
-        "unavailable_reason" => "Or replace this object with answer_guide.recent_decision.examples.assessed " \
-                                "as copy_from says."
-      }.freeze #: Hash[String, String]
       # How mapped_elsewhere_instruction's paragraph on open findings elsewhere begins, which prints only when an
       # entry names one.
       OPEN_FINDINGS_ELSEWHERE = "Where an entry names `open_finding_ids`" #: String
@@ -42,8 +37,8 @@ module Principles
       # agent reads beside the members before the question, such as the files outside the map that differ from the
       # base commit, each with any slots it adds to the template. placeholders is what the answer's own
       # fields print, by field, which their models own: collective_assessment's, which an answer may not send back,
-      # and recent_decision's, each field of both its forms, in the template alone, which the agent fills one
-      # of.
+      # recent_decision's, each field of both its forms, in the template alone, which the agent fills one of, and
+      # recent_decision_in_guide, the line the request's template prints instead.
       #: (principle: Hash[String, untyped], members: AssessedMembers, head: AnswerHead,
       #|  placeholders: Hash[String, untyped], ?parts: Array[RequestPart]) -> void
       def initialize(principle:, members:, head:, placeholders:, parts: [])
@@ -72,12 +67,16 @@ module Principles
       #: () -> Array[String]
       def instruction_fields = printed_instructions.map(&:field)
 
+      # The id of each carried member a fact fires on.
+      #: () -> Array[String]
+      def fired = @members.fired
+
       # The parts of the context start-audit --part prints alone, each member's with its lines now, by id, from texts,
       # and each instruction field and the answer to fill as the request prints them; optional names each part the
       # context lists only when it holds something.
       #: (?texts: ContextParts::MemberTexts, ?optional: Array[String]) -> ContextParts
       def context_parts(texts: ContextParts::MemberTexts.new({}), optional: [])
-        ContextParts.new(context, instruction_fields:, template:, texts:, optional:)
+        ContextParts.new(self, texts:, optional:)
       end
 
       # Why the index gives no bytes, by the name of each part this read left unfilled.
@@ -99,7 +98,8 @@ module Principles
       # The answer to fill in: one assessment per member, and the set's.
       #: () -> Hash[String, untyped]
       def template
-        @head.leading(@parts.slotted_after(assessed(IN_GUIDE, @members.templates)))
+        in_guide = { "unavailable_reason" => @placeholders.fetch("recent_decision_in_guide") }
+        @head.leading(@parts.slotted_after(assessed(in_guide, @members.templates)))
       end
 
       # The answer to fill in as printed alone, with no request beside it: each placeholder says what its field
@@ -190,13 +190,16 @@ module Principles
       end
 
       # How to answer when the request carries some members' last assessments forward; nothing when it carries none.
-      # What a compact carried member shows, and what prints one whole, only when one prints compactly.
+      # What a compact carried member shows, and what prints one whole, only when one prints compactly; and what to do
+      # with one whose assessment cites an open finding, only when one does.
       #: () -> Instruction
       def carried_forward_instruction
         carry = Prompts.text("assess-every-member/judge-the-set-with-carried-assessments")
         compact = Prompts.text("assess-every-member/read-a-compact-carried-member")
+        citing = Prompts.text("assess-every-member/rewrite-a-carried-assessment-citing-a-finding-you-decide")
         Instruction.new("carried_forward_instruction",
-                        [[carry, @members.carried_forward?], [compact, @members.carried_compactly?]])
+                        [[carry, @members.carried_forward?], [compact, @members.carried_compactly?],
+                         [citing, @members.citing_open_findings?]])
       end
     end
   end

@@ -23,9 +23,11 @@ module Principles
       # where a session reads them.
       COPIED = %w[github git url].freeze #: Array[String]
 
-      #: (Data::ClaudeCodeHome, main_checkout: String) -> void
-      def initialize(claude_code, main_checkout:)
+      # project is the project's own root, which in a git worktree differs from its main checkout's.
+      #: (Data::ClaudeCodeHome, project: String, main_checkout: String) -> void
+      def initialize(claude_code, project:, main_checkout:)
         @claude_code = claude_code
+        @project = project
         @main_checkout = main_checkout
         freeze
       end
@@ -35,7 +37,8 @@ module Principles
       # its marketplace is of no kind COPIED names, since a session may read that from elsewhere too.
       #: (String) -> PluginInstall
       def install(name)
-        install = PluginInstall.applying(rows(name), main_checkout: @main_checkout) or refuse_not_installed(name)
+        install = PluginInstall.applying(rows(name), project: @project, main_checkout: @main_checkout) or
+          refuse_not_installed(name)
         kind = @claude_code.marketplaces&.source_kind(PluginName.new(name).marketplace)
         refuse_directory_marketplace(name) if kind == "directory"
         refuse_unknown_marketplace(name) unless COPIED.include?(kind)
@@ -85,9 +88,13 @@ module Principles
       #: () -> Array[String]
       def names
         (@claude_code.registry&.names || []).select do |name|
-          PluginInstall.applying(rows(name), main_checkout: @main_checkout)
+          PluginInstall.applying(rows(name), project: @project, main_checkout: @main_checkout)
         end
       end
+
+      # Every install of the plugin named that a session here loads, in the host's order.
+      #: (String) -> Array[PluginInstall]
+      def installs(name) = PluginInstall.every_applying(rows(name), project: @project, main_checkout: @main_checkout)
 
       private
 

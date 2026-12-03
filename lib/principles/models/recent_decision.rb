@@ -13,17 +13,24 @@ module Principles
     # none can be checked, or how one held up with pointers to where it is recorded. The record keeps none of it,
     # but a completed audit asks to commit the files its evidence cites.
     class RecentDecision
+      # The one field the request's template prints, pointing at the guide's examples for the other form: an
+      # instruction, never a reason, so an answer leaving it gives no unavailable_reason.
+      IN_GUIDE = "Or replace this object with answer_guide.recent_decision.examples.assessed " \
+                 "as copy_from says." #: String
+
       # The placeholder start-audit --as template prints in each field of both forms, so the agent fills one form
-      # and leaves the other as printed, which is not giving it.
+      # and leaves the other as printed, which is not giving it; and IN_GUIDE, left as printed alike.
       PLACEHOLDERS = TemplatePlaceholders.new(
         {
           "unavailable_reason" => "Why no recent decision under this principle can be checked. Leave as printed " \
                                   "to check one in assessment and evidence instead",
-          "assessment" => "To check a recent decision: how it held up against the members' own words. Leave as " \
-                          "printed when unavailable_reason says why none can be checked",
+          "assessment" => "To check a recent decision, such as one in the commits recent_decision_commits " \
+                          "lists in git: how it held up against the members' own words. Leave as printed when " \
+                          "unavailable_reason says why none can be checked",
           "evidence" => "With assessment: pointers to where the decision is recorded, as [{\"path\": ..., " \
                         "\"heading\": ...}]. Leave as printed otherwise"
-        }
+        },
+        also_printed: { "unavailable_reason" => { in_guide: IN_GUIDE } }
       ) #: TemplatePlaceholders
 
       # decision is the answer's recent_decision as given; each field left as its placeholder is not given.

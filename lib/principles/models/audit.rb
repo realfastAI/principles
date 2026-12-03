@@ -188,7 +188,7 @@ module Principles
       # finding is recorded.
       #: (Array[Disposition]) -> Array[String]
       def changed_files(dispositions)
-        fixed = dispositions.select(&:fixed?).flat_map(&:changed_members).map { |member| path_of(member) }
+        fixed = fixed_claims(dispositions).map { |claimed| members.with_id(claimed)&.path || claimed }
         (fixed + dispositions.filter_map(&:recorded_path)).uniq
       end
 
@@ -197,6 +197,10 @@ module Principles
       def path_of(member_id) = members.found(member_id).path
 
       private
+
+      # What each fix says it changed: members of the map by id, or files outside it by path.
+      #: (Array[Disposition]) -> Array[String]
+      def fixed_claims(dispositions) = dispositions.select(&:fixed?).flat_map(&:changed_members)
 
       # The members as the map lists them, which say each one's id and check.
       #: () -> PrincipleMembers

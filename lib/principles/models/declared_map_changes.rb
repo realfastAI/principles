@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "claimed_map_entries"
 require_relative "principle"
 require_relative "member_moves"
 require_relative "declared_member_removals"
@@ -16,11 +17,8 @@ module Principles
     # members added since, needing no declaration, as a fix maps a member a finding said was missing (T69); whether a
     # change fixes its finding is the agent's judgement.
     class DeclaredMapChanges
-      # The fields of a member's entry, beside its place, that say what it is, which a fix may claim it changed.
-      CLAIMED = %w[role check name reason].freeze #: Array[String]
-
-      # Those a fix sets, as change-member-name and change-member-reason do, and never removes.
-      SAID = %w[name reason].freeze #: Array[String]
+      # What a fix lists in changed_map_entries, in place of a member's id, when it changed the principle's description.
+      DESCRIPTION = "description" #: String
 
       # The answer's moved_members and each disposition's changed_map_entries and removed_members.
       #: (untyped) -> DeclaredMapChanges
@@ -31,14 +29,16 @@ module Principles
       #: (MemberMoves, untyped) -> void
       def initialize(moves, dispositions)
         @moves = moves
-        @entries = claimed(dispositions) #: Array[String]
+        claims = claimed(dispositions)
+        @entries = ClaimedMapEntries.new(claims - [DESCRIPTION]) #: ClaimedMapEntries
+        @description = claims.include?(DESCRIPTION) #: bool
         @removals = DeclaredMemberRemovals.new(dispositions) #: DeclaredMemberRemovals
         freeze
       end
 
       #: () -> bool
       def empty?
-        @moves.empty? && @entries.empty? && @removals.empty?
+        @moves.empty? && @entries.empty? && @removals.empty? && !@description
       end
 
       # The base commit, to read there the map the audit began from, or nil when nothing is declared and current is
@@ -72,7 +72,7 @@ module Principles
       def check(base, current, map_version:, map_file:)
         raise unexplained(current.id, map_file) unless base.version == map_version
 
-        @removals.check_conflicts(@moves, @entries)
+        @removals.check_conflicts(@moves, @entries.ids)
         raise unexplained(current.id, map_file) unless reconstructed(base, current).version == current.version
 
         @removals.check_endpoint(current)
@@ -86,8 +86,7 @@ module Principles
         return [] if @entries.empty?
 
         base, current = yield
-        moved = @moves.applied(base, current)
-        @entries.map { |id| changed_fields(id, moved.member(id), current.member(id)) }
+        @entries.changes(@moves.applied(base, current), current)
       end
 
       # The map file, when the correction moved a member in it, even under its own id, a fix changed a
@@ -103,8 +102,18 @@ module Principles
       #: (Principle, Principle) -> Principle
       def reconstructed(base, current)
         retained = @removals.applied(base, current)
-        expected = @entries.reduce(@moves.applied(retained, current)) { |map, id| claimed_entry(map, current, id) }
-        with_added(expected, current)
+        expected = @entries.replayed_onto(@moves.applied(retained, current), current)
+        with_added(described(expected, current), current)
+      end
+
+      # expected with current's description when a fix declared it changed it, refused when it is as it was.
+      #: (Principle, Principle) -> Principle
+      def described(expected, current)
+        return expected unless @description
+        return expected.describing(current.description) unless expected.description == current.description
+
+        raise Error.new("claimed_change_missing", "The description of #{current.id} did not change during this audit",
+                        "Remove description from changed_map_entries.")
       end
 
       # expected with each member of current whose id it lacks added, as add-member adds it.
@@ -119,45 +128,6 @@ module Principles
         Array(dispositions).flat_map { |each| each.is_a?(Hash) ? Array(each["changed_map_entries"]) : [] }.uniq
       end
 
-      # The map with the claimed member's role and check as current holds them, refused when they are as
-      # they were at the base commit.
-      #: (Principle, Principle, String) -> Principle
-      def claimed_entry(map, current, id)
-        unless current.members.taken?(id)
-          raise Error.new("unknown_member", "#{id} is not a member of #{current.id}",
-                          "Name in changed_map_entries an id that this command lists: " \
-                          "#{Error::EXECUTABLE} show-principle #{current.id}")
-        end
-        return replayed(map, id, current.member(id)) unless as_at_base?(map, current, id)
-
-        raise Error.new("claimed_change_missing", "#{id}'s role, check, name and reason did not change during this " \
-                                                  "audit",
-                        "The role, check, name and reason of #{id} are as they were at the base commit; remove it " \
-                        "from changed_map_entries.")
-      end
-
-      # The map with the member's role, name, reason and check changed to now's, as change-member-role, -name,
-      # -reason, change-member-check and remove-member-check changed them; no command removes a name or reason.
-      #: (Principle, String, Hash[String, untyped]) -> Principle
-      def replayed(map, id, now)
-        said = (SAID & now.keys).reduce(map) { |each, field| each.saying(id, field, now.fetch(field)) }
-        roled = said.changing_role(id, now.fetch("role"))
-        return roled.changing_check(id, now.fetch("check")) if now.key?("check")
-
-        roled.member(id).key?("check") ? roled.removing_check(id) : roled
-      end
-
-      #: (String, Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
-      def changed_fields(id, was, now)
-        changed = CLAIMED.reject { |field| was[field] == now[field] }
-        { "member_id" => id, **changed.to_h { |field| [field, { "was" => was[field], "now" => now[field] }] } }
-      end
-
-      #: (Principle, Principle, String) -> bool
-      def as_at_base?(map, current, id)
-        CLAIMED.all? { |field| map.member(id)[field] == current.member(id)[field] }
-      end
-
       #: (String, String) -> Error
       def unexplained(principle_id, map_file)
         @moves.empty? ? stale_map(principle_id, map_file) : @moves.undeclared(principle_id, map_file)
@@ -166,7 +136,7 @@ module Principles
       #: (String, String) -> Error
       def stale_map(principle_id, map_file)
         Error.new("stale_map", "The map of #{principle_id} changed during this audit",
-                  "If you moved a member to fix a finding, declare it in the answer's moved_members as " \
+                  "If you moved a member to fix a finding, declare it in #{MemberMoves::PLACE}, as " \
                   "{\"from\": OLD_ID, \"to\": NEW_ID}, and a move that kept its id, as narrowing or widening a " \
                   "passage, as {\"from\": ID, \"to\": ID}; if a fix changed a member's role, check, name or reason, " \
                   "list the member's id in that fixed disposition's changed_map_entries. If a fix removed a " \

@@ -1,7 +1,6 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative "assessment_answer"
 require_relative "member_grounds"
 require_relative "member_moves"
 

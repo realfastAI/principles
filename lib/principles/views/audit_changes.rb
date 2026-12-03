@@ -35,10 +35,6 @@ module Principles
       #: Array[PrincipleWithChangedMembers]
       attr_reader :other_changed
 
-      # The audited principle's members that changed during the audit, which the next step asks to audit again.
-      #: MembersChangedDuringAudit
-      attr_reader :members_changed
-
       # The fields as printed; the members changed during the audit and the cited files missing, what landed since
       # the base only in git, where it is given, and the other principles, each only when there are some.
       #: () -> Hash[String, untyped]

@@ -5,9 +5,11 @@ require_relative "../error"
 require_relative "answer_fields"
 require_relative "answer_place"
 require_relative "answer_text"
+require_relative "check_to_add"
 require_relative "first_raised_claim"
 require_relative "kept_prior_finding"
 require_relative "open_finding"
+require_relative "prior_action_change"
 require_relative "still_holds_restatement"
 require_relative "prior_decision_fields"
 require_relative "waits_on"
@@ -20,9 +22,6 @@ module Principles
     class PriorFindingDecision
       KINDS = %w[still_holds resolved withdrawn raised_again].freeze
       CLOSING = %w[resolved withdrawn].freeze
-      # The actions a still_holds decision may keep a finding open with, each with what changing to it needs.
-      OPEN_ACTIONS = { "deferred" => "a reason and recorded_at, null when written up nowhere",
-                       "accepted" => "a reason" }.freeze #: Hash[String, String]
       # What the completed result shows of each closed finding.
       CLOSED_FIELDS = %w[finding_id decision reason evidence].freeze
       REPAIR = "Decide it still_holds, raised_again with as, or resolved or withdrawn with a one-line reason."
@@ -49,10 +48,9 @@ module Principles
         kind == "still_holds" ? holds : closed_or_raised(kind)
         pointers_as_text
         fix_shown(locate)
-        new_action
+        PriorActionChange.new(@decision, @finding, refuse: refusal).check
         StillHoldsRestatement.new(@decision, @finding, @place, refuse: refusal).check(locate)
-        WaitsOn.new(@decision["waits_on"], action: kept_action).check(code: "invalid_decision",
-                                                                      subject: "Prior finding #{@id}")
+        deferral_lines
       end
 
       # The prior finding it decides, as its record left it open.
@@ -71,6 +69,10 @@ module Principles
       #: () -> Hash[String, untyped]
       def closed = @decision.slice(*CLOSED_FIELDS)
 
+      # The finding a resolved decision closes, as the completed record keeps it.
+      #: () -> Hash[String, untyped]
+      def resolved = @finding.resolved_as(@decision.fetch("reason"))
+
       # The finding a still_holds decision keeps, against the map's members now. Its problem_evidence is read with an
       # empty list as none given: the template starts a marked finding's decision with one, which an agent leaves in
       # whatever it decides.
@@ -83,6 +85,16 @@ module Principles
 
       private
 
+      # The lines a kept deferral may give, refused unless it stands where each can be kept.
+      #: () -> void
+      def deferral_lines
+        WaitsOn.new(@decision["waits_on"], action: kept_action).check(code: "invalid_decision",
+                                                                      subject: "Prior finding #{@id}")
+        CheckToAdd.new(@decision["check_to_add"], action: kept_action,
+                                                  waits_on: @decision.fetch("waits_on", @finding.waits_on))
+                  .check(code: "invalid_decision", subject: "Prior finding #{@id}")
+      end
+
       # Refuses text, other than its placeholder, in a field that takes pointers, which the schema lets be text only
       # so the placeholder can be left.
       #: () -> void
@@ -91,40 +103,6 @@ module Principles
         invalid("#{field} is text, not pointers into the project",
                 "Give #{field} as pointers, such as {\"path\": ..., \"heading\": ...}, or leave its placeholder as " \
                 "printed.")
-      end
-
-      # A still_holds decision may make its finding deferred or accepted, with a one-line reason, and a deferral
-      # says where it is written up, if only as null, as a correction's does.
-      #: () -> void
-      def new_action
-        action = @decision["action"] or return
-        unless @decision["decision"] == "still_holds"
-          invalid("only still_holds may give action", "Drop action from #{@id}'s decision, or decide it still_holds.")
-        end
-        invalid("still_holds may make it only deferred or accepted") unless OPEN_ACTIONS.key?(action)
-        changed_action(action)
-      end
-
-      #: (String) -> void
-      def changed_action(action)
-        already(action) if action == @finding.action
-        invalid("a new action needs a one-line reason") unless one_line_reason?
-        unrecorded_deferral if action == "deferred" && !@decision.key?("recorded_at")
-      end
-
-      # The template prints action for every finding, so it may be given the action its finding has: the repair
-      # names both ways on, keeping it or changing it to the other (dogfood D6).
-      #: (String) -> bot
-      def already(action)
-        other, needs = OPEN_ACTIONS.find { |open, _| open != action }
-        invalid("it is already #{action}", "To keep #{@id} #{action}, leave action as printed or drop it; " \
-                                           "to change it, give #{other} with #{needs}.")
-      end
-
-      #: () -> bot
-      def unrecorded_deferral
-        invalid("deferring it needs recorded_at, or null when it is written up nowhere",
-                "Set recorded_at to where #{@id} is written up, as #{AnswerFields::WRITE_UP_FORMS}; or to null.")
       end
 
       # The action the finding keeps once decided, or nil when the decision closes it or raises it again.

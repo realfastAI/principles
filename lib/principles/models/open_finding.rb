@@ -35,8 +35,14 @@ module Principles
       def listed
         { "principle" => @principle_id, "finding_id" => id, "member_ids" => @finding.member_ids, **problem,
           "action" => @finding.action, **present("reason", @finding.reason), "recorded_at" => recorded_at&.to_h,
-          "audited_at" => @audited_at, "first_raised_at" => first_raised_at, **raised_in, **waiting, **kept_evidence }
+          "audited_at" => @audited_at, "first_raised_at" => first_raised_at, **raised_in, **waiting,
+          **present("next_move", next_move), **kept_evidence }
       end
+
+      # The finding as the record of the audit that resolved it keeps it, with reason, why it was resolved, for the next
+      # full audit to ask whether its kind of problem came back.
+      #: (String) -> Hash[String, untyped]
+      def resolved_as(reason) = { "id" => id, "member_ids" => @finding.member_ids, **problem, "reason" => reason }
 
       # The finding as the next full audit's request lists it, with why it was left open, which for an accepted one is
       # the owner's ruling, when it was first raised, what it waits on, since when, for the agent to confirm, and each
@@ -46,7 +52,7 @@ module Principles
         { "finding_id" => id, "member_ids" => @finding.member_ids, **problem,
           **present("recorded_at", recorded_at&.to_h),
           "action" => @finding.action, **present("reason", @finding.reason),
-          "first_raised_at" => first_raised_at, **raised_in, **waiting,
+          "first_raised_at" => first_raised_at, **raised_in, **waiting, **check_to_add,
           **present("changed_since_audit", @finding.changes_since_audit) }
       end
 
@@ -66,12 +72,12 @@ module Principles
 
       # The finding as the next full audit's record keeps it, before that audit's decision on it: under its members'
       # ids now, with why it was left open, its write-up, when it was first raised and the commit an earlier
-      # first_raised_at cited.
+      # first_raised_at cited, and the check its audit said it lacks.
       #: (PrincipleMembers) -> Hash[String, untyped]
       def kept_against(members_now)
         { "id" => id, "member_ids" => ids_now(members_now), **problem, "action" => @finding.action,
           **present("reason", @finding.reason), **present("recorded_at", recorded_at&.to_h),
-          "first_raised_at" => first_raised_at, **raised_in }
+          "first_raised_at" => first_raised_at, **raised_in, **check_to_add }
       end
 
       # The principle whose record left it open.
@@ -159,6 +165,20 @@ module Principles
           "days_open" => ((now - first_raised_time) / 86_400).floor, **present("waits_on", @finding.waits_on) }
       end
 
+      # The finding as list-open-findings --lines gives it: as waited_at does, with its next move when it has one.
+      #: (Time) -> Hash[String, untyped]
+      def moving_at(now) = { **waited_at(now), **present("next_move", next_move) }
+
+      # The move that closes it now, when it is deferred and waits on no one named: adding the check its audit said it
+      # lacks, when it named one, or else fixing its members. Nil for one accepted or waiting on someone named.
+      #: () -> Hash[String, untyped]?
+      def next_move
+        return unless waiting_on_no_one_named?
+
+        check = @finding.check_to_add
+        check ? { "check_to_add" => check } : { "fix" => @finding.member_ids }
+      end
+
       # Whether it records no waits_on, so the session-start line can count those whose line it cannot show.
       #: () -> bool
       def without_waits_on? = !@finding.waits_on
@@ -203,6 +223,10 @@ module Principles
         member = members_now.with_id(id) or return "removed"
         @members.freshness(member.key, hashes_now.fetch(id))
       end
+
+      # The check its audit said it lacks, when it named one.
+      #: () -> Hash[String, untyped]
+      def check_to_add = present("check_to_add", @finding.check_to_add)
 
       # The commit whose record an audit cited for an earlier first_raised_at, when one did.
       #: () -> Hash[String, untyped]

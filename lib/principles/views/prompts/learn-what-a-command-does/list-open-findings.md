@@ -15,12 +15,11 @@ lists the findings that completed audit left open, not the open audit's own. A r
 cannot read is refused as `newer_audit_record` when its ID is given; else `records_waiting_on_an_upgrade` names it.
 
 Open means deferred or accepted, as `action` says: not fixed, and waiting for the next full audit to decide it. A
-finding recorded as fixed or disagreed was decided, and `show-audit ID` shows those. A record written before this tool
-kept each finding's problem has none, and one written before it kept the reason has no `reason`; its finding is
-described, and why it was left open, only where `recorded_at` points. A finding carries `evidence`, the pointers its
-record keeps to where the problem is, as the audit that raised it or a later `still_holds` decision gave them. One whose
-record keeps none, written before this tool kept each finding's evidence, is marked `evidence_not_kept`; the next full
-audit may supply it.
+finding recorded as fixed or disagreed was decided; `show-audit ID` shows it. A record written before this tool kept
+each finding's problem has none, and one written before it kept the reason has no `reason`; its finding is described,
+and why it was left open, only where `recorded_at` points. A finding carries `evidence`, the pointers its record keeps
+to where the problem is, as the audit that raised it or a later `still_holds` decision gave them. One whose record keeps
+none, from before this tool kept evidence, is marked `evidence_not_kept`; the next full audit may supply it.
 
 `scope` says what this covers: each principle's last completed audit only. The next full audit decides each of these:
 one that still holds stays in the record with its `first_raised_at`, and one closed as resolved or withdrawn is then
@@ -57,19 +56,22 @@ while an audit is left open outside git, and before any audit completed; with `u
 not open, `duplicate_finding` for one named twice, `invalid_answer` for a change without a `reason`, and
 `uncommitted_files` while its file differs from the last commit.
 
-`--lines` is for deciding whom to tell, as the session-start line asks: it prints each open finding on a line, its
-principle, id, `waits on:` its `waits_on`, `waits on no one named`, or `accepted` for one that waits on no one by
-design, and `open N days` since first raised, with no script over this JSON. It cannot be given with `--short`.
+`--lines` is for deciding whom to tell, as the session-start line asks, with no script over this JSON: it prints a line
+per open finding, its principle, id, `waits on:` its `waits_on`, `accepted` for one that waits on no one by design, or
+its `next_move`, and `open N days` since first raised. It cannot be given with `--short`. A deferred finding waiting on
+no one has a `next_move`, which its next audit verifies: `add the check:` its `check_to_add`, or else `fix it now in`
+its members.
 
 `--short` is for a session-start hook, where an open finding would otherwise wait unseen until its principle's next full
 audit. It prints one line instead of JSON, and nothing at all when no deferred finding is open, exiting 0 either way:
 first, while any finding has a `waits_on`, to act on each that waits on the agent itself, then to raise in the first
 reply each that waits on a person, or on no one, since nothing else will; then how many deferred findings have a
 `waits_on`, how many have none, how many whole days the oldest has waited, and the `--lines` command that lists whom
-each waits on. The agent judges from each `waits_on` whether it names itself or a person. While any open finding's `write_up_opening_reason` is `unavailable`, the line also names that write-up, or the
-first of them with their count, so a pointer that no longer resolves is seen at session start. With `--session-start
-SOURCE`, one of `startup`, `resume`, `clear` and `compact` as Claude Code's SessionStart hook names them, the line for
-`clear` or `compact` asks for the next reply; without it the line is worded for `startup`. For `resume`, whose
-conversation holds the line already, it gives only how many deferred findings are open, the oldest by principle and id,
-how many whole days it has waited since its `first_raised_at`, not `waits_on_since`, which dates only the ask, and the
-command that prints the line whole. The principles plugin's session-start hook prints this line, passing its source.
+each waits on. The agent judges from each `waits_on` whether it names itself or a person. While any open finding's
+`write_up_opening_reason` is `unavailable`, the line also names that write-up, or the first of them with their count, so
+a pointer that no longer resolves is seen at session start. With `--session-start SOURCE`, one of `startup`, `resume`,
+`clear` and `compact` as Claude Code's SessionStart hook names them, the line for `clear` or `compact` asks for the next
+reply; without it the line is worded for `startup`. For `resume`, whose conversation holds the line already, it gives
+only how many deferred findings are open, the oldest by principle and id, how many whole days it has waited since its
+`first_raised_at`, not `waits_on_since`, which dates only the ask, and the command that prints the line whole. The
+principles plugin's session-start hook prints this line, passing its source.

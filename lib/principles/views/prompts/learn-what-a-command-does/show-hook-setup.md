@@ -9,5 +9,5 @@ run instead; show it to the user before the entries. It prints, under `hosts`, C
 gitignored `.claude/settings.local.json`, then Codex's, for `.codex/hooks.json`, each with the `file` they go in, why
 the block is `offered`, and the `entries` to merge into its `hooks`. Each entry runs `principles` as found on PATH,
 so an upgrade leaves it unchanged, and echoes that principles failed to start when it cannot run, instead of failing
-the hook; the one before an edit says nothing then, and lets the edit through. `next_action` says to write them only once the user agrees, and how to remove them: delete the entries
+the hook; the one before an edit says nothing then, and lets the edit through. `next_action` says to ask on its own, recommending yes, and write them only once the user agrees, and how to remove them: delete the entries
 whose command starts `principles report-`, as when the plugin is enabled, since the reports would come twice.

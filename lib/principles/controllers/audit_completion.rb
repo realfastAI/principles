@@ -39,6 +39,7 @@ module Principles
       #|  -> [untyped, Array[Models::AuditRecord]]
       def completed(start, audit, dispositions, findings, decided)
         written = record(start, audit.outcomes(findings, dispositions, decided), "completed", audit.now)
+                  .resolving(decided.resolved)
         changes = @audit_records.changes(written)
         @replacing&.confirm_writable(audit.id, @audit_records.find(audit.id), changes)
         audit.confirm_read_back(@read_back_from, changes)
@@ -105,9 +106,7 @@ module Principles
         missing = @audit_records.cited_files_missing(written, @project.installed_plugins)
         Views::AuditChanges.new(files_to_commit: files_to_commit(start, audit, written, changed, added),
                                 landed: landed_since_base(start, audit),
-                                members_changed: Views::MembersChangedDuringAudit.new(
-                                  added: added, changed: start.changed(now: audit.now)
-                                ),
+                                members_changed: Views::MembersChangedDuringAudit.new(added: added),
                                 other_changed: other_changed(audit, changed),
                                 cited_files_missing: missing)
       end

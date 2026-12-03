@@ -21,10 +21,12 @@ module Principles
       # A note beside the added member that the agent judges, with its facts.
       #: type cue = MemberInContext | ConsecutiveSectionsElsewhere | WholeFileElsewhere | MemberSetsOverlap
 
-      #: (Hash[String, untyped], shared: LinesSharedWithMember, cues: Array[cue]) -> void
-      def initialize(added, shared:, cues:)
+      # principle is the id of the principle the member joined.
+      #: (Hash[String, untyped], principle: String, shared: LinesSharedWithMember, cues: Array[cue]) -> void
+      def initialize(added, principle:, shared:, cues:)
         facts = cues.reduce(added.merge(shared.to_h)) { |merged, each| merged.merge(each.to_h) }
         @added = facts #: Hash[String, untyped]
+        @principle = principle
         @shared = shared
         @cues = cues
         freeze
@@ -36,11 +38,12 @@ module Principles
       #: () -> Hash[String, untyped]
       def to_h = @added
 
-      # The same location/remapping opening precedes the map's own after-add guidance.
+      # A passage another principle already maps leads, as a near-duplicate principle forming; then the location and
+      # remapping opening, before the map's own after-add guidance.
       #: () -> String
       def opening
-        "#{span}#{@shared.note}#{@cues.map(&:note).join}#{SCOPE_OR_JOIN if scope_or_join?}" \
-          "Add the next member the same way. "
+        "#{@shared.belongs_elsewhere(@principle)}#{span}#{@shared.note}#{@cues.map(&:note).join}" \
+          "#{SCOPE_OR_JOIN if scope_or_join?}Add the next member the same way. "
       end
 
       private

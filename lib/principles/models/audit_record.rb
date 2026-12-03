@@ -4,13 +4,16 @@
 require_relative "audit_start"
 require_relative "cited_files"
 require_relative "decided_prior_findings"
+require_relative "open_correction"
 require_relative "open_finding"
 require_relative "principles_package"
+require_relative "recorded_check_runs"
 require_relative "recorded_findings"
 require_relative "record_format"
 require_relative "recorded_members"
 require_relative "json_digest"
 require_relative "finding_decision"
+require_relative "recorded_fixes"
 require_relative "../data/schema_check"
 
 module Principles
@@ -137,8 +140,20 @@ module Principles
 
       # The correction an open record keeps, its request_id and basis, or nil when it keeps none, as one an earlier
       # release wrote.
-      #: () -> Hash[String, untyped]?
-      def correction = (@fields["correction"] if open?)
+      #: () -> OpenCorrection?
+      def correction = (OpenCorrection.stored(@fields["correction"]) if open? && @fields.key?("correction"))
+
+      # This record, keeping each prior finding its audit resolved, as DecidedPriorFindings#resolved gives them, for the
+      # next full audit; itself when it resolved none.
+      #: (Array[Hash[String, untyped]]) -> AuditRecord
+      def resolving(resolved)
+        resolved.empty? ? self : AuditRecord.new(@fields.merge("resolved_prior_findings" => resolved))
+      end
+
+      # This record without the prior findings its audit resolved, which close all the same, as releases before format
+      # 5 closed them: the next full audit then lists no fix of theirs to ask whether its kind came back.
+      #: () -> AuditRecord
+      def without_resolved_history = AuditRecord.new(@fields.except("resolved_prior_findings"))
 
       # This record, saying what its assessments were judged against, as AuditStart#judged_against digests it.
       #: (String) -> AuditRecord
@@ -226,6 +241,14 @@ module Principles
         findings.fixed_ids + decided.resolved_ids
       end
 
+      # Each finding its audit fixed, then each prior finding it resolved, as the next full audit lists them to ask
+      # whether each kind of problem came back.
+      #: () -> RecordedFixes
+      def fixes
+        resolved = @fields.fetch("resolved_prior_findings", [])
+        RecordedFixes.new(findings.fixed, resolved, audited_at: @fields["audited_at"])
+      end
+
       # Each finding left open, as list-open-findings prints it.
       #: () -> Array[Hash[String, untyped]]
       def open_findings = left_open.map(&:listed)
@@ -248,27 +271,9 @@ module Principles
       #: RecordedMembers
       attr_reader :members
 
-      # The command this record ran for the member known by key's check, as its RecordedMembers answers it, or nil
-      # when it gave that check no exit status.
-      #: (String) -> String?
-      def check_run_for(key) = members.check_run_for(key)
-
-      # The line saying what the review of the check this record ran for the member known by key rested on, with the
-      # date it was first kept: its own review_basis_since, or else this record's audited_at, which dates a line kept
-      # here first. Nothing when the record ran no check for it or kept no line.
-      #: (String) -> Hash[String, untyped]
-      def check_review_for(key)
-        kept = members.check_review_as_kept(key)
-        return {} unless kept.key?("review_basis")
-
-        { "review_basis_since" => @fields["audited_at"] }.merge(kept)
-      end
-
-      # That line as an answer keeping it carries it into the record it writes: as check_review_for dates it, from a
-      # completed record; from an open one as kept, since the audit completing it dates a line first kept there, so
-      # answering the same assessment again records the line as the first answer did.
-      #: (String) -> Hash[String, untyped]
-      def check_review_carried_for(key) = completed? ? check_review_for(key) : members.check_review_as_kept(key)
+      # The checks this record ran for its members, and what each run's review rested on.
+      #: () -> RecordedCheckRuns
+      def check_runs = RecordedCheckRuns.new(members, audited_at: @fields["audited_at"], completed: completed?)
 
       private
 

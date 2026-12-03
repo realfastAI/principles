@@ -16,6 +16,7 @@ require_relative "kept_sessions"
 require_relative "logged_requests_here"
 require_relative "members_in_logged_requests"
 require_relative "turn_opening"
+require_relative "session_launch"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -66,6 +67,10 @@ module Principles
       #: () -> String
       def launch_file = @folder.absolute(FOLDER::SETTINGS)
 
+      # How the host running this session was launched, against the launch file.
+      #: () -> SessionLaunch
+      def session_launch = SessionLaunch.new(@folder)
+
       # Empties the launch file's env, so a launch with it captures nothing, and gives the paths it wrote: none where
       # request logging was never turned on. Every logged request stays.
       #: () -> Array[String]
@@ -80,7 +85,12 @@ module Principles
       # Whether no request is captured, so nothing shows which members reach the context: the folder is not there, or
       # holds no request yet. Refuses while the folder is unguarded.
       #: () -> bool
-      def none_captured? = !@folder.exist? || captured.none?
+      def none_captured?
+        return true unless @folder.exist?
+
+        refuse_while_unguarded
+        !@here.any_request?
+      end
 
       # Whether request logging is in use here: its folder is, turned on or holding requests kept from before.
       #: () -> bool
@@ -90,9 +100,7 @@ module Principles
       #: () -> CapturedSessions
       def captured
         refuse_while_unguarded
-        requests, kept = read
-        everything = CapturedSessions.new(requests.captured_files, requests.index_lines)
-        kept ? everything.of(kept) : everything
+        @here.captured
       end
 
       # Removes the host's files of every session but the newest keep_sessions, 5 unless given, and gives the paths it
@@ -163,6 +171,11 @@ module Principles
                                                model_turns: turns)
       end
 
+      # When each kept captured session began, and when the newest kept request was sent, as CapturedSessions gives
+      # them, from one read, once the folder is guarded.
+      #: () -> [Array[String], String?]
+      def capture_times = captured.then { [it.sessions_began, it.newest_request_sent] }
+
       # Each captured turn opening, by session, as TurnOpening gives them, with the bytes of members' text each sent,
       # from one scan, once the folder is guarded.
       #: (MembersInLoggedRequests) -> Array[[String?, Array[TurnOpening]]]
@@ -185,9 +198,7 @@ module Principles
       def captured_scan
         refuse_while_unguarded
         requests, kept = read
-        return requests.scan unless kept
-
-        requests.scan(only: CapturedSessions.new(requests.captured_files, requests.index_lines).of(kept).file_names)
+        kept ? requests.scan(only: @here.captured.file_names) : requests.scan
       end
 
       # Where each of members' text was seen in the turn openings among requests, as members_seen gives it, and each

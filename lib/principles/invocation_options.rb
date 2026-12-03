@@ -13,7 +13,7 @@ module Principles
                        keep-sessions session].freeze #: Array[String]
     # The options that take no value, as list-member-problems --short.
     FLAG_OPTIONS = %w[short lines when-invoked always write-ups confirm open-findings history
-                      loads findings places for-user].freeze #: Array[String]
+                      loads findings places for-user raise-format keep-format].freeze #: Array[String]
     # The options that may be given more than once, each value kept in order, as change-activation --when-files and
     # start-audit --member and --part.
     LIST_OPTIONS = %w[when-files also only member part].freeze #: Array[String]

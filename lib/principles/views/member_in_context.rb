@@ -17,6 +17,13 @@ module Principles
         "no_known_carrier" => "read on demand"
       }.freeze #: Hash[String, String]
 
+      # What runs a file that is never loaded, or reads it as it runs, in plain words.
+      RUN_BY = {
+        "check" => "it runs as a check, or a check reads it",
+        "hook" => "a hook runs it, and only what it prints reaches context",
+        "host_for_hooks" => "its host reads it to run hooks"
+      }.freeze #: Hash[String, String]
+
       # The moments a whole file loads at without the agent choosing to read it.
       ASKED_AT = %w[session_start on_files].freeze #: Array[String]
 
@@ -73,6 +80,8 @@ module Principles
       #: (Hash[String, untyped]) -> String
       def words(moment)
         when_loaded = moment.fetch("when")
+        run_by = moment["run_by"]
+        return "#{MOMENTS.fetch(when_loaded)}; #{RUN_BY.fetch(run_by)}" if run_by
         return MOMENTS.fetch(when_loaded, "not determined") unless when_loaded == "on_files"
 
         files = moment["files"]

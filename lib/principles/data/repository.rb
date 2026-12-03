@@ -8,6 +8,7 @@ require_relative "working_tree_changes"
 require_relative "changes_since"
 require_relative "branches_bringing_in"
 require_relative "committed_texts"
+require_relative "followed_versions"
 
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -33,6 +34,7 @@ module Principles
         @changes = WorkingTreeChanges.new(@git) #: WorkingTreeChanges
         @since = ChangesSince.new(@git) #: ChangesSince
         @branches = BranchesBringingIn.new(@git) #: BranchesBringingIn
+        @followed = FollowedVersions.new(@git) #: FollowedVersions
       end
 
       # A strict permission snapshot; legacy best-effort readers keep their existing behavior.
@@ -55,7 +57,8 @@ module Principles
         return @root unless ok
 
         inside = File.realpath(@root).delete_prefix(File.realpath(top.strip))
-        File.join(File.realpath(File.dirname(common.strip)), inside)
+        main = File.realpath(File.dirname(common.strip))
+        inside.empty? ? main : File.join(main, inside)
       end
 
       # The full sha of the last commit that changed path, or nil outside git or when no commit has.
@@ -150,6 +153,14 @@ module Principles
         @texts.text(name_at(commit, path))
       end
 
+      # Every file in the project commit holds, relative to the project, a link as itself, sorted, read in one git call;
+      # nil when git does not have the commit.
+      #: (String) -> Array[String]?
+      def files_at(commit)
+        output, ok = git(["ls-tree", "-r", "-z", "--name-only", revision(commit)])
+        output.force_encoding("UTF-8").split("\0").sort if ok
+      end
+
       # The commits after commit, up to HEAD, that changed any of paths, newest first, each as its short sha and
       # subject line.
       #: (String, Array[String]) -> Array[Hash[String, String]]
@@ -160,11 +171,16 @@ module Principles
       # outside git. since leaves out since and every commit before it. The list and each commit are frozen. Between
       # full shas the list never changes, so git is asked for it once, and a refusal, as for a sha the clone lacks, is
       # kept too, since asking again would be refused again; HEAD moves with each commit, so it is asked every time.
-      #: (Array[String], ?since: String?, ?up_to: String) -> Array[Hash[String, String]]
-      def commits_touching(paths, since: nil, up_to: "HEAD")
+      # With limit, only the newest limit of them, git walking no further.
+      #: (Array[String], ?since: String?, ?up_to: String, ?limit: Integer?) -> Array[Hash[String, String]]
+      def commits_touching(paths, since: nil, up_to: "HEAD", limit: nil)
         range = since ? "#{revision(since)}..#{revision(up_to)}" : revision(up_to)
-        @log.touching(range, paths, kept: [since || up_to, up_to].all? { FULL_SHA.match?(it) })
+        @log.touching(range, paths, kept: [since || up_to, up_to].all? { FULL_SHA.match?(it) }, limit:)
       end
+
+      # Each commit that changed path, newest first, with the path the file had there, as FollowedVersions reads them.
+      #: (String) -> Array[Hash[String, String]]
+      def versions_following(path) = @followed.of(path)
 
       # Reads the commits on up_to's first-parent line, up_to a full sha, touching each of path_sets in one git log,
       # so commits_touching asks git no more for any of them up to it. Any other up_to is not kept, so nothing is read.

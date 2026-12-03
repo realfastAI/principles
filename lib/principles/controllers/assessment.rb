@@ -5,6 +5,7 @@ require "time"
 require_relative "answer_phase"
 require_relative "../models/assessment_left_as_printed"
 require_relative "../models/audit"
+require_relative "../models/carried_unless_judged"
 require_relative "../models/request_id"
 require_relative "../models/unchecked_members"
 require_relative "../models/uncommitted_files"
@@ -24,7 +25,7 @@ module Principles
       # @override
       #: (Models::SubmittedAnswer) -> [untyped, Array[Models::AuditRecord]]
       def answered(submitted)
-        response = submitted.response
+        response = Models::CarriedUnlessJudged.read(submitted.response)
         prior = submitted.prior_findings
         audit = audit_now(submitted.request_id.principle_id)
         basis = Models::AssessmentBasis.new(response.fetch("basis"))
@@ -54,15 +55,6 @@ module Principles
         any_phase = super
         [Models::UncheckedMembers.new(@principles.find(request_id.principle_id).members), *any_phase,
          Models::AssessmentLeftAsPrinted.new]
-      end
-
-      # Each member the answer carries forward whose kept assessment names a prior finding it decides other than
-      # still_holds, from the record the answer is judged against.
-      # @override
-      #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
-      def carried_naming_decided(submitted)
-        audit = audit_now(submitted.request_id.principle_id)
-        record_judged_against(audit).carried.naming_decided(submitted.response)
       end
 
       # Each prior finding whose write-up pointer the answer drops with null, with the pointer it had, as the
@@ -120,6 +112,7 @@ module Principles
         decided = prior.decided(response["prior_finding_decisions"], findings, records: @audit_records) do |locator|
           snapshot(locator)
         end
+        judged_against.carried.refuse_naming_decided(response)
         correction(audit.assessed_start(basis.base, assessed, grounds(audit)), audit, findings, decided, basis)
       end
 

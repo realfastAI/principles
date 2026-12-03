@@ -1,7 +1,8 @@
 Tell the user first why setting principles up matters: %{why}
 
-Show the user the passage, which suits any entry file, and agree with them where it goes: an entry file that every
-session of their agents loads. If a passage there already says all of it, map that one instead. If a member listed
+Show the user the passage, which suits any entry file, and ask them, on its own, where it goes: an entry file that
+every session of their agents loads. Recommend one, saying why, and give each candidate's cost: the passage's bytes,
+paid by every session that loads the file. If a passage there already says all of it, map that one instead. If a member listed
 in members_in_entry_files already says it, the passage is placed and mapped: go on to next_action. This tool writes
 none of the project's guidance.
 
@@ -15,7 +16,8 @@ between audits; this principle's audit judges whether it does.
 To map such a place: %{any_place}
 
 Where the owner enables the plugin only at user scope, the project has nothing to map for it. Say so, and name the
-two ways on: commit the project-scope enablement and map its line, or leave principles not set up for now.
+two ways on, recommending the first: commit the project-scope enablement and map its line, so each session with the
+plugin checks the principles, or leave principles not set up for now, so nothing checks them between audits.
 
 Where only a reader enforces a step, with no hook or timer that runs it, say so in a sentence of its own after
 the passage.

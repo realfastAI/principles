@@ -11,11 +11,13 @@ module Principles
     # that one names when their members need an audit of their own: a completed audit for those its fixes changed,
     # and the meta-principle's full audit for those no audit has judged as they are now.
     class OtherPrinciples
-      # Each principle of project but the one id names, its members as MemberProblems gives them; a map this tool
-      # cannot read is among them, as list-member-problems lists it.
+      # Each principle of project but the one id names, its members as MemberProblems gives them, their map histories
+      # read ahead in one walk; a map this tool cannot read is among them, as list-member-problems lists it.
       #: (Project, but: String) -> OtherPrinciples
       def self.of(project, but:)
-        new((project.principles.ids - [but]).to_h { [it, MemberProblems.for(project, it, listing_all: true)] })
+        ids = project.principles.ids - [but]
+        MemberProblems::Baselines.read_ahead(project, ids)
+        new(ids.to_h { [it, MemberProblems.for(project, it, listing_all: true)] })
       end
 
       # problems maps each principle's id to its members' problems.

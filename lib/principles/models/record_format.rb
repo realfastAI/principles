@@ -12,20 +12,25 @@ module Principles
     # make. A record without a format is older than format 1. An open record outside git keeps the last
     # completed one whole, so that one's format counts too.
     class RecordFormat
-      # The refusal of a record a later copy wrote at a format this copy cannot rewrite or read, which a read across
-      # principles, or one comparing members, catches by its kind rather than its code.
+      # The refusal of a record a later copy wrote at a format this copy cannot rewrite or start an audit on, which a
+      # read across principles, or one comparing members, catches by its kind rather than its code.
       class NewerFormatError < Error; end
 
       # The release that first wrote each format. In the commit that adds a field an older copy would drop on a
       # rewrite, add the next format here, set by hand to the release that commit ships in, and name the field in
       # FIELD_FORMATS, so only a record carrying it moves up.
       # Add its row to prompts/docs/AUDIT_RECORD_FORMAT_HISTORY.md too.
-      FIRST_RELEASES = { 1 => "0.0.4", 2 => "0.0.8", 3 => "0.1.0", 4 => "0.1.2" }.freeze #: Hash[Integer, String]
+      FIRST_RELEASES = { 1 => "0.0.4", 2 => "0.0.8", 3 => "0.1.0", 4 => "0.1.2",
+                         5 => "0.1.7", 6 => "0.1.7" }.freeze #: Hash[Integer, String]
       # The format each later field needs, by its path of property names: the open record's correction, which
       # show-open-correction prints again, a finding's changes since its audit, which the next full audit shows, and a
-      # write-up at a URL, which an older copy's schema refuses as broken for its missing path.
+      # write-up at a URL, which an older copy's schema refuses as broken for its missing path, and the prior findings a
+      # full audit resolved, which an older copy's next full audit would replace unlisted, so the next audit never asks
+      # whether their kind of problem came back, and the check a deferred finding lacks, its next move, which an older
+      # copy would drop on a rewrite.
       FIELD_FORMATS = { "correction" => 2, "findings.changed_since_audit" => 3,
-                        "findings.recorded_at.url" => 4 }.freeze #: Hash[String, Integer]
+                        "findings.recorded_at.url" => 4,
+                        "resolved_prior_findings" => 5, "findings.check_to_add" => 6 }.freeze #: Hash[String, Integer]
       # The newest format this copy writes and rewrites without losing a field; formats count up from 1.
       NEWEST = FIRST_RELEASES.size #: Integer
       FIELDS = %w[format format_first_release].freeze
@@ -49,6 +54,10 @@ module Principles
         format = FIELD_FORMATS.filter_map { |path, needs| needs if holds?(@fields, path.split(".")) }.max || 1
         { "format" => format, "format_first_release" => FIRST_RELEASES.fetch(format), **@fields.except(*FIELDS) }
       end
+
+      # The format the record is written at, as stamped works it out.
+      #: () -> Integer
+      def written_format = stamped.fetch("format")
 
       # Refuses a record whose format, or its kept last completed record's, is above NEWEST, before this copy, at
       # version, rewrites it and drops what it does not know. file is the record's, relative to the project.

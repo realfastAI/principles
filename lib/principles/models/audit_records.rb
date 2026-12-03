@@ -26,6 +26,11 @@ module Principles
       #: (String, String) -> [String, AuditRecord]?
       def at(id, commit) = in_history.at(id, commit)
 
+      # Each fix kept with a reason that a completed audit of id before the one at last_audited_at made, as
+      # AuditRecordsInHistory reads them from the record's history.
+      #: (String, last_audited_at: String?) -> EarlierFixes
+      def earlier_fixes(id, last_audited_at:) = in_history.earlier_fixes(id, last_audited_at:)
+
       # One exact historical selection, as AuditRecordsInHistory parses it.
       #: (String, String) -> AuditRecord
       def parsed_history(id, text) = in_history.parsed_history(id, text)

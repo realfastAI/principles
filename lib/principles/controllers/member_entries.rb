@@ -6,6 +6,7 @@ require_relative "member_addition"
 require_relative "member_entry_changes"
 require_relative "plugin_member_addition"
 require_relative "../models/authored_locator"
+require_relative "../models/map_format_raise"
 require_relative "../models/member_justification"
 
 module Principles
@@ -62,47 +63,57 @@ module Principles
 
       #: (String, Hash[String, untyped]) -> untyped
       def add_member(id, options)
-        return handed(PluginMemberAddition).add(id, options, justified(options)) if options.key?("plugin")
+        map = @principles.addable(id)
+        return handed(PluginMemberAddition).add(map, options, justified(map, options)) if options.key?("plugin")
 
-        add_project_member(id, options)
+        add_project_member(map, options)
       end
 
-      # Adds a member from a project file, the map's own or a new one for the keeping principle.
-      #: (String, Hash[String, untyped]) -> untyped
-      def add_project_member(id, options)
-        started = !@principles.mapped?(id)
-        map = @principles.addable(id)
-        member = new_member(options)
+      # Adds a member from a project file to map, the map's own or a new one for the keeping principle.
+      #: (Models::Principle, Hash[String, untyped]) -> untyped
+      def add_project_member(map, options)
+        started = !@principles.mapped?(map.id)
+        member = new_member(map, options)
         addition = handed(MemberAddition, map: map, member: member)
         updated = map.adding(member)
-        write_map(updated) do |printed|
+        write_map(updated, options, map.adding_unnamed(member)) do |printed|
           added = addition.printed(printed, added_to: updated)
           started ? added.merge(map_result.map_created(printed)) : added
         end
       end
 
-      # The new member the options name: its place in its file, its opening stored as AuthoredLocator says, the part it
-      # plays and any check.
-      #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def new_member(options)
+      # The new member of map the options name: its place in its file, its opening stored as AuthoredLocator says, the
+      # part it plays and any check.
+      #: (Models::Principle, Hash[String, untyped]) -> Hash[String, untyped]
+      def new_member(map, options)
         member = located(options, { "path" => text(options["path"], "PATH") })
         opening = Models::AuthoredLocator.new(@project, Models::Member.new(member).locator).stored.starting_at
-        (opening ? member.merge("starting_at" => opening) : member).merge(played(options))
+        (opening ? member.merge("starting_at" => opening) : member).merge(played(map, options))
       end
 
-      # The part a new member plays, with the name and reason that justify it, each when given, as a plugin member
-      # stores them too.
-      #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def justified(options)
-        Models::MemberJustification.new(options.slice("name", "reason")).check
+      # The part a new member of map plays, with the name and reason that justify it, each when given, as a plugin
+      # member stores them too. Both are needed, except where naming it would raise map past what an older copy reading
+      # it can read and the agent has not agreed to that: then it may join unnamed, at the map's own format.
+      #: (Models::Principle, Hash[String, untyped]) -> Hash[String, untyped]
+      def justified(map, options)
+        Models::MemberJustification.new(options.slice("name", "reason")).check unless naming_locks_out?(map, options)
         given = JUSTIFYING_OPTIONS.select { |field| options[field] }
         { "role" => text(options["role"], "--role"), **given.to_h { [it, text(options[it], "--#{it}")] } }
       end
 
-      # The part a project member plays, as justified, and the check that enforces it when one is named.
-      #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def played(options)
-        role = justified(options)
+      # Whether naming a new member of map would raise it to a format some older copy that reads it cannot read,
+      # without the agent's --raise-format.
+      #: (Models::Principle, Hash[String, untyped]) -> bool
+      def naming_locks_out?(map, options)
+        return false if options["raise_format"] == true
+
+        Models::MapFormatRaise.new(@principles, map).locks_out_at?(Models::MemberJustification::FORMAT)
+      end
+
+      # The part a project member of map plays, as justified, and the check that enforces it when one is named.
+      #: (Models::Principle, Hash[String, untyped]) -> Hash[String, untyped]
+      def played(map, options)
+        role = justified(map, options)
         options["check"] ? role.merge("check" => text(options["check"], "--check")) : role
       end
 

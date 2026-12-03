@@ -35,7 +35,7 @@ module Principles
       #: () -> Error?
       def unguarded_refusal
         return unless @folder.exist?
-        return unguarded unless @folder.files.include?(FOLDER::IGNORE)
+        return unguarded unless @folder.holds?(FOLDER::IGNORE)
 
         not_ignored unless ignored?
       end
@@ -53,12 +53,13 @@ module Principles
 
       private
 
-      # Whether git confirms it ignores the folder's own paths and every file already in it.
+      # Whether git confirms it ignores the folder's own paths, and tracks no file in it and ignores every other, from
+      # one ask about the folder, so the answer costs the same however many requests it holds.
       #: () -> bool
       def ignored?
-        paths = (GUARDED | @folder.files).map { |name| @folder.relative(name) }
+        paths = GUARDED.map { |name| @folder.relative(name) }
         ignored = @files.ignored_paths(paths)
-        !ignored.nil? && (paths - ignored).empty?
+        !ignored.nil? && (paths - ignored).empty? && @files.unignored_under(FOLDER::FOLDER)&.empty? == true
       end
 
       #: () -> Error

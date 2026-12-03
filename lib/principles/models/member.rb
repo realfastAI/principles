@@ -203,6 +203,10 @@ module Principles
       #: () -> Member
       def without_check = Member.new(@fields.except("check"))
 
+      # This member without the name and reason that justify it, as a member mapped before either was.
+      #: () -> Member
+      def unnamed = Member.new(@fields.except("name", "reason"))
+
       # Refuses a place an agent gave that quotes where a passage ends but not where it starts.
       #: () -> void
       def check_location

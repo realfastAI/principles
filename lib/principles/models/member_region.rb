@@ -3,7 +3,6 @@
 
 require_relative "../error"
 require_relative "../prose_list"
-require_relative "member_file"
 require_relative "line_span"
 
 module Principles
@@ -119,7 +118,9 @@ module Principles
         found = text.index(end_text, start + start_text.length)
         unless found
           raise Error.new("passage_end_not_found", "No #{end_text.inspect} after #{start_text.inspect}",
-                          "Quote the passage's closing text exactly.", @path)
+                          "Quote the passage's closing text exactly as the file now reads, with move-member's " \
+                          "--ending-at for a mapped member. Words inside its last sentence, not that sentence's end, " \
+                          "stay found as the sentence grows.", @path)
         end
 
         found + end_text.length

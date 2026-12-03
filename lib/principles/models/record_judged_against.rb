@@ -32,11 +32,11 @@ module Principles
       # The command the stored record was given an exit status for, for the member known by key, as
       # check_since_last_audit reads it: nil when it ran none for that member.
       #: (String) -> String?
-      def check_run_for(key) = @record&.check_run_for(key)
+      def check_run_for(key) = @record&.check_runs&.run_for(key)
 
       # The line saying what the review of that run rested on, and since when, as an answer keeping it carries it.
       #: (String) -> Hash[String, untyped]
-      def check_review_for(key) = @record&.check_review_carried_for(key) || {}
+      def check_review_for(key) = @record&.check_runs&.review_carried_for(key) || {}
     end
   end
 end

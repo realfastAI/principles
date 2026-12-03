@@ -25,13 +25,18 @@ module Principles
         @kept = {} #: Hash[[String, Array[String]], Array[Hash[String, String]]]
       end
 
-      # The commits in range, a revision range Repository has checked, that changed any of paths; kept, when range
-      # always names the same commits, so git is not asked again.
-      #: (String, Array[String], kept: bool) -> Array[Hash[String, String]]
-      def touching(range, paths, kept:)
-        return read(range, paths) unless kept
+      # The commits in range, a revision range Repository has checked, that changed any of paths, only the newest
+      # limit of them when given; kept, when range always names the same commits, so git is not asked again. A list
+      # cut at limit is not kept, but one kept whole serves it.
+      #: (String, Array[String], kept: bool, ?limit: Integer?) -> Array[Hash[String, String]]
+      def touching(range, paths, kept:, limit: nil)
+        key = [range, paths.dup.freeze] #: [String, Array[String]]
+        whole = @kept[key] if kept
+        return (limit ? whole.first(limit).freeze : whole) if whole
 
-        @kept[[range, paths.dup.freeze]] ||= read(range, paths)
+        listed = read(range, paths, limit)
+        @kept[key] = listed if kept && limit.nil?
+        listed
       end
 
       # Reads the commits in range, one that always names the same commits, touching each of path_sets in one git log,
@@ -54,9 +59,11 @@ module Principles
 
       private
 
-      #: (String, Array[String]) -> Array[Hash[String, String]]
-      def read(range, paths)
-        output, ok = @git.run(["log", "--first-parent", "--format=#{FORMAT}", "--end-of-options", range, "--", *paths])
+      #: (String, Array[String], Integer?) -> Array[Hash[String, String]]
+      def read(range, paths, limit)
+        count = limit ? ["--max-count=#{limit}"] : []
+        output, ok = @git.run(["log", "--first-parent", *count, "--format=#{FORMAT}", "--end-of-options", range, "--",
+                               *paths])
         (ok ? output.force_encoding("UTF-8").lines.map { |line| commit(line.chomp) } : []).freeze
       end
 

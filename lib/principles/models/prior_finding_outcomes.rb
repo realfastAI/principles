@@ -26,6 +26,7 @@ module Principles
         holding = of(["still_holds"]).map(&:kept)
         DecidedPriorFindings.new(
           { "kept" => holding.map(&:to_h), "closed" => of(PriorFindingDecision::CLOSING).map(&:closed),
+            "resolved" => of(["resolved"]).map(&:resolved),
             "inherited" => first_raised(of(["raised_again"])),
             "deferrals_raised_again" => deferrals(of(["raised_again"])), **changed(holding) }
         )

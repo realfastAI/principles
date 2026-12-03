@@ -23,8 +23,8 @@ module Principles
       def lines(count, source)
         return [] if count.zero?
 
-        counted = if count == 1 then "1 audited principle, and nothing in the project has every session check it"
-                  else "#{count} audited principles, and nothing in the project has every session check them"
+        counted = if count == 1 then "1 audited principle, and nothing here has every session check it"
+                  else "#{count} audited principles, and nothing here has every session check them"
                   end
         return [Prompts.text("start-a-session/name-the-principles-nothing-checks", counted:)] if resumed?(source)
 

@@ -47,7 +47,7 @@
   },
   "recent_decision": {
     "copy_to": "response_template.recent_decision",
-    "copy_from": "Replace the whole object with only examples.assessed or examples.unavailable, then fill its fields. Do not merge alternatives or submit this wrapper.",
+    "copy_from": "Replace the whole object with only examples.assessed or examples.unavailable, then fill its fields. Do not merge alternatives or submit this wrapper. In git, the recent_decision_commits part lists the commits to look for a recent decision in.",
     "examples": {
       "assessed": {
         "assessment": "How the decision held up against the members' own words; when only a commit message records it, name the commit by its sha and subject here",

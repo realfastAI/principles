@@ -32,15 +32,44 @@ module Principles
         RequestPart.new(shown: { PART => { "fact" => fact } }, slots: {})
       end
 
+      # The members whose text changed since the captured sessions began, each by its id with the short sha and time
+      # of its text's last change: newer, after the newest captured request was sent, beside when it was sent; and
+      # during, while a captured session ran that no session began after.
+      class TextChanges
+        #: (newest_request_at: String, newer: Hash[String, [String, String]],
+        #|  during: Hash[String, [String, String]]) -> void
+        def initialize(newest_request_at:, newer:, during:)
+          @newest_request_at = newest_request_at
+          @newer = newer
+          @during = during
+          freeze
+        end
+
+        # The fields naming them, each left out while it names no member.
+        #: () -> Hash[String, untyped]
+        def to_h
+          newer = { "newest_request_at" => @newest_request_at, "changed" => shown(@newer) } if @newer.any?
+          { "text_newer_than_every_captured_request" => newer,
+            "text_changed_while_a_captured_session_ran" => (shown(@during) if @during.any?) }.compact
+        end
+
+        private
+
+        # Each member's last change as "SHA at TIME".
+        #: (Hash[String, [String, String]]) -> Hash[String, String]
+        def shown(changes) = changes.transform_values { |sha, at| "#{sha} at #{at}" }
+      end
+
       # The request's part saying how far each judged member's text reached the captured requests, as reach gives it,
       # with how its model turns' positions were told and what a continuation holds, the command that shows where in
       # the requests one member was seen, its key as KEY, what each status means, and the question that asks the agent
-      # to weigh it.
-      #: (Hash[String, untyped]) -> RequestPart
-      def reached(reach)
+      # to weigh it; and, given changes, the members whose text changed since the captured sessions began.
+      #: (Hash[String, untyped], ?changes: TextChanges?) -> RequestPart
+      def reached(reach, changes: nil)
         detail = @invocation.in_project("show-members-in-logged-requests", options: ["--member", "KEY"])
         weigh = Prompts.text("assess-every-member/weigh-what-reached-the-context")
         shown = reach.merge(asked_about(reach.fetch("seen_only_as_read", [])))
+        shown = shown.merge(changes.to_h) if changes
         shown = shown.merge("position_heuristic" => MembersInLoggedRequestsResult::POSITION_HEURISTIC,
                             "what_a_continuation_holds" => MembersInLoggedRequestsResult.what_a_continuation_holds,
                             "detail_with" => detail, "status_meanings" => LoggedRequestStatusMeanings.new.to_h,
@@ -58,10 +87,13 @@ module Principles
         { "seen_only_as_read" => { "members" => read, "question" => question } }
       end
 
-      # The request's part, by its name alone, for a read of the request that prints none of it, so the captured
-      # requests go unscanned, with why the index gives no bytes for it; it adds no slot to the answer.
-      #: () -> RequestPart
-      def not_scanned = NotScanned.new(shown: { PART => {} }, slots: {})
+      # The request's part for a read that leaves the captured requests unscanned, naming the command that reads
+      # principle_id's part alone, with why the index gives no bytes for it; it adds no slot to the answer.
+      #: (String) -> RequestPart
+      def not_scanned(principle_id)
+        read_with = @invocation.in_project("start-audit", principle_id, options: ["--part", PART])
+        NotScanned.new(shown: { PART => { "read_with" => read_with } }, slots: {})
+      end
 
       # The part a read left unscanned, which the index gives no bytes for, since sizing it would wait on the scan.
       class NotScanned < RequestPart

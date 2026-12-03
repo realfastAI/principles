@@ -87,7 +87,17 @@ module Principles
                                           .fetch("disposition")
         start.check_plugin_members_unchanged(now: audit.now)
         Models::CorrectionAnswer.new(response, findings, samples:) { |locator| snapshot(locator) }
-                                .dispositions(changed: start.changed(now: audit.now))
+                                .dispositions(changed: start.changed(now: audit.now),
+                                              files_changed: files_changed_after(start.base))
+      end
+
+      # The project's files that changed after base, committed since or not, which a fix may claim when it fixed its
+      # finding outside the map; none outside git, where base is nil.
+      #: (String?) -> Array[String]
+      def files_changed_after(base)
+        return [] unless base
+
+        @history.changed_after(base) | (@history.uncommitted_outside([]) || [])
       end
 
       # The map the audit began from, read from the base commit when the answer declares changes to the map.

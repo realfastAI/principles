@@ -35,6 +35,12 @@ module Principles
         leads_to == path ? entry : entry.merge("symlink_to" => leads_to)
       end
 
+      # Whether a host loads the file at relative by convention, by its name or path alone.
+      #: (String) -> bool
+      def self.conventional?(relative)
+        CANDIDATE_NAMES.include?(File.basename(relative)) || relative.match?(CANDIDATE_PATH)
+      end
+
       # also names more files to list, inside the project, beside those hosts load by convention; without
       # conventional, only also and the matches of matching are listed.
       #: (ProjectFiles, ?also: Array[String], ?matching: Array[String], ?conventional: bool) -> void
@@ -137,7 +143,7 @@ module Principles
 
       #: (String) -> bool
       def candidate?(relative)
-        (@conventional && (CANDIDATE_NAMES.include?(File.basename(relative)) || relative.match?(CANDIDATE_PATH))) ||
+        (@conventional && CandidateFilesFound.conventional?(relative)) ||
           @matching.any? { |glob| matches?(glob, relative) }
       end
     end

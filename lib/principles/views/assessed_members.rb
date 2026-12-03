@@ -18,15 +18,17 @@ module Principles
       # reviewed_check_placeholders is the text a checked member's template prints in each field it may leave as
       # printed to give none, for a check reviewed before it runs; unchanged_check_placeholders, for one the
       # last audit ran.
-      # assessment_placeholder is the text a fresh member's assessment prints, which an answer may not send back, its
-      # %<id>s filled with the member's id, so each slot's is its own and one edit fills one slot.
+      # assessment_placeholders is the text a member's assessment slot prints by its kind, its %<id>s filled with the
+      # member's id, so each slot's is its own and one edit fills one slot: under FRESH, a fresh member's, which an
+      # answer may not send back; under CARRIED_UNLESS_JUDGED, that of a carried member whose assessment cites an open
+      # finding, which left as printed keeps the carried assessment.
       # carrier_checks is the check for each carrier kind the members are in, as CarrierChecks prints them.
       #: (Array[Hash[String, untyped]], reviewed_check_placeholders: Hash[String, String],
-      #|  unchanged_check_placeholders: Hash[String, String], assessment_placeholder: String,
+      #|  unchanged_check_placeholders: Hash[String, String], assessment_placeholders: Hash[String, String],
       #|  ?carrier_checks: Hash[String, untyped]) -> void
-      def initialize(members, reviewed_check_placeholders:, unchanged_check_placeholders:, assessment_placeholder:,
+      def initialize(members, reviewed_check_placeholders:, unchanged_check_placeholders:, assessment_placeholders:,
                      carrier_checks: {})
-        @assessment_placeholder = assessment_placeholder
+        @assessment_placeholders = assessment_placeholders
         @carrier_checks = carrier_checks
         @members = members
         @reviewed_check_placeholders = reviewed_check_placeholders
@@ -34,13 +36,19 @@ module Principles
         freeze
       end
 
+      # The kind of slot a member judged afresh prints, as assessment_placeholders names it.
+      FRESH = "fresh" #: String
+      # The kind a carried member whose assessment cites an open finding prints: a fresh assessment's fields, kept as
+      # carried when left as printed, since deciding that finding other than still_holds forces a fresh assessment.
+      CARRIED_UNLESS_JUDGED = "carried_unless_judged" #: String
+
       # What the request shows of a carried member no flag fires on: what names it and its check, whose result
       # the template still asks for, and of its carried assessment only its dates and flags.
       COMPACT = %w[name id role reason carrier source check check_since_last_audit check_hidden_characters
                    carried_forward].freeze #: Array[String]
       # What a compact member shows of its carried assessment.
       CARRIED_COMPACTLY = %w[assessed_at observed_at observed_at_from_assessed_at evidence_changed
-                             file_changed_outside_member].freeze #: Array[String]
+                             file_changed_outside_member cites_open_finding_ids].freeze #: Array[String]
 
       # Each member as the request's context shows it, its fields in SHOWN's order; a carried member no flag fires on
       # compactly, as COMPACT and CARRIED_COMPACTLY say, its stored assessment one show-audit away.
@@ -109,9 +117,17 @@ module Principles
       #: () -> bool
       def carried_forward? = @members.any? { |member| member["carried_forward"] }
 
+      # Whether any carried member's assessment cites a finding the last full audit left open.
+      #: () -> bool
+      def citing_open_findings? = @members.any? { |member| member.dig("carried_forward", "cites_open_finding_ids") }
+
       # Whether any member is judged afresh, whose template then gives a delivery.
       #: () -> bool
       def judged_afresh? = @members.any? { |member| !member["carried_forward"] }
+
+      # The id of each carried member a flag fires on.
+      #: () -> Array[String]
+      def fired = @members.select { it["carried_forward"] && it["flagged"] }.map { it.fetch("id") }
 
       # Whether a carried member no flag fires on prints compactly, with no assessment.
       #: () -> bool
@@ -157,14 +173,27 @@ module Principles
         { "check_instruction" => own }
       end
 
+      # The assessment placeholder of the kind given, naming the member id.
+      #: (String, String) -> String
+      def placeholder(kind, id) = format(@assessment_placeholders.fetch(kind), id:)
+
+      # A carried member's slot: the marker keeping its last assessment, or, when that assessment cites an open
+      # finding, a fresh assessment's fields that keep it when left as printed.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def carried(member) = { "member_id" => member.fetch("id"), "carried_forward" => true }
+      def carried(member)
+        id = member.fetch("id")
+        cites = member.dig("carried_forward", "cites_open_finding_ids")
+        return { "member_id" => id, "carried_forward" => true } unless cites
+
+        { "member_id" => id, "assessment" => placeholder(CARRIED_UNLESS_JUDGED, id), "delivery" => "not_observed",
+          "evidence" => member.fetch("evidence") }
+      end
 
       # A fresh member's slot, naming why it is judged afresh, so the template printed alone says so too.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def fresh(member)
         id = member.fetch("id")
-        { "member_id" => id, **member.slice("judge_because"), "assessment" => format(@assessment_placeholder, id:),
+        { "member_id" => id, **member.slice("judge_because"), "assessment" => placeholder(FRESH, id),
           "delivery" => "not_observed", "evidence" => member.fetch("evidence") }
       end
     end

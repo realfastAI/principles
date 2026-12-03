@@ -9,6 +9,16 @@ module Principles
   class StartAuditOptions
     # The part that prints the answer to fill bare, saved as it stands, so no other part may print beside it.
     TEMPLATE_PART = "response_template" #: String
+    # Each form --as prints a full audit in: the answer alone, the whole request, every part at once, or the index with
+    # every part the agent judges from, read at once.
+    FORMS = %w[template request read-to-judge].freeze #: Array[String]
+    # Each form --as prints that holds parts of a full audit's request, so no --part or other output beside it: what
+    # it prints, what it holds of the request, and how a refusal beside it names it.
+    READS = { "request" => { "prints" => "a full audit's whole request", "holds" => "every part",
+                             "named" => "the whole request --as request prints" },
+              "read-to-judge" => { "prints" => "a full audit's index", "holds" => "with every part you judge from",
+                                   "named" => "the index and parts --as read-to-judge prints" } }
+            .freeze #: Hash[String, Hash[String, String]]
     # Each option that starts an audit other than a full one, by its key among the options, and its flag.
     AUDITS = { "member" => "--member",
                "open_findings" => "--open-findings" }.freeze #: Hash[String, String]
@@ -29,7 +39,8 @@ module Principles
     # What is wrong with the options as given, or nil when they fit.
     #: () -> String?
     def fault
-      audits_fault || several_ids_fault || member_fault || part_fault || instruction_fault || form_fault
+      audits_fault || several_ids_fault || member_fault || form_fault || read_fault || part_fault ||
+        instruction_fault
     end
 
     private
@@ -88,7 +99,10 @@ module Principles
     # each read from; nil when none is given.
     #: () -> String?
     def other_output
-      @form ? "the answer --as template prints" : other_audit
+      form = @form
+      return READS.dig(form, "named") || "the answer --as template prints" if form
+
+      other_audit
     end
 
     # What --member or --open-findings starts instead of a full audit; nil when neither is given.
@@ -99,11 +113,28 @@ module Principles
       end
     end
 
-    # --as template prints an audit's answer alone, the one form built so far; nil when it fits.
+    # --as template prints an audit's answer alone, --as request a full audit's whole request and --as read-to-judge
+    # its index with every part judged from; nil when it fits.
     #: () -> String?
     def form_fault
       form = @form or return
-      "--as takes template, the answer alone, not #{form}" unless form == "template"
+      return if FORMS.include?(form)
+
+      "--as takes template, the answer alone, request, a full audit's whole request, or read-to-judge, its index " \
+        "with every part you judge from, not #{form}"
+    end
+
+    # --as request prints a full audit's whole request, every part, and --as read-to-judge its index with every part
+    # the agent judges from, so neither another audit nor a part beside either; nil when it fits.
+    #: () -> String?
+    def read_fault
+      form = @form
+      read = READS[form.to_s] or return
+      lead = "--as #{form} prints #{read.fetch("prints")}"
+      other = other_audit
+      return "#{lead}, not #{other}" if other
+
+      "#{lead}, #{read.fetch("holds")}; give no --part beside it" if @part
     end
   end
 end

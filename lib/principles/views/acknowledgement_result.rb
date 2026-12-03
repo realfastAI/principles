@@ -146,7 +146,7 @@ module Principles
                             list_open_findings: @invocation.in_project("list-open-findings", options: ["--lines"]))
         audits = ids.map do |id|
           Prompts.text("acknowledge-a-change/resolve-them-in-a-full-audit",
-                       principle_id: id, start_audit: @invocation.in_project("start-audit", id))
+                       principle_id: id, start_audit: @invocation.full_audit(id))
         end
         { "deferred_findings_kept" => [read, *audits].join("\n") }
       end

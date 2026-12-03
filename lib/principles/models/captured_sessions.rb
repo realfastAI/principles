@@ -92,6 +92,15 @@ module Principles
         named.each_with_index.sort_by { |session, first| [session.first_sent, first] }.map(&:first)
       end
 
+      # When each session whose lines give a time sent its first request, in UTC.
+      #: () -> Array[String]
+      def sessions_began = sessions.filter_map { it.first_sent.utc }
+
+      # When the newest captured request was sent, in UTC, among the index lines that give a time; nil when none does.
+      # No captured request can hold text committed after it, whichever session sent it.
+      #: () -> String?
+      def newest_request_sent = @index_lines.map { RequestTime.new(it.timestamp) }.select(&:utc).max&.utc
+
       # The request files no index line names, counted, and their bytes.
       #: () -> Tally
       def orphans

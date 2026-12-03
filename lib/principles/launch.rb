@@ -6,6 +6,7 @@ require_relative "version"
 require_relative "data/running_version"
 require_relative "data/principles_on_path"
 require_relative "data/tools_on_path"
+require_relative "data/process_ancestry"
 require_relative "controllers/command"
 require_relative "controllers/running_tool"
 
@@ -32,8 +33,10 @@ module Principles
     #: () -> Controllers::RunningTool
     def running_tool
       Controllers::RunningTool.new(executable: @executable, version: -> { running_version }, on_path: path_says,
-                                   folders: Controllers::RunningTool::Folders.new(cwd: started_in,
-                                                                                  temp_directory: Dir.tmpdir),
+                                   started: Controllers::RunningTool::Started.new(
+                                     cwd: started_in, temp_directory: Dir.tmpdir,
+                                     host_ancestry: -> { Data::ProcessAncestry.new(Process.pid).command_lines }
+                                   ),
                                    bundle_gemfile: @bundle_gemfile)
     end
 

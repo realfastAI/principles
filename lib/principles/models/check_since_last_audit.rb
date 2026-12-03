@@ -37,7 +37,7 @@ module Principles
         changed_in = commit_that_set(member.key, check)
         return { "status" => "new", "changed_in" => changed_in } if %i[new not_run].include?(status)
 
-        ran = @record&.check_run_for(member.key)
+        ran = @record&.check_runs&.run_for(member.key)
         last_run_review = review.slice("review_basis").transform_keys { "last_run_review_basis" }
         { "status" => "changed", "last_run" => ran, **last_run_review, "changed_in" => changed_in }
       end
@@ -59,7 +59,7 @@ module Principles
       # The line the last audit's record keeps for what the review of its run rested on, and since when, as a run
       # keeping it carries it: undated while the audit that first kept it is still open.
       #: (String) -> Hash[String, untyped]
-      def review_of(key) = @record&.check_review_carried_for(key) || {}
+      def review_of(key) = @record&.check_runs&.review_carried_for(key) || {}
 
       #: (String, String) -> String?
       def commit_that_set(key, check)

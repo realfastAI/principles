@@ -6,6 +6,7 @@ require_relative "invocation_options"
 require_relative "after_commit_hook_options"
 require_relative "session_start_options"
 require_relative "list_open_findings_options"
+require_relative "record_format_options"
 require_relative "show_members_in_logged_requests_options"
 require_relative "list_principles_options"
 require_relative "show_principle_options"
@@ -164,8 +165,8 @@ module Principles
 
     # Options checked together, each set owning what is wrong with it as given: --session-start, the
     # after-commit hook's pair on the command it runs, the audit start-audit begins, the one member show-principle
-    # prints and the forms list-open-findings, show-members-in-logged-requests and list-principles print; the first
-    # fault is refused.
+    # prints, the forms list-open-findings, show-members-in-logged-requests and list-principles print and what
+    # submit-answer does to a record's format; the first fault is refused.
     #: (String) -> void
     def check_combined_options(name)
       fault = option_sets(name).filter_map(&:fault).first or return
@@ -180,7 +181,8 @@ module Principles
       principle = (ShowPrincipleOptions.new(@options) if name == ShowPrincipleOptions::COMMAND)
       start_audit = StartAuditOptions.new(@options, several_ids: several_ids?(name))
       [SessionStartOptions.new(@options), hook, start_audit, ListOpenFindingsOptions.new(@options),
-       ShowMembersInLoggedRequestsOptions.new(@options), principles, principle].compact
+       ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options), principles,
+       principle].compact
     end
 
     # Whether command name is start-audit given more than one principle id.

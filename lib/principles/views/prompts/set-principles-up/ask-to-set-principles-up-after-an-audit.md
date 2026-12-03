@@ -1,1 +1,1 @@
-Unless the user already answered this in this session, ask: %{why} Shall I set principles up, by mapping a passage, a timer or the setting that enables the plugin?
+Unless the user already answered this in this session, ask this on its own, not at the end of a report: %{why} Shall I set principles up? I recommend yes: yes shows each way to do it, a passage, a timer or the setting that enables the plugin, with what it costs, before anything is written; no leaves the principles unchecked between audits.

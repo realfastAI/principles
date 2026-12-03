@@ -1,7 +1,6 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative "project"
 require_relative "principle_file_revision"
 
 module Principles

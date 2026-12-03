@@ -24,8 +24,9 @@ pointer before you submit. Nothing is shown until an answer writes a record, so 
 first appears at the answer that completes it.
 
 When a full audit's assessment carries a member forward whose kept assessment names a finding the answer decides
-other than still_holds, `carried_assessments_citing_decided_findings` lists it with those `finding_ids`, as a fact
-to judge before you submit: ids repeat across records, so nothing is refused.
+other than still_holds, `carried_assessment_cites_decided_finding` refuses it, naming the member and finding: give
+that member your own assessment, in its slot if the template printed one, and submit the same answer again, in the
+same audit.
 
 When a full audit's assessment sets a prior finding's `recorded_at` to null, `prior_findings_pointers_dropped`
 names each finding whose write-up pointer that drops, with the pointer, so you confirm the drop is meant.

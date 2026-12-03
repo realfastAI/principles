@@ -3,7 +3,9 @@
 
 require_relative "../error"
 require_relative "locator"
+require_relative "markdown_file"
 require_relative "member_region"
+require_relative "plain_text_file"
 require_relative "line_span"
 require_relative "located_text"
 require_relative "write_up_opening"
@@ -11,9 +13,9 @@ require_relative "write_up_opening"
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
-    # The text of one project file, as the type that knows how to find a member in it. It holds text, not a
-    # file, so the same rules apply to a file on disk and to the file at a commit. Each type finds the region
-    # a member names; passage anchors then narrow it the same way in every type.
+    # The text of one project file, with the type that knows how to find a member in it. It holds text, not a
+    # file, so the same rules apply to a file on disk and to the file at a commit. Its type, MarkdownFile or
+    # PlainTextFile, finds the region a member names; passage anchors then narrow it the same way in every type.
     class MemberFile
       # The refusals, raised here and by the file types, that say a member's reference finds nothing in a file's
       # text, rather than that the reference itself is wrong. Add a new one here when it raises one.
@@ -31,11 +33,9 @@ module Principles
       # The file name endings read as Markdown, where a # line is a heading and not a comment.
       MARKDOWN = /\.(md|markdown|mdx)\z/i #: Regexp
 
-      # The file type for path, chosen by its name.
+      # The file for path, its type chosen by its name.
       #: (path: String, text: String) -> MemberFile
-      def self.for(path:, text:)
-        (path.match?(MARKDOWN) ? MarkdownFile : PlainTextFile).new(path: path, text: text)
-      end
+      def self.for(path:, text:) = new(path: path, text: text)
 
       #: String
       attr_reader :path
@@ -46,6 +46,7 @@ module Principles
       def initialize(path:, text:)
         @path = path
         @text = text
+        @type = type_of(path, text) #: MarkdownFile | PlainTextFile
         freeze
       end
 
@@ -54,7 +55,7 @@ module Principles
       def locate(locator)
         refuse_mixed_locators(locator)
         lines = @text.lines
-        first, last = region(lines, locator)
+        first, last = @type.region(lines, locator)
         selected = lines[first...last].to_a.join
         start_text = locator.starting_at
         if start_text
@@ -71,7 +72,7 @@ module Principles
         opening = locator.starting_at
         ending = locator.ending_at
         if opening && ending
-          first, last = region(@text.lines, locator)
+          first, last = @type.region(@text.lines, locator)
           selected_region = MemberRegion.new(self, span: LineSpan.new(first + 1, last))
           selected_region.check_authored_ending(opening, ending)
         end
@@ -79,9 +80,9 @@ module Principles
       end
 
       # The last line of the paragraph or list item that a passage named by its opening alone maps only the first
-      # line of; nil here, since only Markdown has such blocks, which MarkdownFile finds.
+      # line of; nil but in Markdown, the one type with such blocks.
       #: (Locator) -> Integer?
-      def continues_to(_locator) = nil
+      def continues_to(locator) = @type.continues_to(locator, self)
 
       # The lines of the region locator names, as the agent reads them.
       #: (Locator) -> Array[String]
@@ -102,6 +103,10 @@ module Principles
 
       private
 
+      # The type that finds a member in text at path: Markdown by its name's ending, plain text otherwise.
+      #: (String, String) -> (MarkdownFile | PlainTextFile)
+      def type_of(path, text) = path.match?(MARKDOWN) ? MarkdownFile.new(path:, text:) : PlainTextFile.new(path:)
+
       # What locate found: the member's place, the hash of its text and its span.
       #: (Locator, String, Integer, Integer) -> LocatedText
       def snapshot(locator, selected, first_line, last_line)
@@ -117,15 +122,6 @@ module Principles
                         "--query names a whole field, so it takes no --section or --starting-at",
                         "Give --query alone, or --section and --starting-at without it.", @path)
       end
-
-      # The line range a member names before any passage narrows it; each file type says.
-      #: (Array[String], Locator) -> [Integer, Integer]
-      def region(lines, locator)
-        raise NotImplementedError, "#{self.class} names no region"
-      end
     end
   end
 end
-
-require_relative "markdown_file"
-require_relative "plain_text_file"

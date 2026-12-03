@@ -3,6 +3,7 @@
 
 require_relative "principles_directory"
 require_relative "captured_requests"
+require_relative "settings_env_keys"
 require "fileutils"
 require "json"
 require "tempfile"
@@ -42,6 +43,10 @@ module Principles
 
       #: () -> bool
       def exist? = File.directory?(@directory.path)
+
+      # Whether the folder holds a file by name.
+      #: (String) -> bool
+      def holds?(name) = File.file?(File.join(@directory.path, name))
 
       # Every file in the folder, as a name relative to it, sorted.
       #: () -> Array[String]
@@ -89,6 +94,16 @@ module Principles
       #: (String) -> void
       def append_to_registry(line)
         File.open(File.join(@directory.path, REGISTRY), "a", 0o600) { it.write("#{line}\n") }
+      end
+
+      # The names of the env entries the launch file sets, as SettingsEnvKeys reads them: none while it is absent, and
+      # nil when it cannot be read.
+      #: () -> Array[String]?
+      def launch_env_keys
+        path = File.join(@directory.path, SETTINGS)
+        File.file?(path) ? SettingsEnvKeys.of(File.read(path)) : []
+      rescue SystemCallError
+        nil
       end
 
       # Writes the launch file, its fields as JSON.

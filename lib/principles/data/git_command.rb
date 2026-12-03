@@ -24,6 +24,23 @@ module Principles
         [output, status&.zero? || false]
       end
 
+      # git's output a line at a time, as git prints it, to a block that returns true once it has read enough, when git
+      # is stopped rather than left to walk on unread. True when git succeeded or was stopped.
+      #: (Array[String]) { (String) -> bool } -> bool
+      def read_until(arguments, &)
+        IO.popen(LITERAL, ["git", "-C", @directory, *arguments], err: File::NULL) do |io|
+          io.each_line do |line|
+            next unless yield line
+
+            Process.kill("TERM", io.pid)
+            return true
+          end
+        end
+        Process.last_status&.success? || false
+      rescue SystemCallError
+        false
+      end
+
       # nil means no numeric exit code, as a launch failure or termination by signal.
       #: (Array[String]) -> [String, Integer?]
       def run_with_status(arguments)

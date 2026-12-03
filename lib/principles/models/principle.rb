@@ -120,6 +120,11 @@ module Principles
       #: (Activation) -> Principle
       def activating(activation) = Principle.new(id, @fields.merge("activation" => activation.to_h))
 
+      # This principle with member added without the name and reason that justify it, as a member mapped before either
+      # was, refused as adding refuses.
+      #: (Hash[String, untyped]) -> Principle
+      def adding_unnamed(member) = adding(Member.new(member).unnamed.to_h)
+
       # This principle with member added, refused when it already has a member with its id.
       #: (Hash[String, untyped]) -> Principle
       def adding(member)

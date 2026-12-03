@@ -40,8 +40,8 @@ each member's place and role, and asks, with the user, which step each lacks of 
 `principles list-member-problems --short` at session start, after a compaction and after each commit that edits a
 mapped file, offering the passage, with its size, as one way to add one.
 
-With no member mapped, show the user the passage, agree where it goes, and write it there yourself; then map it with the printed
-`add-member`, giving `--section` the heading you placed it under. Where a passage the project already has carries
+With no member mapped, show the user the passage, ask on its own where it goes, recommending one, and once they answer write it there
+yourself; then map it with the printed `add-member`, giving `--section` the heading you placed it under. Where a passage the project already has carries
 one of its steps, leave the step out and map that passage too, with the other `add-member` the question prints.
 Where only a reader enforces a step, say so in what you place. Link to where the project says how a teammate gets
 `principles`; where it says nowhere, tell the user that a teammate reading the passage cannot act on it. The

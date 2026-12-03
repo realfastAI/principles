@@ -31,6 +31,23 @@ module Principles
         user ? [user, registered] : [@folder.requests, nil]
       end
 
+      # What the host captured among the requests read, of the kept sessions alone when the folder holds others'.
+      #: () -> CapturedSessions
+      def captured
+        requests, kept = read
+        everything = CapturedSessions.new(requests.captured_files, requests.index_lines)
+        kept ? everything.of(kept) : everything
+      end
+
+      # Whether a request is captured among those read, of the kept sessions alone when the folder holds others',
+      # reading one request's file details at most, so it costs the same however many are logged.
+      #: () -> bool
+      def any_request?
+        requests, kept = read
+        kept_files = requests.index_lines.select { kept.include?(it.session_id) }.flat_map(&:file_names) if kept
+        requests.any_request?(only: kept_files)
+      end
+
       # Which folder the requests are read from, and the files and bytes the project's own folder holds that were not
       # read: none while that folder is the one read.
       #: () -> Hash[String, untyped]

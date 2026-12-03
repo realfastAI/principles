@@ -34,7 +34,8 @@ module Principles
         failure(status: "usage_error", code: "invalid_invocation", repair: usage_repair)
       when SystemCallError
         failure(status: "refused", code: "filesystem_error",
-                repair: "Check the project path and file permissions, then retry.")
+                repair: "A system call failed, for the reason `message` gives, beside the file or tool it named. " \
+                        "Clear that cause and retry; if it is not one you can clear, report the command and message.")
       else
         failure(status: "refused", code: "invalid_shape", repair: SHAPE_REPAIR)
       end

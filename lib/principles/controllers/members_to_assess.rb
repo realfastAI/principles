@@ -3,10 +3,14 @@
 
 require_relative "command"
 require_relative "../models/carried_member"
+require_relative "../models/carried_unless_judged"
 require_relative "../models/check_since_last_audit"
+require_relative "../models/member_assessments"
+require_relative "../models/reported_check"
 require_relative "../models/open_findings_elsewhere"
 require_relative "../models/whole_file_member_read"
 require_relative "../views/acknowledged_since_last_audit"
+require_relative "../views/assessed_members"
 require_relative "../views/read_the_change"
 
 module Principles
@@ -30,6 +34,22 @@ module Principles
           @members = members
           @open_findings_elsewhere = open_findings_elsewhere
           freeze
+        end
+
+        # The members as the request lists them, beside carrier_checks, the check for each carrier kind they are in,
+        # each template printing the placeholders an answer leaves as printed to give none.
+        #: (Hash[String, untyped]) -> Views::AssessedMembers
+        def assessed(carrier_checks)
+          Views::AssessedMembers.new(@members, reviewed_check_placeholders: Models::ReportedCheck::PLACEHOLDERS.to_h,
+                                               unchanged_check_placeholders:
+                                                 Models::ReportedCheck::UNCHANGED_PLACEHOLDERS.to_h,
+                                               assessment_placeholders: {
+                                                 Views::AssessedMembers::FRESH =>
+                                                   Models::MemberAssessments::NAMED_PLACEHOLDER,
+                                                 Views::AssessedMembers::CARRIED_UNLESS_JUDGED =>
+                                                   Models::CarriedUnlessJudged::ASSESSMENT.slotted
+                                               },
+                                               carrier_checks:)
         end
       end
 

@@ -2,7 +2,6 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "audit_record"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.

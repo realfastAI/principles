@@ -23,6 +23,15 @@ module Principles
       #: (String, String) -> bool
       def marked?(session, kind) = File.exist?(File.join(@root, session, kind))
 
+      # Removes every marker of context, the one folder named so and nothing beside it; one that cannot be removed
+      # stays.
+      #: (String) -> void
+      def forget(context)
+        FileUtils.rm_rf(File.join(@root, context))
+      rescue SystemCallError
+        nil
+      end
+
       # Leaves session's marker for kind, saying whether it could; a folder that cannot be written leaves none.
       #: (String, String) -> bool
       def mark(session, kind)

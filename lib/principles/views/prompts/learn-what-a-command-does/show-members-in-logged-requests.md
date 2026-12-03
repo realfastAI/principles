@@ -25,7 +25,7 @@ when its file was written instead, a little after it was sent, and `request_at_f
 JSON `path` inside the request, the `segment` (`reminder` inside a system reminder, `plain` elsewhere), the `channel` it came by, which tells the host loading a member from the agent reading or quoting it: `system`, the system prompt, `system_message`, a message whose role is system, which the host adds, as its skill and agent listings, `tool_definition`, a tool the request lists, `reminder`, a system reminder the host added to a message or a tool result, `tool_input`, what the agent sent a tool, `tool_result`, what a tool gave back, a command's printed output among them, and `message_text`, other text in any other message, whoever wrote it, or `other` anywhere else; the
 `share` of the member's lines found there, the `count` of their occurrences there, the `offsets` at which each
 starts, in bytes into the string at `path`, and their `bytes`, every occurrence counted, since a line sent twice
-costs its bytes twice. A member is measured by its lines of 24 bytes or more, with leading indentation stripped; a whole subagent file also by its description's value, which the host's agent listing sends.
+costs its bytes twice. A member is measured by its lines of 24 bytes or more, with leading indentation stripped, leaving out any line a member in another mapped file holds too, such as a header every source file opens with, which cannot say which file reached a request; a whole subagent file also by its description's value, which the host's agent listing sends.
 While requests are logged here, `list-member-problems` names each member with no such line under
 `too_short_to_scan`, an `unmeasurable` one here, with the `move-member` that widens it. `orphans` counts the
 captured requests the host's index gives no `query_source`, since it writes an index line only once the response
@@ -59,4 +59,7 @@ or `-` for none.
 
 `status_meanings` says once what each `status` means, `not_a_carrier` first. A full audit's `logged_requests` part
 prints it too, with `model_turns_by_position`, `model_turns_by_query_source`, `position_heuristic` and
-`what_a_continuation_holds`.
+`what_a_continuation_holds`, and `text_newer_than_every_captured_request` names each member whose text changed after
+`newest_request_at`, so what the requests show of it is its earlier text.
+`text_changed_while_a_captured_session_ran` names each member whose text changed while a logged session ran, when no
+logged session began after the change: whether that session reloaded the text as it resumed is for you to weigh.

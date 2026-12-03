@@ -1,19 +1,18 @@
 # Instruction files: few lines, each owned once and checkable
 
-A root file loads in every session, a nested one only for work in its folder,
-so each line costs every task in its scope. Ask: would the agent err without
-the line, or could it read this from the repository when needed? Does another
-file own this rule, so this copy will drift? Does the line name something
-checkable, a command, path or value, and say why? Does it belong here, or in a
-scoped rule, a skill or one directory's own file? Does any line describe
-something that no longer exists?
+A root file loads in every session, a nested one only for work in its folder, so
+each line costs every task in its scope. Ask: would the agent err without the
+line? Does another file own it, so this copy will drift? Does it name something
+checkable and say why? Does it belong in a scoped rule, a skill or one folder's
+own file? Must it always hold, so a hook or check should enforce it? Is the file
+under about 200 lines? Does any line describe what no longer exists?
 
 ## What loads, and what it costs
 - The root file, the local file, the user file and every rule file without `paths:` load at launch in every session, and the root and unscoped rules are re-read after compaction. (Claude Code)
 - A nested `CLAUDE.md` loads only once the agent reads or edits a file in its directory, so it is the cheap home for one directory's facts. (Claude Code)
 - Codex joins the `AGENTS.md` files from the project root down to the working directory once at start, later files winning, and stops at a byte cap. A nested file is not deferred there. (Codex)
 - An `@` import is expanded into context with its parent: it organises a file but saves nothing. Mention a path in backticks to point at it without loading it. (Claude Code)
-- Anthropic's target is under 200 lines per file. Count words as well: a few long lines can hide a large cost.
+- Anthropic's docs suggest under 200 lines per file. Count words as well: a few long lines can hide a large cost.
 
 ## Route each line by how it is used
 - A fact or standing rule for every session goes in the root file. A topic for one part of the tree goes in a path-scoped rule. Steps you run in order belong in a skill or in a page a rule names. One piece of work's facts go in its working folder.

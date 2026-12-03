@@ -54,7 +54,28 @@ module Principles
                         "Mark it fixed with a reassessment, or omit changed_members.")
       end
 
+      # The members and files a fix claims, refusing a claim of no change at all, or of a path whose change does not
+      # show among changed. A fix may claim no member's text when it claims a map entry instead, which
+      # DeclaredMapChanges has checked changed.
+      #: (Array[untyped], Array[untyped], Array[String]) -> Array[untyped]
+      def claimed_by_fix(members, entries, changed)
+        nothing_claimed if members.empty? && entries.empty?
+        unshown = members - changed
+        return members if unshown.empty?
+
+        raise Error.new("claimed_change_missing", "Finding #{@disposition["finding_id"]} claims changes that do not " \
+                                                  "show since the audit began: #{unshown.join(", ")}",
+                        "Make the change, name each file it changed and reassess it, or record a deferral.")
+      end
+
       private
+
+      #: () -> bot
+      def nothing_claimed
+        raise Error.new("claimed_change_missing", "Finding #{@disposition["finding_id"]} is fixed, but names no " \
+                                                  "changed member, map entry or file",
+                        "Name in changed_members each file the fix changed, or record a deferral.")
+      end
 
       #: () -> bool
       def fixed? = @disposition["action"] == "fixed"

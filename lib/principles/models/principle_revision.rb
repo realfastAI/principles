@@ -3,7 +3,6 @@
 
 require "digest"
 require_relative "../error"
-require_relative "project"
 require_relative "principle"
 require_relative "audit_record"
 require_relative "principle_file_revision"

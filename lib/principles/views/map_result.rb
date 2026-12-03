@@ -81,7 +81,7 @@ module Principles
       #|  -> Hash[String, untyped]
       def member_added(principle, added:, shared: LinesSharedWithMember.new, joined: MapAddedTo.new,
                        cues: [])
-        member = AddedMember.new(added, shared: shared, cues: cues)
+        member = AddedMember.new(added, principle: principle.id, shared: shared, cues: cues)
         after = joined.after_member(principle, member: member.id, invocation: @invocation, in_git: @in_git)
         question(principle, "#{member.opening}#{after}".rstrip,
                  add_member_command(principle.id), shown: { "member_count" => principle.members.length })
@@ -175,7 +175,7 @@ module Principles
 
       #: (String) -> String
       def start_audit(id)
-        @invocation.in_project("start-audit", id)
+        @invocation.full_audit(id)
       end
 
       #: (String) -> String

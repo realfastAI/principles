@@ -41,13 +41,20 @@ module Principles
         return unless check
 
         sent = answer["check_result"] or missing
-        passed(ReportedCheck.new(AnswerPlace.new("", "The acknowledgement"), check,
-                                 ran: @record.check_run_for(@member.key), kept: @record.check_review_for(@member.key),
-                                 guide: CheckResultGuide::ACKNOWLEDGEMENT)
-                            .result(reported(sent, check)), sent)
+        passed(reported_check(check).result(reported(sent, check)), sent)
       end
 
       private
+
+      # How the result reported for check is held: against the run the record made of it, and what that run's review
+      # rested on.
+      #: (String) -> ReportedCheck
+      def reported_check(check)
+        runs = @record.check_runs
+        ReportedCheck.new(AnswerPlace.new("", "The acknowledgement"), check,
+                          ran: runs.run_for(@member.key), kept: runs.review_for(@member.key),
+                          guide: CheckResultGuide::ACKNOWLEDGEMENT)
+      end
 
       # result, once its check exited 0, or 3 for this tool's own list-member-problems while it lists only members
       # this answer acknowledges, which it lists no more once the record is committed. It always gives an

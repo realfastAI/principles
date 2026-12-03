@@ -4,6 +4,7 @@
 require_relative "../error"
 require_relative "acknowledgement"
 require_relative "assessment_answer"
+require_relative "carried_unless_judged"
 require_relative "disposition_placeholders"
 require_relative "loading_decision"
 require_relative "member_assessments"
@@ -75,7 +76,7 @@ module Principles
 
       # Every placeholder a template of this release prints naming its slot's id, for any id or as printed before
       # it named one.
-      NAMED = [MemberAssessments::ASSESSMENT, *DispositionPlaceholders::NAMED,
+      NAMED = [MemberAssessments::ASSESSMENT, CarriedUnlessJudged::ASSESSMENT, *DispositionPlaceholders::NAMED,
                *AcknowledgementPlaceholders::PLACEHOLDERS.named].freeze #: Array[NamedPlaceholder]
 
       # Each string in template, a request's template as printed, which its answer may send back; start_from says

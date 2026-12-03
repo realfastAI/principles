@@ -23,11 +23,13 @@ module Principles
       end
 
       # The dispositions, once each is checked against changed, the members that changed since the audit began, as
-      # AuditStart#changed names them, those added included (T69).
-      #: (changed: Array[String]) -> Array[Disposition]
-      def dispositions(changed:)
+      # AuditStart#changed names them, those added included (T69), and files_changed, the project's files that
+      # changed since then, any of which a fix may claim outside the map.
+      #: (changed: Array[String], ?files_changed: Array[String]) -> Array[Disposition]
+      def dispositions(changed:, files_changed: [])
         dispositions = one_per_finding
-        unclaimed = changed - dispositions.flat_map { |disposition| disposition.claimed_members(changed) }
+        claimable = changed + files_changed
+        unclaimed = changed - dispositions.flat_map { |disposition| disposition.claimed_members(claimable) }
         return dispositions if unclaimed.empty?
 
         raise Error.new("unassessed_changes", "Other members changed: #{unclaimed.join(", ")}",

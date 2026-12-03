@@ -40,7 +40,7 @@ module Principles
       #: (String) -> String
       def first_audit(id)
         after = @files.fetch(id, []).empty? ? "To" : "After committing the required files,"
-        "#{after} start #{id}'s first full audit: #{@invocation.in_project("start-audit", id)}"
+        "#{after} start #{id}'s first full audit: #{@invocation.full_audit(id)}"
       end
     end
   end

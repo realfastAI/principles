@@ -95,7 +95,8 @@ module Principles
                         "Submit that correction to complete the audit; then acknowledge this member if it is still " \
                         "listed as changed.")
                    .ending_with([Error::RepairCommand.new(purpose: "To start the full audit again instead",
-                                                          command: "start-audit", values: [@principle_id])])
+                                                          command: "start-audit", values: [@principle_id],
+                                                          options: ["--as", "read-to-judge"])])
       end
 
       # A member whose text is the one last judged, as after a pure move, needs nothing: not an acknowledgement, and

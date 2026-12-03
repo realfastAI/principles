@@ -2,7 +2,7 @@
   "disposition": {
     "fixed": {
       "action": "fixed",
-      "reason": "What you changed, in one line",
+      "reason": "What you changed, where it escaped and its countermeasure, in a line or two",
       "changed_members": ["the id of each member the fix changed"],
       "changed_map_entries": ["the id of each member whose role, check, name or reason the fix changed"],
       "removed_members": ["the id of each member the fix removed from the map"],
@@ -16,7 +16,8 @@
       "changed_members": [],
       "evidence": [],
       "recorded_at": { "path": "where the project keeps the write-up, or set recorded_at null if none", "starting_at": "the line that states the problem" },
-      "waits_on": "Whom it waits on, to decide what, in one line, or null"
+      "waits_on": "Whom it waits on, to decide what, in one line, or null",
+      "check_to_add": "With waits_on null: the check nothing runs yet, where it goes and how it is verified, in one line, or null. A check_to_add raises a record below format 6 to format 6: then submit with --raise-format."
     },
     "accepted": {
       "action": "accepted",

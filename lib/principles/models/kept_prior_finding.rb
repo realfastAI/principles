@@ -22,10 +22,10 @@ module Principles
         freeze
       end
 
-      # The finding as the record keeps it, with any problem, pointer, or action and its reason, its decision gave,
-      # and any earlier first_raised_at it claimed with the commit it cited; a null pointer drops the one
-      # it had. Its evidence is as OpenFinding#evidence_after says, from its own state rather than as the request
-      # printed it.
+      # The finding as the record keeps it, with any problem, pointer, check to add while deferred, or action and its
+      # reason, its decision gave, and any earlier first_raised_at it claimed with the commit it cited; a null pointer
+      # drops the one it had. Its evidence is as OpenFinding#evidence_after says, from its own state rather than as
+      # the request printed it.
       #: () -> Hash[String, untyped]
       def to_h = @record
 
@@ -59,8 +59,10 @@ module Principles
       #: (PrincipleMembers) -> Hash[String, untyped]
       def record(members)
         kept = @finding.kept_against(members)
-                       .merge(@decision.slice("problem", "action", "reason", "recorded_at", *FirstRaisedClaim::FIELDS),
+                       .merge(@decision.slice("problem", "action", "reason", "recorded_at", "check_to_add",
+                                              *FirstRaisedClaim::FIELDS),
                               { "evidence" => @finding.evidence_after(@decision["problem_evidence"]) }).compact
+        kept = kept.except("check_to_add") unless kept["action"] == "deferred"
         kept.merge(waiting_after(kept))
       end
 

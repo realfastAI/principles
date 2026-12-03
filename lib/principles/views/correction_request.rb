@@ -46,7 +46,8 @@ module Principles
       # there, since a page command printed beside the members was skipped (019 F4).
       #: () -> String
       def question
-        fix = Prompts.text("dispose-of-each-finding/fix-or-record-each-finding")
+        fix = [Prompts.text("dispose-of-each-finding/fix-or-record-each-finding"),
+               Prompts.text("dispose-of-each-finding/answer-each-escape-with-a-countermeasure")].join("\n")
         return fix if @carrier_checks.empty?
 
         "#{fix}\n#{Prompts.text("dispose-of-each-finding/read-the-carrier-page-before-fixing")}"
@@ -62,10 +63,12 @@ module Principles
 
       # The answer to fill in, as show-open-correction and show-answer-check --as template print it alone: one
       # disposition for each finding, each action the placeholder that says what it may be and what each adds, so
-      # both print one template.
+      # both print one template; and after them the guide to every disposition's shape, which the answer hands back
+      # unread, so the one call that saves the answer says what each field takes.
       #: () -> Hash[String, untyped]
       def template
-        @head.leading("dispositions" => @findings.map { @disposition.for(it) })
+        @head.leading("dispositions" => @findings.map { @disposition.for(it) },
+                      "answer_guide" => self.class.answer_guide(@disposition.reason))
       end
 
       # The correction's answer alone, as show-answer-check --as template prints it.

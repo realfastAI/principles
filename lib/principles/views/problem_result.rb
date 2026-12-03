@@ -65,7 +65,7 @@ module Principles
       def no_baseline_actions(report, no_baseline_files)
         report.fetch("no_baseline_because", {}).map do |id, because|
           MembersWithNoBaseline.new(id: id, count: report.fetch("compared_with").fetch(id).fetch("no_baseline"),
-                                    because: because, audit: @invocation.in_project("start-audit", id),
+                                    because: because, audit: @invocation.full_audit(id),
                                     files: no_baseline_files.fetch(id, []))
         end
       end
@@ -135,7 +135,7 @@ module Principles
         return if members.all? { acknowledgeable.include?(it.fetch("id")) }
 
         other = acknowledgeable.empty? ? "" : " other"
-        "Audit #{id} in full to judge its#{other} changed members: #{@invocation.in_project("start-audit", id)}"
+        "Audit #{id} in full to judge its#{other} changed members: #{@invocation.full_audit(id)}"
       end
 
       # Members compared only with the commit that mapped them have never been assessed, so neither "changed" nor
@@ -146,7 +146,7 @@ module Principles
         awaiting = report.fetch("awaiting_first_audit", [])
         lines = [added_members_action(report, awaiting + waits)]
         unless awaiting.empty?
-          audits = awaiting.map { |id| @invocation.in_project("start-audit", id) }
+          audits = awaiting.map { |id| @invocation.full_audit(id) }
           lines << PrinciplesWithNoCompletedAudit.new(ids: awaiting, audits:).to_s
         end
         lines.compact.empty? ? nil : lines.compact.join("\n")
@@ -160,7 +160,7 @@ module Principles
           count = counts.fetch("mapping_commit", 0)
           next unless count.positive?
 
-          "#{count} member#{"s" unless count == 1} of #{id}: #{@invocation.in_project("start-audit", id)}"
+          "#{count} member#{"s" unless count == 1} of #{id}: #{@invocation.full_audit(id)}"
         end
         return nil if unseen.empty?
 

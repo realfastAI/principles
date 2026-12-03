@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "correction-answer.schema.json",
   "title": "Correction answer",
-  "description": "What an agent answers an audit's correction request with: the request's id and basis, one disposition per finding, any members its fixes moved, and in each fix any members whose role or check it changed. Fields this tool does not read are refused, to catch a misspelt field. The rules across fields, such as one disposition per finding, stay in Models::CorrectionAnswer and Models::DeclaredMapChanges.",
+  "description": "What an agent answers an audit's correction request with: the request's id and basis, one disposition per finding, any members its fixes moved, and in each fix any members whose role or check it changed. The answer guide show-open-correction prints beside the dispositions may come back with them, and is not read. Other fields this tool does not read are refused, to catch a misspelt field. The rules across fields, such as one disposition per finding, stay in Models::CorrectionAnswer and Models::DeclaredMapChanges.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -242,6 +242,10 @@
             "type": ["string", "null"],
             "description": "On a deferral, one line saying whom it waits on and to decide what; null on any disposition. Models::CorrectionAnswer refuses a value on another action, or one not one line."
           },
+          "check_to_add": {
+            "type": ["string", "null"],
+            "description": "On a deferral that waits on no one, the check the finding lacks: by name, where it goes and how it is verified, which list-open-findings offers as its next move. The template prints null, no check to add, which any other disposition keeps. Models::CheckToAdd refuses it on another action or beside a waits_on."
+          },
           "unfixed_part": {
             "type": "object",
             "additionalProperties": false,
@@ -258,6 +262,9 @@
           }
         }
       }
+    },
+    "answer_guide": {
+      "type": "object"
     },
     "moved_members": {
       "type": "array",

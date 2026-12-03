@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "../prose_list"
 require_relative "assessment_request"
 require_relative "context_parts"
 require_relative "invocation"
@@ -14,6 +15,21 @@ module Principles
     # start-audit --part index: a full audit's parts with how to answer the request from them, so an agent reading the
     # request in parts need not read it whole to learn how to answer it.
     class PartsIndexResult
+      # The field naming the command that reads every part the agent judges from.
+      READ_WITH = "read_to_judge_with" #: String
+
+      # The part name standing for every part the agent judges from, so the index names their read short.
+      TO_JUDGE = "to_judge" #: String
+
+      # How to read the parts after the bare index.
+      READ_NEXT = "Run #{READ_WITH} to read every part you judge from in one run, or part_command with parts as " \
+                  "printed, several in a run, each after its own --part; skipping a member marked carries_forward " \
+                  "without fact_fires is fine, unless you judge it again.".freeze #: String
+
+      # How to read any other part after the index printed with every part judged from.
+      READ_HERE = "This read prints every part you judge from beside the index; read any other with part_command, " \
+                  "several in a run, each after its own --part." #: String
+
       #: (Invocation) -> void
       def initialize(invocation)
         @invocation = invocation
@@ -23,21 +39,59 @@ module Principles
       # The index of request, with the note naming the instructions it prints only in part, the command that submits
       # its answer and, as the next step, reading each part, where skipping a carried member's is the agent's choice,
       # then filling the answer the template part prints bare, which is too large to carry here, keeping each carried
-      # entry, in a file the agent edits with its own tool, since escaping prose for a shell took a script.
+      # entry, in a file the agent edits with its own tool, since escaping prose for a shell took a script; the save
+      # starts its own line, so the command it ends with follows only its purpose.
       #: (Hash[String, untyped], AssessmentRequest) -> Hash[String, untyped]
       def printed(index, request)
         request_id = index.fetch("request_id")
-        read = "Run part_command with each part as printed; skipping a member marked carries_forward is fine, " \
-               "unless you judge it again. --as template prints the same answer long, with each slot's help. " \
-               "Then fill in the answer the response_template part prints"
-        fill = AnswerInAFile.new(@invocation).assessment(request.principle_id, request_id:)
         listed(index, request.principle_id, request.bytes_unknown)
           .merge(TrimmedInstructionsNote.new(request.trimmed_instruction_fields).to_h)
           .merge("answer_with" => @invocation.submit_answer(request_id),
-                 "next_action" => "#{read}, #{carried(request)}. #{fill}")
+                 "next_action" => next_action(request, request_id))
+      end
+
+      # printed, but with read, every part the agent judges from printed together, in place of the command that reads
+      # them, and a next step that names what this read leaves out.
+      #: (Hash[String, untyped], AssessmentRequest, Hash[String, untyped]) -> Hash[String, untyped]
+      def read_to_judge(index, request, read)
+        printed(index, request).except(READ_WITH).merge(read)
+                               .merge("next_action" => next_action(request, index.fetch("request_id"), read: true))
+      end
+
+      # printed, the index, while this audit's correction, correction_id, is open: its submit and how to save and fill
+      # it, since the assessment it would otherwise name is answered already, and submit-answer reads the id it is
+      # given before the file's.
+      #: (Hash[String, untyped], String, String) -> Hash[String, untyped]
+      def correcting(printed, principle_id, correction_id)
+        fill = AnswerInAFile.new(@invocation).correction(principle_id, request_id: correction_id,
+                                                                       file: @invocation.answer_file(principle_id,
+                                                                                                     "correction"))
+        printed.merge("answer_with" => @invocation.submit_answer(correction_id),
+                      "next_action" => "This audit's correction is open: answer it, not the assessment.\n#{fill}")
       end
 
       private
+
+      # The next step: reading the parts, then filling the answer the template part prints and saving it to submit.
+      # Given read, the parts judged from are printed beside the index already.
+      #: (AssessmentRequest, String, ?read: bool) -> String
+      def next_action(request, request_id, read: false)
+        read = [read ? READ_HERE : READ_NEXT, *unscanned(request.bytes_unknown.keys, read ? "This read" : READ_WITH),
+                "--as template prints the same answer long, with each slot's help. Then fill in the " \
+                "response_template part"].join(" ")
+        fill = AnswerInAFile.new(@invocation).assessment(request.principle_id, request_id:)
+        "#{read}, #{carried(request)}.\n#{fill}"
+      end
+
+      # Why read_to_judge_with leaves out each part named, which waits on a scan of the logged requests, and to read it
+      # next all the same, since it shows what reached the agent; nothing when it leaves out none.
+      #: (Array[String], String) -> Array[String]
+      def unscanned(names, leaving)
+        return [] if names.empty?
+
+        ["#{leaving} leaves out #{ProseList.new(names)}, whose read scans the logged requests and can take a " \
+         "minute; read it next with part_command, to weigh whether each member reached the agent's context."]
+      end
 
       # How to fill each carried member's entry: as printed, but for any check_result slot one prints.
       #: (AssessmentRequest) -> String
@@ -59,7 +113,8 @@ module Principles
         end
         { "request_id" => index.fetch("request_id"),
           "part_command" => @invocation.in_project("start-audit", principle_id, options: ["--part"]),
-          "index" => entries }
+          "index" => entries,
+          READ_WITH => @invocation.in_project("start-audit", principle_id, options: ["--part", TO_JUDGE]) }
       end
     end
   end

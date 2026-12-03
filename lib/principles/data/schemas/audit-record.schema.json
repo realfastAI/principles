@@ -234,6 +234,20 @@
         "basis": { "type": "object" }
       }
     },
+    "resolved_prior_findings": {
+      "description": "On a completed full audit that resolved prior findings: each one, by id, with its members, its problem and the reason it was resolved, which the next full audit lists to ask whether its kind of problem came back. Absent when it resolved none, and from a record written before 0.1.7.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "member_ids", "reason"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "member_ids": { "type": "array", "items": { "type": "string" } },
+          "problem": { "type": "string" },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "last_completed": { "type": "object", "required": ["principle_id", "status", "audited_at", "members", "findings"] },
     "findings": {
       "type": "array",
@@ -263,8 +277,9 @@
           "first_raised_at": { "type": "string", "minLength": 1, "description": "When an earlier audit first raised this finding, kept or raised again since. Absent means this record's audited_at." },
           "raised_in": { "type": "string", "minLength": 1, "description": "The commit whose record a full audit cited for an earlier first_raised_at, checked to leave this finding open then." },
           "action": { "type": "string", "minLength": 1 },
-          "reason": { "type": "string", "minLength": 1, "description": "On a finding not fixed, why its answer chose its action, as the correction's disposition or a still_holds decision changing the action gave it, kept by each later audit that keeps the finding. Absent from a fixed finding and from one recorded before it was kept." },
+          "reason": { "type": "string", "minLength": 1, "description": "Why its answer chose its action, as the correction's disposition or a still_holds decision changing the action gave it, kept by each later audit that keeps the finding; on a fixed finding, what the fix changed, where the problem escaped and its countermeasure, which the next full audit lists. Absent from one recorded before it was kept, and from a fixed finding recorded before 0.1.7." },
           "waits_on": { "type": "string", "minLength": 1, "description": "On a deferred finding, the one line its answer gave saying whom it waits on and to decide what." },
+          "check_to_add": { "type": "string", "minLength": 1, "description": "On a deferred finding, the check its answer said nothing yet runs: by name, where it goes and how it is verified, which list-open-findings offers as its next move." },
           "waits_on_since": { "type": "string", "minLength": 1, "description": "When an earlier audit asked waits_on, carried since. Absent means this record's audited_at; only principles writes it." },
           "recorded_at": {
             "type": "object",

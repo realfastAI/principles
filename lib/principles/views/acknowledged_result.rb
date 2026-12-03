@@ -71,7 +71,7 @@ module Principles
 
         stays, each = open_findings.one? ? %w[stays it] : %w[stay each]
         "#{ProseList.new(open_findings)} #{stays} open: an acknowledgement decides no finding, and the next full " \
-          "audit decides #{each}: #{@invocation.in_project("start-audit", principle_id)}\n"
+          "audit decides #{each}: #{@invocation.full_audit(principle_id)}\n"
       end
     end
   end

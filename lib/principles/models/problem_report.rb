@@ -3,6 +3,7 @@
 
 require_relative "../error"
 require_relative "acknowledgements_to_offer"
+require_relative "listed_members"
 require_relative "member_problems"
 require_relative "missing_files"
 
@@ -24,12 +25,12 @@ module Principles
         new(maps, history: project.history)
       end
 
-      # Each map's problems, its history read ahead at the files PrincipleHistory walks for a map, under the folder's
-      # name now and its earlier one.
+      # Each map's problems, the history of each map it walks read ahead in one walk, as MemberProblems::Baselines
+      # reads it.
       #: (Project) -> Array[MemberProblems]
       def self.every_map(project)
         ids = project.principles.ids
-        project.history.read_ahead(ids.map { [project.principles.file(it), project.principles.earlier_file(it)] })
+        MemberProblems::Baselines.read_ahead(project, ids)
         ids.map { MemberProblems.for(project, it, listing_all: true) }
       end
       private_class_method :every_map
@@ -75,6 +76,15 @@ module Principles
       # For each map with members no audit has assessed, how many, which --short counts on stdout.
       #: () -> Hash[String, Integer]
       def never_assessed = @maps.to_h { [it.principle_id, it.never_assessed] }.reject { |_, count| count.zero? }
+
+      # What a member's own list-member-problems --short check lists, when this is the report over that check's
+      # scope: each member, as its principle id and member id, and by principle the count of members no audit has
+      # assessed, beside the members acknowledging names, each as its principle id and member id.
+      #: (principle_id: String, acknowledging: Array[[String, String]]) -> ListedMembers
+      def listed(principle_id:, acknowledging:)
+        ListedMembers.new(listed: checked.fetch("members").map { it.values_at("principle", "id") },
+                          principle_id:, acknowledging:, never_assessed:)
+      end
 
       # The one-member audits list-member-problems offers, but for the principles in except, whose records wait on an
       # upgrade.

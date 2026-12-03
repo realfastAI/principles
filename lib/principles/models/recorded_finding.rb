@@ -34,7 +34,7 @@ module Principles
       #: () -> String?
       def action = @fields["action"]
 
-      # Why its audit left it unfixed, or nil when it was fixed or its record predates keeping the reason.
+      # Why its audit chose its action, or nil when its record predates keeping the reason.
       #: () -> String?
       def reason = @fields["reason"]
 
@@ -70,6 +70,10 @@ module Principles
       #: () -> String?
       def waits_on = @fields["waits_on"]
 
+      # The check its audit said it lacks, by name, where it goes and how it is verified, when its deferral named one.
+      #: () -> String?
+      def check_to_add = @fields["check_to_add"]
+
       # Since when it has waited on that, when an earlier audit asked it; nil when its own audit did.
       #: () -> String?
       def waits_on_since = @fields["waits_on_since"]
@@ -81,6 +85,10 @@ module Principles
       # Whether its audit fixed it.
       #: () -> bool
       def fixed? = action == "fixed"
+
+      # It as the next full audit lists a fix, with its members, its problem and the fix's reason, each when kept.
+      #: () -> Hash[String, untyped]
+      def as_fixed = { "finding_id" => id, "member_ids" => member_ids, **@fields.slice("problem", "reason") }
 
       # Each change made to it since the full audit that kept it, as field, from, to, at and reason, for the next full
       # audit to see before its record drops them; a repoint's move, which records written by earlier releases keep

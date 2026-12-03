@@ -12,6 +12,9 @@ module Principles
     # fix can rewrite the text a member's locator quotes; the agent then runs move-member and declares the
     # move, and this tool checks it against the map at the base commit.
     class MemberMoves
+      # Where an answer declares its moves, which a repair names, as an agent once put them inside a disposition.
+      PLACE = "`/moved_members`, at the answer's top level beside `/dispositions`, not inside a disposition"
+
       #: (untyped) -> void
       def initialize(moves)
         @moves = parsed(moves) #: Hash[String, String]
@@ -46,7 +49,7 @@ module Principles
       #: (String, String) -> Error
       def undeclared(principle_id, map_file)
         Error.new("undeclared_move", "The map of #{principle_id} changed during this audit beyond the moves declared",
-                  "Declare each member you moved in moved_members, or start a fresh audit: " \
+                  "Declare each member you moved in #{PLACE}, or start a fresh audit: " \
                   "#{Error::EXECUTABLE} start-audit #{principle_id}", map_file)
       end
 

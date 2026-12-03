@@ -41,7 +41,7 @@ module Principles
         map = @principles.find(id)
         target = Models::Member.new(map.member(text(options["member"], "MEMBER"))).id
         value = text(options[field], "--#{field}")
-        write_map(map.saying(target, field, value)) do |printed|
+        write_map(map.saying(target, field, value), options) do |printed|
           map_result.entry_changed(printed, member: target, field: field, value: value)
         end
       end

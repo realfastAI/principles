@@ -26,9 +26,8 @@ module Principles
         end
       end
 
-      private
-
-      # The open correction's answer alone, as show-answer-check --as template prints it before the submit.
+      # The open correction's answer alone, as show-answer-check --as template prints it before the submit, which
+      # start-audit --part response_template hands over too while the correction is open.
       #: (String) -> Hash[String, untyped]
       def correction_to_fill(principle_id)
         kept = Models::OpenCorrection.kept(principle_id, @audit_records.find(principle_id),

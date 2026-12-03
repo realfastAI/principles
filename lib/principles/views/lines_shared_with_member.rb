@@ -42,6 +42,22 @@ module Principles
           .reject { |_field, shared| shared.empty? }
       end
 
+      # The warning, naming each other principle mapping a passage these lines overlap, that principle_id may restate
+      # it: a near-duplicate principle forming, which usually maps an overlapping passage rather than the same lines,
+      # and which the same_lines sentence, about which member to keep, did not stop in use. None when no
+      # other principle maps any of these lines. It names principles, not members: mapped_elsewhere lists those, and a
+      # whole file overlaps every member mapped in it.
+      #: (String) -> String
+      def belongs_elsewhere(principle_id)
+        return "" if @mapped_elsewhere.empty?
+
+        names = @mapped_elsewhere.map { it.fetch("principle_id") }.uniq
+        holders = ProseList.new(names).to_s
+        "This passage overlaps #{names.one? ? "one #{holders} maps" : "ones #{holders} map"} (mapped_elsewhere): if " \
+          "#{principle_id} restates it, map #{principle_id}'s other places in #{holders} and remove #{principle_id}; " \
+          "if they differ, say how in each description. "
+      end
+
       # The sentences the question carries for them, or none.
       #: () -> String
       def note
@@ -82,23 +98,16 @@ module Principles
       #: (String) -> bool
       def marked?(mark) = @mapped_elsewhere.any? { |each| each[mark] }
 
-      # Equal lines are not equal text, as a passage can end within its last line, so the agent decides.
+      # Equal lines are not equal text, as a passage can end within its last line, so the agent decides; for a member
+      # of this map only, since belongs_elsewhere warns of another principle's.
       #: () -> String
       def same_lines_note
-        return "" if @same_lines_as.empty? && @mapped_elsewhere.none? { |each| each["same_lines"] }
+        return "" if @same_lines_as.empty?
 
-        named = same_lines_named
+        named = @same_lines_as.map { |id| "`#{id}`" }
         "#{ProseList.new(named)} #{named.length > 1 ? "span" : "spans"} exactly these lines " \
           "(same_lines), under another id. If they are meant to be one member, decide which to keep; if both are " \
           "meant, say why in this member's role. "
-      end
-
-      # Each member spanning exactly these lines, by id, with its principle when it is in another.
-      #: () -> Array[String]
-      def same_lines_named
-        elsewhere = @mapped_elsewhere.select { |each| each["same_lines"] }
-        @same_lines_as.map { |id| "`#{id}`" } +
-          elsewhere.map { |each| "`#{each.fetch("member_id")}` in #{each.fetch("principle_id")}" }
       end
     end
   end

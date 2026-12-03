@@ -6,7 +6,8 @@ module Principles
   module Views
     # The disposition a correction's template starts each finding with: the text it leaves in each field the agent
     # writes, with %<id>s where it names its finding, and the fields a finding starts from in place of null, as a
-    # deferral raised again carries its recorded_at and waits_on.
+    # deferral raised again carries its recorded_at and waits_on. check_to_add is null, meaning no check to add, which
+    # a deferral that lacks a check fills in and every other disposition keeps.
     class DispositionTemplate
       # placeholders is the text left in each field the agent writes; filled is, by finding id, the fields a
       # disposition starts from in place of null.
@@ -28,7 +29,8 @@ module Principles
         { "finding_id" => finding["id"], "action" => named.fetch("action"),
           "reason" => named.fetch("reason"), "changed_members" => [], "changed_map_entries" => [],
           "removed_members" => [], "evidence" => [],
-          "reassessment" => nil, "recorded_at" => nil, "waits_on" => nil }.merge(@filled.fetch(finding["id"], {}))
+          "reassessment" => nil, "recorded_at" => nil, "waits_on" => nil,
+          "check_to_add" => nil }.merge(@filled.fetch(finding["id"], {}))
       end
     end
   end

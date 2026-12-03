@@ -8,11 +8,13 @@ require_relative "../models/member_texts"
 require_relative "../models/meta_principle"
 require_relative "../models/part_named"
 require_relative "../models/recent_decision"
-require_relative "../models/reported_check"
 require_relative "../views/assessment_request"
 require_relative "../views/parts_index_result"
+require_relative "audit_index"
 require_relative "last_record_notice_beside"
 require_relative "members_to_assess"
+require_relative "open_correction"
+require_relative "parts_of_a_request"
 require_relative "parts_to_read"
 
 module Principles
@@ -40,27 +42,41 @@ module Principles
         @listing = listing #: MembersToAssess::Listing
       end
 
-      # The request as start-audit prints it, with each part's bytes as --part prints it, and a notice when the last
+      # The whole request as start-audit --as request prints it, leaving the captured requests unscanned for the one
+      # read of its logged_requests part, with each part's bytes as --part prints it, and a notice when the last
       # audit's record was left uncommitted.
       #: () -> Hash[String, untyped]
       def printed
         request = asked
         part_bytes = request_parts(request).part_bytes
-        noticed = handed(LastRecordNoticeBeside, principle_id: @id, base: @base)
         audit_result.request(noticed.beside(audit_result.assessment_request(request, part_bytes:))).merge("wrote" => [])
+      end
+
+      # The index, with how to answer the request, and every part the agent judges from beside it, as the index's
+      # read_to_judge_with prints them, from one build of the request, as start-audit --as read-to-judge prints it, so
+      # an agent auditing in full waits for the request once.
+      #: () -> Hash[String, untyped]
+      def read_to_judge
+        request = asked
+        parts = request_parts(request)
+        shown = { "request_id" => request.request_id }.merge(parts.shown_together([Views::ContextParts::INDEX]))
+        of_request = PartsOfARequest.new(parts, request, principle_id: @id)
+        read = parts.shown_together(of_request.to_judge(shown.fetch(Views::ContextParts::INDEX)).names)
+        indexed = handed(AuditIndex, principle_id: @id).printed(shown, request, read:)
+        noticed.beside(indexed).merge("wrote" => [])
       end
 
       # The answer alone, as start-audit --as template prints it, to fill and submit under the request's id.
       #: () -> Hash[String, untyped]
       def to_fill
-        audit_result.answer_to_fill(asked(scanned: false))
+        audit_result.answer_to_fill(asked)
       end
 
       # The instruction field this request prints, read on its own and whole, with the paragraphs for cases the
       # request does not hold; refused when it prints none by that name.
       #: (String) -> Hash[String, untyped]
       def instruction(field)
-        request = asked(scanned: false)
+        request = asked
         named = Models::InstructionNamed.new(field, principle_id: @id, printed: request.instruction_fields).field
         { "request_id" => request.request_id, named => request.whole_instruction(named), "wrote" => [] }
       end
@@ -68,13 +84,14 @@ module Principles
       # The parts of this request each --part names, in the order given, printed together under the request's one
       # id, each member's in one members list, so the agent need not read the whole request for them, the index with
       # how to answer it, and one it leaves out for listing nothing as empty; the answer to fill bare, given alone, to
-      # save as it stands; refused when the request has no part by one of the names.
+      # save as it stands; refused when the request has no part by one of the names. to_judge names, where it stands,
+      # every part the agent judges from.
       #: (Array[String]) -> Hash[String, untyped]
       def part(names)
         request = asked(scanned: names.intersect?(SCANNED))
         parts = request_parts(request)
-        named = names.map { named_in(parts, it) }
-        return parts.shown(Views::ContextParts::TEMPLATE) if named == [Views::ContextParts::TEMPLATE]
+        named = PartsOfARequest.new(parts, request, principle_id: @id).named(names)
+        return answer_to_fill(parts) if named == [Views::ContextParts::TEMPLATE]
 
         shown = { "request_id" => request.request_id }.merge(parts.shown_together(named))
         answering(request, shown, named).merge("wrote" => [])
@@ -84,13 +101,23 @@ module Principles
       # order given, printed together under the request's id; refused when the template has no slot by one name.
       #: (Array[String]) -> Hash[String, untyped]
       def slot_to_fill(names)
-        request = asked(scanned: false)
+        request = asked
         slots = request.slots_to_fill
         named = names.map { Models::PartNamed.new(it, principle_id: @id, printed: slots.keys, template: true).part }
         { "request_id" => request.request_id, "member_assessments" => named.map { slots.fetch(it) }, "wrote" => [] }
       end
 
       private
+
+      # The answer the response_template part prints bare, to save as it stands: while this audit's correction is open,
+      # that correction's answer, as show-open-correction prints it, since the assessment's is answered already;
+      # otherwise the assessment's.
+      #: (Views::ContextParts) -> Hash[String, untyped]
+      def answer_to_fill(parts)
+        return handed(OpenCorrection).correction_to_fill(@id) if @audit_records.find(@id)&.correction
+
+        parts.shown(Views::ContextParts::TEMPLATE)
+      end
 
       # The parts of request that --part prints, each member's with its text now, or with that text in a part of its
       # own where MemberTexts says.
@@ -103,26 +130,25 @@ module Principles
         request.context_parts(texts:, optional: PartsToRead::OPTIONAL)
       end
 
-      # The part name names in parts, refused when the request neither prints it nor leaves it out as empty.
-      #: (Views::ContextParts, String) -> String
-      def named_in(parts, name)
-        Models::PartNamed.new(name, principle_id: @id, printed: parts.printable, empty: parts.left_out).part
-      end
-
-      # shown, the parts named printed from request, with how to answer the request when the index is among them.
+      # shown, the parts named printed from request, with how to answer the request when the index is among them, and
+      # then the notice of a last record left uncommitted or a correction open, since the index is read first.
       #: (Views::AssessmentRequest, Hash[String, untyped], Array[String]) -> Hash[String, untyped]
       def answering(request, shown, named)
         return shown unless named.include?(Views::ContextParts::INDEX)
 
-        Views::PartsIndexResult.new(invocation).printed(shown, request)
+        noticed.beside(handed(AuditIndex, principle_id: @id).printed(shown, request))
       end
+
+      # What puts start-audit's notices on the principle's last record beside a result.
+      #: () -> LastRecordNoticeBeside
+      def noticed = handed(LastRecordNoticeBeside, principle_id: @id, base: @base)
 
       # The request and what it asks, listing the findings the last completed audit left to decide, under an id that
       # digests them and the revision of that audit's record, but not the findings other principles leave
-      # open on members sharing these lines. Unless scanned, its logged_requests part holds nothing, for a read that
-      # prints none of it, since scanning the captured requests is slow.
+      # open on members sharing these lines. Unless scanned, which only a read of that part asks, its logged_requests
+      # part names the command that reads it, since scanning the captured requests is slow.
       #: (?scanned: bool) -> Views::AssessmentRequest
-      def asked(scanned: true)
+      def asked(scanned: false)
         record = @audit_records.find(@id)
         prior = @audit.prior_findings(record)
         loads = loads_to_check(@audit).listed
@@ -143,25 +169,15 @@ module Principles
       #: (Views::AnswerHead, Array[Views::RequestPart]) -> Views::AssessmentRequest
       def request_to_assess(head, parts)
         Views::AssessmentRequest.new(principle: { "principle_id" => @id, "description" => @audit.map.description },
-                                     members: assessed_members, head: head,
+                                     members: @listing.assessed(carrier_checks(@audit.map)), head: head,
                                      placeholders: { "recent_decision" => Models::RecentDecision::PLACEHOLDERS.to_h,
+                                                     "recent_decision_in_guide" => Models::RecentDecision::IN_GUIDE,
                                                      "collective_assessment" =>
                                                        Models::AssessmentAnswer::COLLECTIVE_PLACEHOLDER,
                                                      "new_finding" => Models::NewFindings::TEMPLATE,
                                                      "left_as_printed_rule" =>
                                                        Models::AssessmentAnswer::LEFT_AS_PRINTED_RULE },
                                      parts: parts)
-      end
-
-      # The members the request lists, each checked one's template printing the placeholders an answer leaves as
-      # printed to give none.
-      #: () -> Views::AssessedMembers
-      def assessed_members
-        Views::AssessedMembers.new(@listing.members,
-                                   reviewed_check_placeholders: Models::ReportedCheck::PLACEHOLDERS.to_h,
-                                   unchanged_check_placeholders: Models::ReportedCheck::UNCHANGED_PLACEHOLDERS.to_h,
-                                   assessment_placeholder: Models::MemberAssessments::NAMED_PLACEHOLDER,
-                                   carrier_checks: carrier_checks(@audit.map))
       end
 
       # The map's file and every member's file, which the base commit is judged over.

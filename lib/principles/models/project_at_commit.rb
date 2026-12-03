@@ -4,9 +4,13 @@
 require_relative "../error"
 require_relative "../data/repository"
 require_relative "../data/project_files"
+require_relative "../data/candidate_files_found"
+require_relative "hook_commands"
+require_relative "loaded_files"
 require_relative "member"
 require_relative "member_file"
 require_relative "principle_members"
+require_relative "shipped_skill_descriptions"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -25,6 +29,22 @@ module Principles
       # path's text at the commit, or nil when the commit does not hold it.
       #: (String) -> String?
       def text(path) = @repository.text_at(@commit, @files.leads_to(path))
+
+      # The files the project loaded into every session at the commit, from the files there hosts load by
+      # convention, each read as text does, with no hooks read, as now; nil when git does not have the commit.
+      #: () -> LoadedFiles?
+      def always_loaded_files
+        paths = @repository.files_at(@commit) or return nil
+        carriers = paths.select { Data::CandidateFilesFound.conventional?(it) }
+        LoadedFiles.of_texts(carriers.map { [it, text(it)] }, hooks: HookCommands.new({}))
+      end
+
+      # The skills the project shipped in its plugin at the commit, as now; nil when git does not have the commit.
+      #: () -> ShippedSkillDescriptions?
+      def shipped_skill_descriptions
+        paths = @repository.files_at(@commit) or return nil
+        ShippedSkillDescriptions.new(paths.grep(ShippedSkillDescriptions::SKILL_FILE).map { [it, text(it)] })
+      end
 
       # The lines of the member at locator in its file at the commit, or nil when the commit lacks the file or the
       # locator finds nothing in its text there, as after a move; any other refusal still refuses.

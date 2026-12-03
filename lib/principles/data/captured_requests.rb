@@ -11,6 +11,7 @@ module Principles
     # each request and response file, and its index, one line per response naming the session and both files.
     class CapturedRequests
       INDEX = "index.jsonl"
+      REQUEST = ".request.json"
 
       # A file the host wrote under requests/: its name there, its size and when it was last written.
       class CapturedFile
@@ -43,6 +44,10 @@ module Principles
           @response_file = fields.fetch("response_file") #: String
           freeze
         end
+
+        # The names under requests/ of the request and response files it names, since it names them by full paths.
+        #: () -> Array[String]
+        def file_names = [@request_file, @response_file].map { it.split("/").last.to_s }
       end
 
       # shown_as is the folder as a result names it: relative to the project for its own folder, absolute elsewhere.
@@ -67,6 +72,14 @@ module Principles
           stat = File.stat(path)
           CapturedFile.new(name: name, bytes: stat.size, modified_at: stat.mtime.utc)
         end
+      end
+
+      # Whether the host wrote a request file here, among only's names when given, reading the file details of each
+      # candidate only until one is a file, so it costs the same however many requests are logged.
+      #: (?only: Array[String]?) -> bool
+      def any_request?(only: nil)
+        names = only || (Dir.exist?(@path) ? Dir.each_child(@path) : []) #: Enumerable[String]
+        names.any? { |name| name.end_with?(REQUEST) && File.file?(File.join(@path, name)) }
       end
 
       # Each line of the host's index, leaving out a line that is not a JSON object naming a session and its files.

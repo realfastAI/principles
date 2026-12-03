@@ -50,6 +50,11 @@ module Principles
         @fields.fetch("closed")
       end
 
+      # Each prior finding decided resolved, as the completed record keeps it; none in a basis printed before they were
+      # kept.
+      #: () -> Array[Hash[String, untyped]]
+      def resolved = @fields.fetch("resolved", [])
+
       # The ids of the prior findings decided resolved; a withdrawn one was never a gap.
       #: () -> Array[String]
       def resolved_ids = closed.select { |each| each["decision"] == "resolved" }.map { |each| each.fetch("finding_id") }

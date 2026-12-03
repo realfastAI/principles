@@ -1,8 +1,12 @@
 Asks you to assess every member of principle ID and the set, after mapping or when `show-principle` reports one changed
-or unassessed. `--part PART` prints parts, sized in `part_bytes`: a member's with `text` and `lines_in_text`, or a whole
-file's `text_part`: `read_with`, `bytes`, `read_whole`; `response_template` bare or `part_empty`; `--as template --part
-members/ID` slots. `--part index`: `part_command`, `bytes` or `bytes_unknown`, `this_audit`: `judges` (ids: `--part
-judged_members`)/`carries_forward`, `trimmed_instructions`, `answer_with` and `next_action`, per `read_in_parts`.
+or unassessed. Bare (`--part index`): `part_command`, `submit_may_raise_format`, `bytes`/`bytes_unknown`, `this_audit`:
+`judges` (`--part judged_members`)/`carries_forward` (read if `fact_fires`), `trimmed_instructions`,
+`read_to_judge_with` (`--part to_judge`: all you judge from), `answer_with` and `next_action`. `--as read-to-judge`: the
+index and its read at once. `--part PART`: a member's `text`, `lines_in_text` or a whole file's `text_part`
+(`read_with`, `bytes`, `read_whole`); `response_template` bare (index: `save_alone`) or `part_empty`; `--as template
+--part members/ID` slots. `--as request`: all, `read_in_parts`, `part_bytes`. `fixed_at_last_audit` asks if each fix
+held, `fixed_at_earlier_audits` of the newest ten earlier ones with a reason, in git, as `fixes`,
+`recent_decision_commits` the newest 20 `commits`; `left_out` counts older fixes, or says more.
 
 `start-audit` itself writes nothing. `submit-answer` writes the audit record, `.principles/audits/ID.json`: a full audit
 writes it open when its assessment has findings, completed once it has none or its correction is accepted. In git,
@@ -18,8 +22,9 @@ principles' members on its lines, judged by `mapped_elsewhere_instruction`, with
 `open_findings_elsewhere`, whose `evidence` items say `shares_lines_with`, `shares_no_lines`, `whole_file` or
 `not_located`, or which says `evidence_not_kept`. In git, `context.uncommitted_files_outside_the_map` lists up to ten
 changed or untracked files, `not_named` the rest. A meta-principle audit adds `package_since_last_audit`,
-`passage_changed` and `other_principles_with_unjudged_changes`. `logged_requests` shows what captured requests hold.
-
+`passage_changed`, `other_principles_with_unjudged_changes` and `always_loaded_bytes`, its `total` in `bytes`; a project
+that ships skills under `plugin/skills/` gets `shipped_skill_descriptions` there too, outside `total`: they cost the
+plugin's users every session, not this project's. `logged_requests` shows what captured requests hold.
 After a full audit, a member carries `carried_forward`, its `assessed_at`, an observed one's `observed_at` (or
 `observed_at_from_assessed_at`), `evidence_changed` and, in git, `file_changed_outside_member`, or `judge_because` with
 `read_the_change`, a whole file's text change `changed_lines`, a moved one `moved_from`; a carried one prints whole if a
@@ -27,19 +32,6 @@ fact fires; `carried_forward_instruction` and `judge_because_instruction` explai
 `acknowledged_since_last_audit` with `last_audited_commit`, its acknowledgements, lines then and now, or, once moved,
 `not_found_at_last_audit`. A new or changed check needs `review_basis`, kept unverified; an unchanged one `review_basis`
 and `review_basis_since`, kept if left as printed, a changed one `last_run_review_basis`. A plugin member has `source`.
-
-## Prior findings
-
-When the last completed audit deferred or accepted findings, `context.prior_findings` lists them, with `action`,
-`reason`, `first_raised_at`, `waits_on`, `waits_on_since`, changes since as `changed_since_audit`; older ones may claim
-`raised_in`. Each listed finding shows its `evidence`, in git each item with `changed_since_last_audit` and `found_now`,
-or `evidence_not_kept` and an `evidence_request` for `problem_evidence`, whose `replaces` re-points a lost item. Decide
-each in `prior_finding_decisions` as `still_holds`, `resolved`, `withdrawn` or `raised_again`; only `resolved` may give
-`evidence`. `--as template` adds each `finding_problem`. Results name `prior_findings_pointers_dropped`,
-`prior_findings_waits_on_dropped`, `prior_findings_evidence_replaced`, `prior_findings_problems_restated`.
-
-## Members to check against the activation
-
 When the principle's activation is a set of files, `context.loads_to_check_against_activation` lists each member whose
 file Claude Code loads at session start, with its `loads` and `listed_for`, for you to weigh; this tool compares no
 globs, and `not_listed_no_known_carrier` names those with no known carrier. Decide each row in `loading_decisions` as
@@ -47,6 +39,16 @@ globs, and `not_listed_no_known_carrier` names those with no known carrier. Deci
 is kept as `loading_accepted`, which the next audit shows as `last_accepted`, with `last_accepted.since_accepted` and
 whether `member_text` or `loading` changed. Not listed yet: members loading on files, skills or agents, ones a hook
 names or this tool could not determine, and any under an invoked or always activation or in a one-member audit.
+
+## Prior findings
+
+When the last completed audit deferred or accepted findings, `context.prior_findings` lists them, with `action`,
+`reason`, `first_raised_at`, `waits_on`, `waits_on_since` and changes since as `changed_since_audit`; older ones may
+claim `raised_in`. Each listed finding shows its `evidence`, each item in git with `changed_since_last_audit` and
+`found_now`, or `evidence_not_kept` and an `evidence_request` for `problem_evidence` (`replaces` re-points a lost one).
+Decide each in `prior_finding_decisions` as `still_holds`, `resolved`, `withdrawn` or `raised_again`; only `resolved`
+may give `evidence`. `--as template` adds each `finding_problem`. Results: `prior_findings_pointers_dropped`,
+`prior_findings_waits_on_dropped`, `prior_findings_evidence_replaced` and `prior_findings_problems_restated`.
 
 ## One member's edit: `--member`
 

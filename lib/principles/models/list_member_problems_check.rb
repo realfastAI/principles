@@ -2,8 +2,6 @@
 # frozen_string_literal: true
 
 require "shellwords"
-require_relative "listed_members"
-require_relative "problem_report"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -64,16 +62,6 @@ module Principles
       def initialize(principle_id)
         @principle_id = principle_id
         freeze
-      end
-
-      # What the check lists in project now, read through the report the command prints from, over the same scope:
-      # each member, as its principle id and member id, and by principle the count of members no audit has assessed,
-      # beside the members acknowledging names, each as its principle id and member id.
-      #: (Project, principle_id: String, acknowledging: Array[[String, String]]) -> ListedMembers
-      def listed(project, principle_id:, acknowledging:)
-        report = ProblemReport.for(project, @principle_id)
-        ListedMembers.new(listed: report.checked.fetch("members").map { it.values_at("principle", "id") },
-                          principle_id:, acknowledging:, never_assessed: report.never_assessed)
       end
     end
   end

@@ -255,6 +255,10 @@
             "x-unmatched-advice": "is not this template's placeholder nor a full commit sha, as an answer filled from another template leaves it: start from this request's response_template",
             "description": "The full sha of the commit whose audit record, at .principles/audits/ID.json or the earlier .memeplex/audits/ID.json, left this finding open at first_raised_at. The one other value is the template's placeholder, word for word, which Models::PriorFindingDecision reads as not given, so only a sha reaches git."
           },
+          "check_to_add": {
+            "type": ["string", "null"],
+            "description": "On a still_holds decision that leaves the finding deferred and waiting on no one, the check it lacks, which list-open-findings offers as its next move; null drops the one it carried. Leaving it out keeps it. Models::CheckToAdd refuses one it could not offer."
+          },
           "waits_on": {
             "type": ["string", "null"],
             "description": "On a still_holds decision that leaves the finding deferred, a new one line saying whom it waits on and to decide what; null drops the one it carried. Leaving it out keeps it."

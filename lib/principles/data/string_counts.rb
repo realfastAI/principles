@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "tempfile"
+require_relative "file_batches"
 require_relative "ran"
 
 module Principles
@@ -14,14 +15,14 @@ module Principles
       COUNT = '"\(input_filename | split("/") | last)\t\([.. | strings] | length)"'
 
       # Each of files, in the requests folder, with its count of strings, and whether jq read every file through and
-      # wrote no error, whose words are never kept, since they can quote a value from a request.
+      # wrote no error, whose words are never kept, since they can quote a value from a request; a jq run a batch.
       #: (String, Array[String]) -> [Hash[String, Integer], bool]
       def self.of(requests, files)
         return [{}, true] if files.empty?
 
         Tempfile.create("principles-count-errors") do |errors|
-          printed, status = Ran.run(["jq", "-r", COUNT, *files], requests, errors.path)
-          [counted(printed), [0].include?(status) && File.empty?(errors.path)]
+          runs = FileBatches.new.of(files).map { Ran.run(["jq", "-r", COUNT, *it], requests, errors.path) }
+          [counted(runs.map(&:first).join), runs.all? { |_, status| [0].include?(status) } && File.empty?(errors.path)]
         end
       end
 

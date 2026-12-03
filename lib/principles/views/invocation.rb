@@ -34,6 +34,12 @@ module Principles
         Invocation.new(executable: @executable, project: @project, temp_directory: @temp_directory, named: false)
       end
 
+      # The same invocation, its commands naming executable instead.
+      #: (String) -> Invocation
+      def run_by(executable)
+        Invocation.new(executable:, project: @project, temp_directory: @temp_directory, named: @named)
+      end
+
       # Whether each command names the project.
       #: () -> bool
       def named? = @named
@@ -50,6 +56,11 @@ module Principles
       # path may, every option comes first and "--" ends them, so the value is not read as an option.
       #: (String, *String, ?options: Array[String], ?usage: String?) -> String
       def in_project(command, *values, options: [], usage: nil) = listed_in_project(command, values, options:, usage:)
+
+      # The command that starts principle_id's full audit in this project, printing its index with every part the agent
+      # judges from, so the agent waits for the request once.
+      #: (String) -> String
+      def full_audit(principle_id) = in_project("start-audit", principle_id, options: ["--as", "read-to-judge"])
 
       # The command that answers request request_id in this project: from file, the --file value an answer was
       # checked from, as given, or before there is one, from a FILE the agent names.

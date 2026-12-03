@@ -2,7 +2,6 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "audit_record"
 require_relative "correction_basis"
 
 module Principles
@@ -27,7 +26,7 @@ module Principles
       #: (String, AuditRecord?, file: String) -> OpenCorrection
       def self.kept(id, record, file:)
         kept = record&.correction
-        return new(kept.fetch("request_id"), kept.fetch("basis")) if kept
+        return kept if kept
 
         raise Error.new("no_open_correction", "#{id} has no open correction to print", repair(id, open: record&.open?),
                         file)
@@ -42,6 +41,10 @@ module Principles
         "Start a full audit, whose assessment with findings opens a correction: #{Error::EXECUTABLE} start-audit #{id}"
       end
       private_class_method :repair
+
+      # The correction as an audit record stores it, its request_id and basis.
+      #: (Hash[String, untyped]) -> OpenCorrection
+      def self.stored(fields) = new(fields.fetch("request_id"), fields.fetch("basis"))
 
       #: (String, Hash[String, untyped]) -> void
       def initialize(request_id, basis)

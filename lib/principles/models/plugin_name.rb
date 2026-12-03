@@ -16,6 +16,10 @@ module Principles
       #: () -> String
       def marketplace = @name.split("@", 2).last.to_s
 
+      # The plugin's own name: what comes before the first @.
+      #: () -> String
+      def plugin = @name.split("@", 2).first.to_s
+
       #: () -> String
       def to_s = @name
     end

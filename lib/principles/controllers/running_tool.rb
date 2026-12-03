@@ -21,20 +21,27 @@ module Principles
       # entry point gives itself for the same reason.
       ON_PATH = Models::RunsFrom::PLUGIN_EXECUTABLE
 
-      # The folders the process was given, as Launch reads them: cwd, the one this run was started in, by its real
-      # path, or nil when it is gone; temp_directory, its temporary folder, where a printed next step saves an answer.
-      class Folders
+      # Where this run was started, as Launch reads it: cwd, the folder it was started in, by its real
+      # path, or nil when it is gone; temp_directory, its temporary folder, where a printed next step saves an answer;
+      # host_ancestry, the command lines of the processes it descends from, read only when a command needs them.
+      class Started
         #: String?
         attr_reader :cwd
         #: String
         attr_reader :temp_directory
 
-        #: (temp_directory: String, ?cwd: String?) -> void
-        def initialize(temp_directory:, cwd: nil)
+        #: (temp_directory: String, ?cwd: String?, ?host_ancestry: ^() -> Array[String]?) -> void
+        def initialize(temp_directory:, cwd: nil, host_ancestry: -> {})
           @cwd = cwd
           @temp_directory = temp_directory
+          @host_ancestry = host_ancestry
           freeze
         end
+
+        # The command lines of the processes this run descends from, the parent first, as a hook's run names the host
+        # that started it; nil when they cannot be read, so nothing is known of that launch.
+        #: () -> Array[String]?
+        def host_ancestry = @host_ancestry.call
       end
 
       # What PATH says of this run, as Launch reads it, each read only when a command needs it: other gives the path
@@ -66,16 +73,16 @@ module Principles
       end
 
       # version gives the version running, read only when a command needs it, since in a checkout reading it
-      # asks git; on_path is what PATH says of this run; folders are the folders the process was given;
+      # asks git; on_path is what PATH says of this run; started is where it was started;
       # bundle_gemfile is the Gemfile bundler ran this run under, or nil when it did not.
-      #: (executable: String, version: ^() -> String, folders: Folders, ?on_path: OnPath, ?bundle_gemfile: String?)
+      #: (executable: String, version: ^() -> String, started: Started, ?on_path: OnPath, ?bundle_gemfile: String?)
       #|  -> void
-      def initialize(executable:, version:, folders:, on_path: OnPath.new, bundle_gemfile: nil)
+      def initialize(executable:, version:, started:, on_path: OnPath.new, bundle_gemfile: nil)
         @executable = executable
         @bundle_gemfile = bundle_gemfile
         @version = version
         @on_path = on_path
-        @folders = folders
+        @started = started
         freeze
       end
 
@@ -97,9 +104,13 @@ module Principles
       #: () -> bool
       def launched_on_path? = @on_path.launched?
 
+      # The command lines of the processes this run descends from, as Started gives them.
+      #: () -> Array[String]?
+      def host_ancestry = @started.host_ancestry
+
       # This machine's temporary folder, as the process was given it.
       #: () -> String
-      def temp_directory = @folders.temp_directory
+      def temp_directory = @started.temp_directory
 
       # Where this run comes from, by the entry point it was invoked through, whatever its commands are printed as.
       #: () -> Models::RunsFrom
@@ -113,8 +124,8 @@ module Principles
       #: (String, ?answer_folder: String?) -> Views::Invocation
       def invocation(root, answer_folder: nil)
         Views::Invocation.new(executable: executable, project: root,
-                              temp_directory: answer_folder || @folders.temp_directory,
-                              named: !bare_from_path? || root != @folders.cwd)
+                              temp_directory: answer_folder || @started.temp_directory,
+                              named: !bare_from_path? || root != @started.cwd)
       end
 
       # Another principles earlier on PATH than this one, which a bare principles command runs in its place, asked

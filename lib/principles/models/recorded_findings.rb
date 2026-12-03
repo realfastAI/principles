@@ -38,6 +38,10 @@ module Principles
       #: () -> Array[String]
       def fixed_ids = @findings.select(&:fixed?).map(&:id)
 
+      # Those its audit fixed, as the next full audit lists them.
+      #: () -> Array[Hash[String, untyped]]
+      def fixed = @findings.select(&:fixed?).map(&:as_fixed)
+
       # These findings with each decision applied to the one it names, dated at.
       #: (Array[FindingDecision], at: String) -> RecordedFindings
       def decided(decisions, at:)

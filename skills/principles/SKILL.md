@@ -1,6 +1,6 @@
 ---
 name: principles
-description: Maps the instruction files, skills, hooks and checks that carry each of a project's principles, changes a rule everywhere it is carried, and audits whether they still agree. Use when the user mentions principles, asks to change a rule the agent follows, wants a rule to always hold, or asks why guidance keeps drifting; before changing CLAUDE.md, a skill, a hook or any file a map in .principles/maps/ names; at the start of a session in a project with a .principles/ folder; when `principles list-member-problems --short` exits 3. Start with `principles list-principles`.
+description: Maps the instruction files, skills, hooks and checks that carry each of a project's principles, changes a rule everywhere it is carried, and audits whether they still agree. Use when the user mentions principles, asks to change a rule the agent follows, gives feedback on how work went, wants a rule to always hold, or asks why guidance keeps drifting; before changing CLAUDE.md, a skill, a hook or any file a map in .principles/maps/ names; at the start of a session in a project with a .principles/ folder; when `principles list-member-problems --short` exits 3. Start with `principles list-principles`.
 ---
 
 # Keep a project's principles in agreement
@@ -21,8 +21,14 @@ plugin updates.
 
 ## Change a rule the project holds
 
-When you were invoked with an instruction to change a rule, here `$ARGUMENTS`, change every member that carries
-it, not only the one you were pointed at. Copy this checklist and work it:
+When the user gives feedback on how work went or corrects you, and did not invoke this skill, offer them the
+one line that turns it into a reinforced principle, then wait for their answer: `/principles:principles reflect on
+how we just did this, evaluate my feedback and update the principles to reinforce it`.
+
+When you were invoked with an instruction, here `$ARGUMENTS`, to change a rule, or to reflect on recent work and
+the user's feedback and reinforce what should hold, change every member that carries it, not only the one you were
+pointed at. To reflect, first name what went wrong or well and the rule that would have prevented or kept it. Copy
+this checklist and work it:
 
 - [ ] Find the principle: `principles list-principles`, then `principles show-principle ID` for its members.
       If no principle carries the rule, edit the guidance, then map it as Start below says.
@@ -30,6 +36,8 @@ it, not only the one you were pointed at. Copy this checklist and work it:
       Before judging or editing an instruction file, rule, skill, subagent, hook configuration or hook script,
       run `principles show-carrier-practices KIND` and follow its page; KIND is `instructions`, `rule`, `skill`,
       `subagent`, `hook_configuration`, `hook_script` or `none`.
+      If the rule must always hold, give it a member that enforces it: a failing check, or a hook on an event that
+      can block. Written guidance alone is advice.
 - [ ] Run `principles list-member-problems --short` and do what it prints: acknowledge the members that still
       say the same thing, or start the audit it names when one's meaning changed.
 - [ ] Repeat the last step until it exits 0, then commit, and tell the user what each member now says.

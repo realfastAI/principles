@@ -17,11 +17,10 @@ require_relative "../models/record_judged_against"
 require_relative "../views/audit_result"
 require_relative "../views/invocation"
 require_relative "../views/lines_shared_with_member"
-require_relative "../views/map_format_raised"
 require_relative "../views/carrier_checks"
 require_relative "../views/map_result"
-require_relative "../views/record_waiting_on_an_upgrade"
 require_relative "broken_member_repairs"
+require_relative "older_copies"
 require_relative "running_tool"
 
 module Principles
@@ -63,10 +62,15 @@ module Principles
       end
 
       # Saves the map, and nothing else, then prints the result the block builds from the map as written, saying
-      # when the write raised the map to a format some earlier release cannot read.
-      #: (Models::Principle) { (Views::PrintedPrinciple) -> Hash[String, untyped] } -> untyped
-      def write_map(map, &)
-        raised = Views::MapFormatRaised.new(map.id, **Models::MapFormatRaise.new(@principles, map).to_h)
+      # when the write raised the map to a format some earlier release cannot read. A raise that would lock an older
+      # copy out of a map it reads is refused first, unless the agent agreed to it with --raise-format.
+      # options are the command's, given only by one that takes --raise-format, which agrees to the raise; unnamed is
+      # map as it would be with its new member's name and reason left out, when it has one, whose format the refusal
+      # weighs.
+      #: (Models::Principle, ?Hash[String, untyped]?, ?Models::Principle?)
+      #|   { (Views::PrintedPrinciple) -> Hash[String, untyped] } -> untyped
+      def write_map(map, options = nil, unnamed = nil, &)
+        raised = older_copies.map_format(Models::MapFormatRaise.new(@principles, map), options, unnamed)
         wrote = @principles.save(map)
         yield(printed_principle(map)).merge("wrote" => [wrote]).merge(raised.to_h)
       end
@@ -115,17 +119,11 @@ module Principles
         @tool.invocation(@project.root, answer_folder:)
       end
 
-      # Principle id as waiting on an upgrade, when a later copy wrote its record.
-      #: (String) -> Views::RecordWaitingOnAnUpgrade?
-      def waiting_on_an_upgrade(id)
-        format = @audit_records.newer_format(id) or return
-        Views::RecordWaitingOnAnUpgrade.new(principle: id, format: format.number, first_release: format.first_release,
-                                            newest: Models::RecordFormat::NEWEST, update: format.update_either_way)
+      # What the commands print about copies of principles older than the one that wrote the project's records.
+      #: () -> OlderCopies
+      def older_copies
+        OlderCopies.new(@audit_records, project: @project, runs_from: @tool.runs_from)
       end
-
-      # The line saying principle id's audits wait on an upgrade, as a field to print beside it, or none.
-      #: (String) -> Hash[String, String]
-      def waiting_beside(id) = waiting_on_an_upgrade(id)&.beside || {}
 
       #: () -> Views::AuditResult
       def audit_result

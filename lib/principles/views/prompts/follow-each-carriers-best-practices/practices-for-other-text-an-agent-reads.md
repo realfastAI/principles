@@ -9,9 +9,10 @@ must always hold have a mechanism, not louder words?
 
 ## How it loads decides what it costs
 - A page the agent opens when a rule names it costs nothing until then. Keep it that way: point to it by path, and do not import or paste it into an always-loaded file.
-- Text a program prints into context, such as a command's prompt or a monitor's message, is a carrier too. If it prints every session or on every tick, treat it as always-loaded: short, quiet when nothing needs doing, and pointing to a command for depth.
+- Text a program prints into context, such as a command's prompt or a monitor's message, is a carrier too, and enters whole. If it prints every session or on every tick, treat it as always-loaded: short, quiet when nothing needs doing, and pointing to a command for depth.
 - A subagent sees only its brief and the files it loads. A step that hands work over puts everything needed in the brief. (Claude Code)
-- After compaction, only the start of a long loaded body may survive. Put the instructions that hold throughout at the top. (Claude Code)
+- After compaction, only the start of a long loaded body may survive, and a path-scoped rule may be summarised away until its next matching file. Put the instructions that hold throughout at the top. (Claude Code)
+- A session timer, such as `/loop`, ends with the session. A duty that must outlive it needs a hook or a check. (Claude Code)
 
 ## Altitude and length
 - Too low is a brittle list of exact commands that breaks when the setting differs. Too high is advice with no concrete signal. Aim for a rule and a discriminator the agent can apply to a case nobody foresaw.
@@ -30,7 +31,7 @@ must always hold have a mechanism, not louder words?
 - Only a separate check confirms a claim, such as a fresh-context reviewer or a test run before and after, not by its author's account.
 
 ## Mechanism
-- Text is weighed, not obeyed. A rule that must fire every time needs a hook, a permission denial or a build that fails without it. Another model's verdict informs a person; it does not gate the work.
+- Text is weighed, not obeyed. A rule that must fire every time needs a hook, a permission denial or a build that fails without it. Another model's verdict, a prompt or agent hook's included, informs a person; it does not gate the work.
 - Corrected twice on the same rule, change the mechanism, not the sentence.
 
 Sources: [best practices](https://code.claude.com/docs/en/best-practices),

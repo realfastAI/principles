@@ -9,6 +9,7 @@ require_relative "bounded_file"
 require_relative "candidate_files_found"
 require_relative "linked_path"
 require_relative "requested_candidate_files"
+require_relative "unignored_by_git"
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
   module Data
@@ -113,6 +114,10 @@ module Principles
 
       #: (Array[String]) -> Array[String]?
       def ignored_paths(paths) = IgnoredByGit.new(@root, paths).facts&.fetch("ignored")
+
+      # The files under folder git tracks or does not ignore, as UnignoredByGit says.
+      #: (String) -> Array[String]?
+      def unignored_under(folder) = UnignoredByGit.new(@root, folder).paths
 
       # JSON from the file at path, which a refusal's message calls named.
       #: (String, ?named: String) -> untyped

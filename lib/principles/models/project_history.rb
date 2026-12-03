@@ -10,6 +10,7 @@ require_relative "commits_brought_in"
 require_relative "uncommitted_files"
 require_relative "captured_head"
 require_relative "tracked_paths"
+require_relative "text_last_changed"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -112,6 +113,11 @@ module Principles
         head
       end
 
+      # Each commit that changed path, newest first, with the path its file had there across its moves; none outside
+      # git.
+      #: (String) -> Array[Hash[String, String]]
+      def versions_following(path) = @repository.versions_following(path)
+
       # The project as commit holds it.
       #: (String) -> ProjectAtCommit
       def at(commit) = ProjectAtCommit.new(@repository, @files, commit)
@@ -163,10 +169,17 @@ module Principles
       end
 
       # Every commit on the first-parent line of head, the HEAD this history first named, that changed any of paths,
-      # newest first; with since, only those after it.
-      #: (Array[String], ?since: String?) -> Array[Hash[String, String]]
-      def commits_touching(paths, since: nil)
-        @repository.commits_touching(through_links(paths), since: since, up_to: head || "HEAD")
+      # newest first; with since, only those after it, and with limit, only the newest limit of them.
+      #: (Array[String], ?since: String?, ?limit: Integer?) -> Array[Hash[String, String]]
+      def commits_touching(paths, since: nil, limit: nil)
+        @repository.commits_touching(through_links(paths), since: since, up_to: head || "HEAD", limit:)
+      end
+
+      # The commit on head's first-parent line that last changed text, a member's text now in path, as TextLastChanged
+      # finds it among the commits touching path; nil when none holds it as it is now.
+      #: (String, String) -> Hash[String, String]?
+      def text_last_changed(path, text)
+        TextLastChanged.new(text).among(commits_touching([path])) { at(it).text(path) }
       end
 
       # The newest commit on at's first-parent line that changed any of paths, a link on the way to one or the file they

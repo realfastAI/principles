@@ -97,13 +97,16 @@ module Principles
                                                      user_folder: @user_request_logging)
       end
 
-      # The plugins Claude Code installed that a session in the project loads, as installed for its main checkout.
       # The entries in the user's own settings that turn request logging on for every session they start.
       #: () -> UserSettingsEntries
       def user_settings_entries = UserSettingsEntries.new(@claude_code, @user_request_logging)
 
+      # The plugins Claude Code installed that a session in the project loads, as installed for its own folder or
+      # its main checkout.
       #: () -> InstalledPlugins
-      def installed_plugins = InstalledPlugins.new(@claude_code, main_checkout: @repository.main_checkout_root)
+      def installed_plugins
+        InstalledPlugins.new(@claude_code, project: root, main_checkout: @repository.main_checkout_root)
+      end
 
       # The project's history, one for the whole command, so every read names the HEAD it first read.
       #: () -> ProjectHistory

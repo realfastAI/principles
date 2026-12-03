@@ -4,6 +4,7 @@
 require_relative "../data/request_logging_folder"
 require_relative "../error"
 require_relative "carrier_kind"
+require_relative "distinctive_lines"
 require_relative "member"
 require_relative "member_text_as_sent"
 require_relative "misspelt_member_id"
@@ -16,11 +17,10 @@ module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
     # Which mapped members' text the captured requests hold. Each member is measured by its lines long enough to be
-    # told apart from common text, its leading indentation stripped since a host may re-indent; rg finds the decoded
-    # request lines holding one, and each member is reported by where its lines were seen.
+    # told apart from common text and held in no other mapped file, its leading indentation stripped since a host may
+    # re-indent; rg finds the decoded request lines holding one, and each member is reported by where its lines were
+    # seen.
     class MembersInLoggedRequests
-      # A line shorter than this, in bytes, is too common to say a member reached a request.
-      SHORTEST_LINE = 24
       # The folder a request names when the agent read or named a captured request in it, so what is found there may
       # be a quote of an earlier request rather than what the host loaded. rg finds lines holding it; only one naming a
       # request file in it counts, since a member may document the folder itself.
@@ -30,7 +30,7 @@ module Principles
       STATUSES = %w[present present_but_not_loaded absent not_a_carrier unmeasurable].freeze #: Array[String]
 
       # One mapped member: its principle, its key, the member as its map holds it now, the lines it is measured by,
-      # and the kind of carrier its file is.
+      # as DistinctiveLines gives them, and the kind of carrier its file is.
       class Measured
         #: String
         attr_reader :principle, :member
@@ -38,12 +38,12 @@ module Principles
         #: Array[String]
         attr_reader :lines
 
-        #: (principle: String, member: String, mapped: Member, text: String, carrier: CarrierKind) -> void
-        def initialize(principle:, member:, mapped:, text:, carrier:)
+        #: (principle: String, member: String, mapped: Member, lines: Array[String], carrier: CarrierKind) -> void
+        def initialize(principle:, member:, mapped:, lines:, carrier:)
           @principle = principle
           @member = member
           @mapped = mapped
-          @lines = text.lines.map(&:strip).select { it.bytesize >= SHORTEST_LINE }.uniq.freeze #: Array[String]
+          @lines = lines.dup.freeze #: Array[String]
           @carrier = carrier
           freeze
         end
@@ -151,7 +151,8 @@ module Principles
       #: (Project) -> MembersInLoggedRequests
       def self.mapped_in(project)
         principles = project.principles
-        new(principles.ids.flat_map { |id| measured(project, id, principles.find(id).members, &:key) })
+        distinctive = distinctive_in(project)
+        new(principles.ids.flat_map { |id| measured(project, id, principles.find(id).members, distinctive, &:key) })
       end
 
       # Every member of project's own files, not a plugin's, whose text has no line long enough to be told apart from
@@ -160,28 +161,45 @@ module Principles
       #: (Project) -> Array[Measured]
       def self.too_short_in(project)
         principles = project.principles
-        principles.ids.flat_map { |id| measured(project, id, principles.find(id).members.in_project, &:key) }
-                  .select(&:too_short?)
+        distinctive = distinctive_in(project)
+        principles.ids.flat_map do |id|
+          measured(project, id, principles.find(id).members.in_project, distinctive, &:key)
+        end.select(&:too_short?)
       end
 
       # The members of map whose ids are in listed, each named by its id as the audit's request lists it.
       #: (Project, Principle, Array[String]) -> MembersInLoggedRequests
       def self.listed_in(project, map, listed)
-        new(measured(project, map.id, map.members, &:id).select { listed.include?(it.member) })
+        new(measured(project, map.id, map.members, distinctive_in(project), &:id).select { listed.include?(it.member) })
       end
 
-      # Each of members of the principle, named as name gives, with its text now as a host sends it and the kind of
-      # carrier it is.
-      #: (Project, String, PrincipleMembers) { (Member) -> String } -> Array[Measured]
-      def self.measured(project, principle, members, &name)
+      # Each of members of the principle, named as name gives, with the lines of its text now, as a host sends it,
+      # that distinctive gives, and the kind of carrier it is.
+      #: (Project, String, PrincipleMembers, DistinctiveLines) { (Member) -> String } -> Array[Measured]
+      def self.measured(project, principle, members, distinctive, &name)
         loads = project.harness.member_loads(members)
         members.map do |member|
           Measured.new(principle:, member: name.call(member), mapped: member,
-                       text: MemberTextAsSent.of(project, member.locator).to_s,
+                       lines: distinctive.of(text_as_sent(project, member)),
                        carrier: loads.fetch(member.id).carrier_kind)
         end
       end
       private_class_method :measured
+
+      # The lines that tell each mapped member of project apart, judged against every mapped member's text.
+      #: (Project) -> DistinctiveLines
+      def self.distinctive_in(project)
+        principles = project.principles
+        DistinctiveLines.new(principles.ids.flat_map do |id|
+          principles.find(id).members.map { [it.path, text_as_sent(project, it)] }
+        end)
+      end
+      private_class_method :distinctive_in
+
+      # member's text now, as a host sends it.
+      #: (Project, Member) -> String
+      def self.text_as_sent(project, member) = MemberTextAsSent.of(project, member.locator).to_s
+      private_class_method :text_as_sent
 
       #: (Array[Measured]) -> void
       def initialize(members)

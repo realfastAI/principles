@@ -3,6 +3,7 @@
 
 require "json"
 require "tempfile"
+require_relative "file_batches"
 require_relative "ran"
 
 module Principles
@@ -32,12 +33,13 @@ module Principles
         end
       end
 
-      # Each of files the command lists, run with them in the requests folder, and whether it found one or none and
-      # wrote no error to errors.
+      # Each of files the command lists, run with them in the requests folder a batch a run, and whether each run
+      # found one or none and none wrote an error to errors.
       #: (String, Array[String], Array[String], File) -> [Array[String], bool]
       def self.listed_by(requests, command, files, errors)
-        printed, status = Ran.run([*command, "--", *files], requests, errors.path)
-        [files & printed.split("\n"), [0, 1].include?(status) && File.empty?(errors.path)]
+        runs = FileBatches.new.of(files).map { Ran.run([*command, "--", *it], requests, errors.path) }
+        printed = runs.flat_map { |lines, _| lines.split("\n") }
+        [files & printed, runs.all? { |_, status| [0, 1].include?(status) } && File.empty?(errors.path)]
       end
 
       # Each form a JSON writer may write pattern in inside a string.

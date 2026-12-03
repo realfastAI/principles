@@ -1,25 +1,40 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative "member_file"
 require_relative "frontmatter_fields"
 require_relative "prose_line"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
-    # A Markdown file, where a member may be a section: a heading and what follows it, up to the next heading
-    # at its level or above.
-    class MarkdownFile < MemberFile
+    # The type of a Markdown file, where a member may be a section: a heading and what follows it, up to the next
+    # heading at its level or above.
+    class MarkdownFile
+      #: (path: String, text: String) -> void
+      def initialize(path:, text:)
+        @path = path
+        @text = text
+        freeze
+      end
+
       # The last line of the paragraph or list item that a passage named by its opening alone maps only the first
-      # line of, so the agent can judge whether it meant the whole; nil when no line continues it.
-      #: (Locator) -> Integer?
-      def continues_to(locator)
+      # line of, so the agent can judge whether it meant the whole; nil when no line continues it. file locates it.
+      #: (Locator, MemberFile) -> Integer?
+      def continues_to(locator, file)
         return unless locator.starting_at && !locator.ending_at
 
-        last = locate(locator).last_line
+        last = file.locate(locator).last_line
         ending = block_end(last)
         ending unless ending == last
+      end
+
+      # The frontmatter field the reference's query names, or the section under its heading, or the whole text.
+      #: (Array[String], Locator) -> [Integer, Integer]
+      def region(lines, locator)
+        query = locator.query
+        return FrontmatterFields.new(path: @path, lines: lines).field(query) if query
+
+        section(lines, locator.heading)
       end
 
       private
@@ -31,15 +46,6 @@ module Principles
         return line if ProseLine.new(@text.lines.fetch(line - 1)).heading?
 
         line + @text.lines.drop(line).take_while { ProseLine.new(it).continues? }.length
-      end
-
-      # The frontmatter field the reference's query names, or the section under its heading, or the whole text.
-      #: (Array[String], Locator) -> [Integer, Integer]
-      def region(lines, locator)
-        query = locator.query
-        return FrontmatterFields.new(path: @path, lines: lines).field(query) if query
-
-        section(lines, locator.heading)
       end
 
       # The line range of the Markdown section under heading, or the whole text without one. A section runs

@@ -5,6 +5,7 @@ require "json"
 require "time"
 require_relative "logged_request_matches"
 require_relative "request_shape"
+require_relative "requests_read_through"
 
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -43,19 +44,23 @@ module Principles
         | "\($request)\t\((.tools // []) | length)\t\((.messages // []) | length)\t\($ending)\t\($thread)"
       JQ
 
-      # DEFERRED, printing nothing, so a file it stops at fails it. It stands for both programs the other reads run:
-      # LoggedRequestMatches::DECODE reads any whole JSON through, so a file it stops at DEFERRED stops at too, and
-      # probing with it alone spares decoding every string of every request twice.
-      PROBE = "(#{DEFERRED}) | empty".freeze #: String
+      # DEFERRED's lines, each after deferred and a tab, and SHAPES', each after shape and a tab, in one pass over
+      # each request, so a file it stops at fails it. It also stands for the other reads: LoggedRequestMatches::DECODE
+      # reads any whole JSON through, so a file it stops at this stops at too, and reading with it spares decoding
+      # every string of every request twice.
+      READ = "((#{DEFERRED}) | \"deferred\\t\" + .), ((#{SHAPES}) | \"shape\\t\" + .)".freeze #: String
 
-      # Reads which request files the scan can read through once, here, so every read of this scan leaves the same ones
-      # out. That runs jq as the scan is built, which is fine as a command builds one scan per run.
+      # Reads which request files the scan can read through once, here, with each one's shape and deferred tools, so
+      # every read of this scan leaves the same ones out. That runs jq as the scan is built, which is fine as a command
+      # builds one scan per run.
       # only names the request files to read, by name, when the folder holds other sessions' too; every one when nil.
       #: (String, ?only: Array[String]?) -> void
       def initialize(requests, only: nil)
         @requests = requests
         @only = only
-        @unreadable = unreadable_files.freeze #: Array[Hash[String, String]]
+        lines, unreadable = RequestsReadThrough.new(requests, READ).of(request_files)
+        @unreadable = unreadable.freeze #: Array[Hash[String, String]]
+        @read = by_tag(lines).freeze #: Hash[String, Array[String]]
         freeze
       end
 
@@ -104,11 +109,7 @@ module Principles
       # Each tool a request defers loading, as [request, path].
       #: () -> Array[[String, String]]
       def deferred_tools
-        files = readable_files
-        return [] if files.empty?
-
-        listed = IO.popen(["jq", "-r", DEFERRED, *files], chdir: @requests, &:read)
-        listed.to_s.lines.map do |line|
+        @read.fetch("deferred", []).map do |line|
           request, path = line.chomp.split("\t", 2)
           [request.to_s, path.to_s]
         end
@@ -117,11 +118,7 @@ module Principles
       # The shape of each request it reads through, by request.
       #: () -> Hash[String, RequestShape]
       def request_shapes
-        files = readable_files
-        return {} if files.empty?
-
-        listed = IO.popen(["jq", "-r", SHAPES, *files], chdir: @requests, &:read)
-        listed.to_s.lines.to_h do |line|
+        @read.fetch("shape", []).to_h do |line|
           request, tools, messages, ending, thread = line.chomp.split("\t", 5)
           [request.to_s, RequestShape.new(tools: Integer(tools), messages: Integer(messages), ending: ending.to_s,
                                           thread: thread.to_s)]
@@ -129,6 +126,17 @@ module Principles
       end
 
       private
+
+      # READ's lines by their tag, deferred or shape, each without it.
+      #: (Array[String]) -> Hash[String, Array[String]]
+      def by_tag(lines)
+        tags = {} #: Hash[String, Array[String]]
+        lines.each do |line|
+          tag, rest = line.split("\t", 2)
+          (tags[tag.to_s] ||= []) << rest.to_s
+        end
+        tags
+      end
 
       # When request file name was last written, in UTC to the millisecond.
       #: (String) -> String
@@ -140,27 +148,8 @@ module Principles
         @only ? found & @only : found
       end
 
-      # One jq run probes every request file, and each is probed alone only when that run fails. The reason is a fixed
-      # code, never jq's message, which can quote a value from the request.
-      #: () -> Array[Hash[String, String]]
-      def unreadable_files
-        files = request_files
-        return [] if files.empty? || runs?(PROBE, files)
-
-        files.reject { runs?(PROBE, [it]) }
-             .map { { "request" => it, "reason" => runs?("empty", [it]) ? "not_decoded" : "not_whole_json" } }
-      end
-
       #: () -> Array[String]
       def readable_files = request_files - @unreadable.map { it.fetch("request") }
-
-      # Whether jq runs program, which prints nothing, through every one of files. jq's exit status tells only whether
-      # the last file failed, so an error it printed for any other file fails it too; its words are never kept.
-      #: (String, Array[String]) -> bool
-      def runs?(program, files)
-        printed = IO.popen(["jq", program, *files], chdir: @requests, err: %i[child out], &:read)
-        Process.last_status&.success? == true && printed.to_s.empty?
-      end
 
       # The query_source and timestamp of each request the index names, by its file name.
       #: () -> Hash[String, Hash[String, String?]]

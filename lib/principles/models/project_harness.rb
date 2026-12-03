@@ -6,6 +6,7 @@ require_relative "hook_commands"
 require_relative "loaded_files"
 require_relative "member_loads"
 require_relative "plugin_enabled_in_project_settings"
+require_relative "shipped_skill_descriptions"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -31,6 +32,21 @@ module Principles
       #: (PrincipleMembers, HookCommands) -> LoadedFiles
       def loaded_files(members, hooks) = LoadedFiles.read(@files, members, hooks: hooks)
 
+      # The files the project loads into every session, from the instruction files hosts load by convention. Which
+      # hooks name a file changes no count, so none are read, as at a commit.
+      #: () -> LoadedFiles
+      def always_loaded_files
+        paths = @files.inventory.fetch("files").map { it.fetch("path") }
+        LoadedFiles.of_texts(paths.map { [it, readable_text(it)] }, hooks: HookCommands.new({}))
+      end
+
+      # The skills the project ships in its plugin, with the description bytes each lists in its users' sessions.
+      #: () -> ShippedSkillDescriptions
+      def shipped_skill_descriptions
+        found = @files.inventory(matching: [ShippedSkillDescriptions::GLOB], conventional: false)
+        ShippedSkillDescriptions.new(found.fetch("files").map { [it.fetch("path"), readable_text(it.fetch("path"))] })
+      end
+
       # The command hooks in each of paths present, the project settings files unless others are given.
       #: (?Array[String]) -> HookCommands
       def hook_commands(paths = HookCommands::SETTINGS) = HookCommands.read(@files, paths)
@@ -43,6 +59,16 @@ module Principles
       # into it.
       #: (String) -> String?
       def path_in_project(absolute) = @files.path_in_project(absolute)
+
+      private
+
+      # path's text, or nil when it cannot be read.
+      #: (String) -> String?
+      def readable_text(path)
+        @files.read_text(path)
+      rescue Error
+        nil
+      end
     end
   end
 end

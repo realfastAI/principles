@@ -29,7 +29,7 @@
         },
         "deferred": {
           "type": "object",
-          "required": ["action", "reason", "changed_members", "evidence", "recorded_at", "waits_on"],
+          "required": ["action", "reason", "changed_members", "evidence", "recorded_at", "waits_on", "check_to_add"],
           "additionalProperties": false,
           "properties": {
             "action": { "const": "deferred" },
@@ -37,7 +37,8 @@
             "changed_members": { "type": "array", "items": { "type": "string" } },
             "evidence": { "type": "array", "items": { "type": "object" } },
             "recorded_at": { "type": ["object", "null"] },
-            "waits_on": { "type": "string", "minLength": 1 }
+            "waits_on": { "type": "string", "minLength": 1 },
+            "check_to_add": { "type": "string", "minLength": 1 }
           }
         },
         "accepted": {

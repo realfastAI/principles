@@ -57,15 +57,6 @@ module Principles
         result.merge("next_action" => "#{waits}Submit the same answer unchanged, as you gave it: #{submit}")
       end
 
-      # show-answer-check's acceptable result, with each carried member whose kept assessment names a finding the
-      # answer decides other than still_holds under carried_assessments_citing_decided_findings, and a first line
-      # asking the agent to judge each; unchanged when there is none.
-      #: (Hash[String, untyped], Array[Hash[String, untyped]]) -> Hash[String, untyped]
-      def citing_decided_findings(acceptable, carried)
-        judged_first(acceptable, "carried_assessments_citing_decided_findings", carried,
-                     Prompts.text("assess-every-member/judge-a-carried-assessment-citing-a-decided-finding"))
-      end
-
       # show-answer-check's acceptable result, with each prior finding whose write-up pointer the answer drops with
       # null, and the pointer it had, under prior_findings_pointers_dropped, and a first line asking the agent to
       # confirm each; unchanged when there is none.
@@ -84,15 +75,6 @@ module Principles
         line = Prompts.text("dispose-of-each-finding/confirm-each-deferral-written-up-nowhere",
                             finding_ids: ProseList.new(finding_ids).to_s)
         acceptable.merge("next_action" => "#{line}\n#{acceptable.fetch("next_action")}")
-      end
-
-      # submit-answer's result for principle_id's assessment, as citing_decided_findings gives show-answer-check's,
-      # its first line saying, since the answer is now written, that the next full audit judges each afresh.
-      #: (Hash[String, untyped], Array[Hash[String, untyped]], String) -> Hash[String, untyped]
-      def submitted_citing_decided_findings(result, carried, principle_id)
-        judged_first(result, "carried_assessments_citing_decided_findings", carried,
-                     Prompts.text("assess-every-member/judge-a-submitted-carried-assessment-citing-a-decided-finding",
-                                  start_audit: @invocation.in_project("start-audit", principle_id)))
       end
 
       # start-audit: the assessment request, as a judgement to answer under its request id, its context naming the
@@ -135,7 +117,7 @@ module Principles
                    "files_to_commit" => changes.files_to_commit,
                    "limits" => Prompts.text("report-the-completed-audit/what-completion-means"),
                    **changed.except("files_to_commit"), **commit.fields }
-        next_action = CompletedAuditNextStep.new(@invocation).to_s(principle_id, changes, commit)
+        next_action = CompletedAuditNextStep.new(@invocation).to_s(changes, commit)
         decisions.added_to(output).merge("next_action" => next_action,
                                          "full_record" => @invocation.in_project("show-audit", principle_id))
       end

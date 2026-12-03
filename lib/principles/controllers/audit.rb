@@ -69,8 +69,9 @@ module Principles
                         "Run instead: #{invocation.in_project("start-audit", id, usage: "--open-findings")}")
       end
 
-      # A full audit's request, or with --as template its answer alone, or with --instruction one instruction field
-      # of it, or with --part one other part of it, or one member's slot of the answer beside --as template.
+      # A full audit's index, which the agent chooses parts from, unless the request is asked whole with --as request,
+      # or with --as template its answer alone, or with --instruction one instruction field of it, or with --part
+      # other parts of it, or one member's slot of the answer beside --as template.
       #: (String, Hash[String, untyped]) -> Hash[String, untyped]
       def full_audit(id, options)
         naming_the_executable do
@@ -78,7 +79,19 @@ module Principles
           next full.instruction(options["instruction"]) if options["instruction"]
           next full_part(full, options) if options["part"]
 
-          options["as"] ? full.to_fill : full.printed
+          in_form(full, options["as"])
+        end
+      end
+
+      # The full audit's request in the form --as names, or its index when none is named: with read-to-judge, the index
+      # and every part the agent judges from.
+      #: (FullAuditRequest, String?) -> Hash[String, untyped]
+      def in_form(full, form)
+        case form
+        when "template" then full.to_fill
+        when "request" then full.printed
+        when "read-to-judge" then full.read_to_judge
+        else full.part([Views::ContextParts::INDEX])
         end
       end
 
@@ -86,7 +99,7 @@ module Principles
       #: (FullAuditRequest, Hash[String, untyped]) -> Hash[String, untyped]
       def full_part(full, options)
         parts = options.fetch("part")
-        options["as"] ? full.slot_to_fill(parts) : full.part(parts)
+        options["as"] == "template" ? full.slot_to_fill(parts) : full.part(parts)
       end
 
       # id's committed record. With none, an id no map has is refused as show-principle refuses it, since
@@ -97,7 +110,7 @@ module Principles
       def shown_audit(id, findings:)
         @principles.find(id) unless @audit_records.exist?(id)
         record = @audit_records.fetch(id)
-        (findings ? findings_of(record) : record.shown).merge(waiting_beside(id), "wrote" => [])
+        (findings ? findings_of(record) : record.shown).merge(older_copies.waiting_beside(id), "wrote" => [])
       end
 
       # The findings of record, and of the last completed record it keeps while open.
@@ -135,7 +148,7 @@ module Principles
       #: (String?) -> Views::Lines
       def open_findings_lines(id)
         now = Time.now.utc
-        Views::FindingsResult.new(invocation).lines(open_records(id).flat_map(&:left_open).map { it.waited_at(now) })
+        Views::FindingsResult.new(invocation).lines(open_records(id).flat_map(&:left_open).map { it.moving_at(now) })
       end
 
       # The findings the last completed audit of map id, or of every map, deferred or accepted. Across
@@ -145,7 +158,7 @@ module Principles
       def open_findings(id)
         listed = Models::FindingWriteUps.of(@project, open_records(id)).listed
         result = Views::FindingsResult.new(invocation).open(listed)
-        waiting = id ? [] : @principles.ids.filter_map { waiting_on_an_upgrade(it) }
+        waiting = id ? [] : @principles.ids.filter_map { older_copies.waiting_on_an_upgrade(it) }
         result = result.merge("records_waiting_on_an_upgrade" => waiting.map(&:to_h)) unless waiting.empty?
         result.merge("wrote" => [])
       end

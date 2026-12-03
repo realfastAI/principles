@@ -100,7 +100,7 @@ module Principles
 
       # Each principle, map id's or every map's, whose record a later copy wrote, so its audits wait on an upgrade.
       #: (String?) -> Array[Views::RecordWaitingOnAnUpgrade]
-      def waiting(id) = (id ? [id] : @principles.ids).filter_map { waiting_on_an_upgrade(it) }
+      def waiting(id) = (id ? [id] : @principles.ids).filter_map { older_copies.waiting_on_an_upgrade(it) }
 
       # In git, what gives each principle's members with no baseline one, from problems and report, its result; none
       # outside git.

@@ -1,2 +1,2 @@
-%{counted}. In your first reply, ask to set principles up; on yes, run:
+%{counted}. Ask alone in your first reply: set principles up? Recommend yes; yes runs:
 %{command}

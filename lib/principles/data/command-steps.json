@@ -28,7 +28,7 @@
   "commands": [
     {
       "name": "list-candidate-files", "usage": "list-candidate-files [--commits-after REV] [--also GLOB]... [--only GLOB]...", "group": "read", "options": ["commits-after", "also", "only"],
-      "summary": "Ask what in this project looks like a principle.",
+      "summary": "Ask what here looks like a principle.",
       "help": "learn-what-a-command-does/list-candidate-files",
       "steps": [
         { "id": "list-instruction-files", "actor": "cli",
@@ -80,7 +80,7 @@
       "help": "learn-what-a-command-does/list-member-problems",
       "steps": [
         { "id": "compare-members-with-their-baselines", "actor": "cli",
-          "does": "Finds each member of map ID, or of every map, and compares its own text with the last audit's hash for it, or else with its text at the commit that mapped it where it is. Refuses while any member cannot be found or read, or a map cannot be read, so a gate can stop on the exit status; otherwise lists each changed member with what it was compared with, and with --history the commits that changed it, and counts every state. With --short, prints one tab-separated line per changed member, then one per principle counting its members no audit has assessed, and exits 3 when it prints any line.",
+          "does": "Compares each member's own text with its baseline; refuses while a member or map cannot be read, else lists each changed member and counts every state. With --short, prints one tab-separated line per changed member, then one per principle counting its members no audit has assessed, and exits 3 when it prints any line.",
           "refuses": ["broken_members"], "refuses_like": ["read-map", "read-audit"] },
         { "id": "repair-or-audit", "actor": "agent",
           "does": "For a refusal, say whether each listed member moved or is gone, and repair it. For a changed member, audit its principle when the change was meant to alter the principle.",
@@ -115,7 +115,7 @@
       "help": "learn-what-a-command-does/list-open-findings",
       "steps": [
         { "id": "read-open-findings", "actor": "cli",
-          "does": "Reads the last audit record of principle ID, or of every principle, and lists each deferred or accepted finding with its action, its members, its recorded_at pointer and when the audit was made. Says that an earlier audit's open findings are only in git. With --lines, prints each open finding on a line with its principle, id and waits_on. With --short, prints one line saying first to act on each deferred finding that waits on the agent and to raise in the first reply each that waits on a person or on no one, then how many wait on someone named or no one and how long the oldest has, and nothing when none is open; --session-start clear or compact asks for the next reply, and resume shortens it to the facts, since a resumed conversation holds the whole line already.",
+          "does": "Reads the last completed audit record of principle ID, or of every principle, and lists each deferred or accepted finding; --lines and --short print them as lines.",
           "refuses_like": ["read-map", "read-audit"] },
         { "id": "follow-up-each-finding", "actor": "agent",
           "does": "Read each finding where its recorded_at points, and decide each one at its principle's next full audit.",
@@ -125,7 +125,7 @@
     },
     {
       "name": "report-after-commit", "usage": "report-after-commit", "group": "read", "options": [],
-      "summary": "The mapped members a commit just changed, for a hook after each shell call to put beside the call's result.",
+      "summary": "The mapped members a commit just changed, for a hook to put beside each shell call's result.",
       "help": "learn-what-a-command-does/report-after-commit",
       "steps": [
         { "id": "report-after-commit", "actor": "cli",
@@ -147,7 +147,7 @@
       "help": "learn-what-a-command-does/report-at-session-start",
       "steps": [
         { "id": "report-at-session-start", "actor": "cli",
-          "does": "Reads the SessionStart hook's JSON on stdin and always exits 0, since the host adds a SessionStart hook's output to the context only then. Prints nothing in a project with no maps. Otherwise prints, each line marked principles:, for one principle whose members an audit assessed changed since, a line with its count, that its audit no longer covers them, and the list-member-problems ID command to run before the user's task, which offers acknowledging them or auditing again, or for several, one line counting them with the list-member-problems --short command that lists them, then, in git, what gives each principle's members with no baseline one, then each principle whose audit record a later release wrote, whose audits wait on an upgrade, then, while any principle awaits its first full audit, one line counting them that asks the agent to start one background subagent to follow show-first-audit-brief, tell the user, and relay its result, and at resume and compact only the count, asking for no second subagent, then, while any audit finding is left open, the one line list-open-findings --short prints, worded for the session's start. When list-member-problems refuses, prints instead its code and the command that shows its repair; input it cannot read is read as a startup." }
+          "does": "Reads the SessionStart hook's JSON on stdin and always exits 0, since the host adds a SessionStart hook's output to the context only then. Prints nothing in a project with no maps. Otherwise prints, each line marked principles:, for one principle whose members an audit assessed changed since, a line with its count, that its audit no longer covers them, and the list-member-problems ID command to run before the user's task, which offers acknowledging them or auditing again, or for several, one line counting them with the list-member-problems --short command that lists them, then, in git, what gives each principle's members with no baseline one, then each principle whose audit record a later release wrote, whose audits wait on an upgrade, then, while any principle awaits its first full audit, one line counting them that asks the agent to start one background subagent to follow show-first-audit-brief, tell the user, and relay its result, and at resume and compact only the count, asking for no second subagent, then, while any audit finding is left open, the one line list-open-findings --short prints, worded for the session's start, then, while request logging is set up here but the host was launched without its launch file, as the command lines of the processes it runs under show, one line saying this session is not logged, with the claude --settings line to relaunch with, and nothing where those command lines cannot be read. When list-member-problems refuses, prints instead its code and the command that shows its repair; input it cannot read is read as a startup." }
       ]
     },
     {
@@ -160,7 +160,7 @@
           "refuses": ["unparseable_json", "unreadable_file", "request_mismatch", "unknown_request", "stale_request", "stale_map", "undeclared_move", "moves_need_git", "map_entries_need_git", "invalid_removed_members", "empty_correction_map",
                       "incomplete_coverage", "invalid_delivery", "observation_repeats_last_audit", "invalid_check_result", "invalid_answer", "unknown_member", "duplicate_finding",
                       "incomplete_dispositions", "invalid_disposition", "claimed_change_missing", "plugin_member_read_only", "unassessed_changes", "git_history_unavailable",
-                      "no_correction_to_fill"],
+                      "carried_assessment_cites_decided_finding", "no_correction_to_fill"],
           "refuses_like": ["read-map", "read-audit", "locate-text", "rewrite-audit"] },
         { "id": "submit-the-checked-answer", "actor": "agent",
           "does": "Fix what a refusal names and check again, or submit the answer unchanged.",
@@ -169,11 +169,11 @@
     },
     {
       "name": "show-open-correction", "usage": "show-open-correction ID", "group": "read", "options": [],
-      "summary": "Print the answer to fill for the correction a full audit's assessment opened, whenever you need it.",
+      "summary": "Print the answer to fill for a full audit's open correction, whenever you need it.",
       "help": "learn-what-a-command-does/show-open-correction",
       "steps": [
         { "id": "print-open-correction", "actor": "cli",
-          "does": "Writes nothing. Prints the correction's answer alone, which submit-answer names rather than prints, from the open audit record that keeps it, in git and outside it. Refuses while principle ID has no open correction to print: with no audit open, it names the full audit to start; with one open that an earlier release wrote, it says to submit the assessment again, which prints its correction and keeps it.",
+          "does": "Writes nothing. Prints the correction's answer alone, which submit-answer names rather than prints, from the open audit record that keeps it, with the answer guide it hands back unread, in git and outside it. Refuses while principle ID has no open correction to print: with no audit open, it names the full audit to start; with one open that an earlier release wrote, it says to submit the assessment again, which prints its correction and keeps it.",
           "refuses": ["unknown_principle", "no_open_correction"], "refuses_like": ["read-audit"] }
       ]
     },
@@ -200,7 +200,7 @@
           "does": "Writes nothing. Shows the sticking-to-your-principles map that the printed add-member creates, its description and an activation for all work, or, where that map is already there, shows it and names its members already in an entry file; says which of CLAUDE.md and AGENTS.md exist and whether one links the other, and proposes the passage each would take, with its size.",
           "refuses_like": ["read-map"] },
         { "id": "place-the-passage", "actor": "agent",
-          "does": "With no member mapped, show the user the passage, agree where it goes, write it there, and map it as the principle's member, or map another file or setting that has every session check the principles, such as a timer. With a member mapped, agree with the user which step each member lacks, and add any that is missing.",
+          "does": "With no member mapped, show the user the passage, ask on its own where it goes, recommending one, write it there, and map it as the principle's member, or map another file or setting that has every session check the principles, such as a timer. With a member mapped, agree with the user which step each member lacks, and add any that is missing.",
           "cannot_check": "where the passage belongs, or whether a passage or member already in the project does its job; agree that with the user.",
           "answer_with": "add-member" }
       ]
@@ -213,7 +213,7 @@
         { "id": "show-hook-entries", "actor": "cli",
           "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit, Write and Bash call, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
         { "id": "write-the-hook-entries", "actor": "agent",
-          "does": "Show the user the entries for this session's host and the file they go in, and write them there only once the user agrees; remove them when the principles plugin is enabled.",
+          "does": "Ask the user on its own, recommending yes, whether to write the entries for this session's host into the file they go in, and write them there only once the user agrees; remove them when the principles plugin is enabled.",
           "cannot_check": "whether the user agrees, or whether the host runs the entries; start a new session to see the report." }
       ]
     },
@@ -232,7 +232,7 @@
     },
     {
       "name": "show-carrier-practices", "usage": "show-carrier-practices KIND", "group": "read", "options": [],
-      "summary": "Show the practices for judging and editing one kind of carrier, such as a rule file or a skill.",
+      "summary": "Show the practices for judging and editing one carrier kind, such as a rule or a skill.",
       "help": "learn-what-a-command-does/show-carrier-practices",
       "steps": [
         { "id": "show-carrier-page", "actor": "cli",
@@ -362,18 +362,18 @@
       ]
     },
     {
-      "name": "add-member", "usage": "add-member ID PATH [--section HEADING] [--starting-at TEXT [--ending-at TEXT]] [--query QUERY] [--plugin NAME@MARKETPLACE] --role ROLE --name NAME --reason REASON [--check COMMAND]", "group": "write-map", "options": ["plugin", "section", "starting-at", "ending-at", "query", "role", "name", "reason", "check"],
-      "summary": "Add a file, a Markdown section or a passage.",
+      "name": "add-member", "usage": "add-member ID PATH [--section HEADING] [--starting-at TEXT [--ending-at TEXT]] [--query QUERY] [--plugin NAME@MARKETPLACE] --role ROLE --name NAME --reason REASON [--check COMMAND] [--raise-format]", "group": "write-map", "options": ["plugin", "section", "starting-at", "ending-at", "query", "role", "name", "reason", "check", "raise-format"],
+      "summary": "Add a file, section or passage.",
       "help": "learn-what-a-command-does/add-member",
       "steps": [
         { "id": "locate-new-member", "actor": "cli",
           "does": "Loads the map, or starts sticking-to-your-principles only after verifying its map path is absent at committed HEAD, requiring any prior removal to be committed. Then finds the member's text, so a locator that matches nothing is refused now rather than at the audit. With --plugin, finds the plugin's install in Claude Code's record instead.",
           "refuses": ["invalid_answer", "unjustified_member", "ending_without_start", "ambiguous_passage_end", "map_removal_not_committed", "git_history_unavailable", "plugin_component_not_plain", "plugin_member_located", "plugin_not_installed", "plugin_from_directory_marketplace", "plugin_marketplace_unknown", "plugin_component_linked", "plugin_component_not_found"], "refuses_like": ["read-map", "locate-text", "read-plugin-registry"] },
         { "id": "write-member", "actor": "cli",
-          "does": "Refuses a member already in the map, then adds it with its role; the first member of sticking-to-your-principles creates its map. Reports, without deciding, other maps holding a whole-file member's file whole, and those whose member set nearly matches this one's.",
-          "refuses": ["member_exists"] },
+          "does": "Refuses a member already in the map, or one raising its format without --raise-format, then adds it with its role (unnamed if naming raises it); the first member of sticking-to-your-principles creates its map. Reports, without deciding, other maps holding a whole-file member's file whole, and those whose member set nearly matches this one's.",
+          "refuses": ["member_exists", "format_raise_not_agreed"] },
         { "id": "add-next-or-audit", "actor": "agent",
-          "does": "Add the next member the same way. Once the map lists every member, commit it: in git, that commit is the members' baseline until their first full audit, which judges them and may come later; outside git, the first full audit gives them one.",
+          "does": "Add the next member the same way. Once the map lists every member, commit it: in git, that commit is the members' baseline until their first full audit, which may come later; outside git, the first full audit gives them one.",
           "answer_with": "start-audit", "answer_usage": "start-audit ID",
           "answer_when": "When you choose to start the first full audit" }
       ]
@@ -391,21 +391,21 @@
       ]
     },
     {
-      "name": "change-member-name", "usage": "change-member-name ID MEMBER --name NAME", "group": "write-map", "options": ["name"],
+      "name": "change-member-name", "usage": "change-member-name ID MEMBER --name NAME [--raise-format]", "group": "write-map", "options": ["name", "raise-format"],
       "summary": "Rename a member for display; commands still take its id.",
       "help": "learn-what-a-command-does/change-member-name",
       "steps": [
-        { "id": "write-name", "actor": "cli", "does": "Finds MEMBER in the map by its id and replaces its name, keeping its id, key and audit.",
-          "refuses": ["unknown_member", "invalid_answer"], "refuses_like": ["read-map"] }
+        { "id": "write-name", "actor": "cli", "does": "Finds MEMBER in the map by its id and replaces its name, keeping its id, key and audit; without --raise-format, refuses a name that would raise the map to a format an older release cannot read.",
+          "refuses": ["unknown_member", "invalid_answer", "format_raise_not_agreed"], "refuses_like": ["read-map"] }
       ]
     },
     {
-      "name": "change-member-reason", "usage": "change-member-reason ID MEMBER --reason REASON", "group": "write-map", "options": ["reason"],
-      "summary": "Rewrite why a member's carrier puts its principle in context.",
+      "name": "change-member-reason", "usage": "change-member-reason ID MEMBER --reason REASON [--raise-format]", "group": "write-map", "options": ["reason", "raise-format"],
+      "summary": "Rewrite why a member's carrier puts it in context.",
       "help": "learn-what-a-command-does/change-member-reason",
       "steps": [
-        { "id": "write-reason", "actor": "cli", "does": "Finds MEMBER in the map and replaces its reason.",
-          "refuses": ["unknown_member", "invalid_answer"], "refuses_like": ["read-map"] }
+        { "id": "write-reason", "actor": "cli", "does": "Finds MEMBER in the map and replaces its reason; without --raise-format, refuses a reason that would raise the map to a format an older release cannot read.",
+          "refuses": ["unknown_member", "invalid_answer", "format_raise_not_agreed"], "refuses_like": ["read-map"] }
       ]
     },
     {
@@ -419,7 +419,7 @@
     },
     {
       "name": "change-member-check", "usage": "change-member-check ID MEMBER --check COMMAND", "group": "write-map", "options": ["check"],
-      "summary": "Name the command enforcing a member, which each audit asks you to run.",
+      "summary": "Name the command enforcing a member, which audits ask you to run.",
       "help": "learn-what-a-command-does/change-member-check",
       "steps": [
         { "id": "write-check", "actor": "cli", "does": "Finds MEMBER in the map and stores COMMAND as its check. This tool never runs it.",
@@ -445,7 +445,7 @@
       ]
     },
     {
-      "name": "start-audit", "usage": "start-audit ID [ID ...] [--member MEMBER ... | --open-findings] [--as template [--part members/ID ...] | --instruction FIELD | --part PART ...]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part"],
+      "name": "start-audit", "usage": "start-audit ID [ID ...] [--member MEMBER ... | --open-findings] [--as template [--part members/ID ...] | --as request | --as read-to-judge | --instruction FIELD | --part PART ...]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part"],
       "summary": "Ask for an assessment of every member and the set.",
       "help": "learn-what-a-command-does/start-audit",
       "steps": [
@@ -462,7 +462,7 @@
           "cannot_check": "whether your assessment is true, a member reached your context, or your findings are the right ones.",
           "answer_with": "submit-answer" },
         { "id": "start-acknowledgement", "actor": "cli",
-          "does": "With --member, starts a one-member audit, or with --as template its answer alone: in git, for a member the last completed audit assessed that changed since, names its baseline commit and the change to read. Writes nothing.",
+          "does": "With --member, starts a one-member audit of a changed member, or with --as template its answer alone.",
           "refuses": ["cannot_acknowledge"] },
         { "id": "judge-the-change", "actor": "agent",
           "does": "Say whether the change keeps the member's principle, with a one-line reason and a quote from then and now.",
@@ -471,23 +471,23 @@
           "cannot_check": "whether the change keeps the meaning, or whether you read it.",
           "answer_with": "submit-answer" },
         { "id": "start-deciding-open-findings", "actor": "cli",
-          "does": "With --open-findings, lists each finding the last completed audit left open, as list-open-findings does, and asks what changed of any: its wait, action or write-up; --as template prints the answer alone.",
+          "does": "With --open-findings, asks what changed of each open finding, as list-open-findings --help says.",
           "refuses": ["cannot_decide_open_findings"] }
       ]
     },
     {
-      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|-", "group": "write-audit-record", "options": ["file"], "requires": ["file"],
+      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|- [--raise-format|--keep-format]", "group": "write-audit-record", "options": ["file", "raise-format", "keep-format"], "requires": ["file"],
       "summary": "Give the answer a request asked for.",
       "help": "learn-what-a-command-does/submit-answer",
       "steps": [
         { "id": "match-request", "actor": "cli",
-          "does": "Reads FILE, or stdin for -, and takes its request_id, an id this tool prints, as the request; REQUEST_ID, when given, must match.",
+          "does": "Reads FILE, or stdin for -, and takes its request_id, an id this tool prints, as the request.",
           "refuses": ["unparseable_json", "unreadable_file", "request_mismatch", "unknown_request"], "refuses_like": ["rewrite-audit"],
           "next": [{ "to": "acknowledge-the-change", "when": "the request was a one-member audit" },
                    { "to": "record-the-decisions", "when": "the request was a decision on open findings" },
                    { "to": "recheck-members", "when": "the request was an assessment or a correction" }] },
         { "id": "acknowledge-the-change", "actor": "cli",
-          "does": "For a one-member audit, checks the answer's kept meaning, one-line reason, quotes then and now and any check result, then moves the member's hash and check result in the audit record beside the acknowledgement.",
+          "does": "For a one-member audit, checks the answer's kept meaning, one-line reason, quotes then and now and any check result, then records them in the audit record as the acknowledgement.",
           "refuses": ["stale_request", "cannot_acknowledge", "invalid_check_result", "quote_not_found"] },
         { "id": "commit-the-acknowledgement", "actor": "agent",
           "does": "Commit the audit record, then check that list-member-problems --short no longer reports the member.",
@@ -506,8 +506,8 @@
           "next": [{ "to": "check-assessment", "when": "the request was an assessment" },
                    { "to": "check-dispositions", "when": "the request was a correction" }] },
         { "id": "check-assessment", "actor": "cli",
-          "does": "Refuses changed request inputs or, with a Git base, a committed current-ID map gap on captured HEAD's first-parent line; unverifiable continuity refuses. Checks complete member, loading and prior-finding decisions and resolvable evidence. Prints a correction request for findings, writing an open record only outside git.",
-          "refuses": ["stale_request", "git_history_unavailable", "audit_completed_since_request", "incomplete_prior_findings", "invalid_decision", "raised_in_not_found", "raised_in_unreadable", "raised_in_lacks_finding", "raised_in_time_differs", "first_raised_not_earlier", "incomplete_loading_decisions", "invalid_loading_decision", "incomplete_coverage", "invalid_delivery", "observation_repeats_last_audit", "invalid_check_result", "invalid_answer", "unknown_member", "duplicate_finding"],
+          "does": "Refuses changed request inputs or, with a Git base, a committed gap in this ID's map on captured HEAD's first-parent line, even if recreated identically (other commits are allowed), or continuity it cannot verify: restore full history or start a new audit on this branch. Checks complete member, loading and prior-finding decisions and resolvable evidence. Prints a correction request for findings, writing the open record, in git too.",
+          "refuses": ["stale_request", "git_history_unavailable", "audit_completed_since_request", "incomplete_prior_findings", "invalid_decision", "carried_assessment_cites_decided_finding", "raised_in_not_found", "raised_in_unreadable", "raised_in_lacks_finding", "raised_in_time_differs", "first_raised_not_earlier", "incomplete_loading_decisions", "invalid_loading_decision", "incomplete_coverage", "invalid_delivery", "observation_repeats_last_audit", "invalid_check_result", "invalid_answer", "unknown_member", "duplicate_finding"],
           "refuses_like": ["locate-text"],
           "next": [{ "to": "complete-audit", "when": "there are no findings" },
                    { "to": "dispose-of-each-finding", "when": "there are findings" }] },
@@ -518,11 +518,12 @@
           "cannot_check": "whether a fix is right or a deferral justified.",
           "answer_with": "submit-answer" },
         { "id": "check-dispositions", "actor": "cli",
-          "does": "Checks the original request, basis and hashes and, with a Git base, uninterrupted current-ID map presence on captured HEAD's first-parent line. Refuses unverifiable continuity or undeclared map changes. Checks one disposition per finding, that only fixed members changed since the base, and each recorded_at resolves.",
+          "does": "Checks the request, basis and hashes, the map's Git continuity as step 7 does, and undeclared map changes; then one disposition per finding, that only fixed members changed since the base, and each recorded_at resolves.",
           "refuses": ["stale_map", "undeclared_move", "moves_need_git", "map_entries_need_git", "invalid_removed_members", "empty_correction_map", "stale_request", "git_history_unavailable", "audit_completed_since_request", "incomplete_dispositions", "invalid_disposition", "invalid_answer", "claimed_change_missing", "plugin_member_read_only", "unassessed_changes"],
           "refuses_like": ["locate-text"] },
         { "id": "complete-audit", "actor": "cli",
           "does": "Writes the record unless it already says the same, and prints the open and resolved findings and the files to commit, in git only those differing from HEAD, with the commits since the base touching each changed member.",
+          "refuses": ["format_raise_not_agreed"],
           "prompt": "report-the-completed-audit/what-completion-means" },
         { "id": "report-the-outcome", "actor": "agent",
           "does": "Commit the record with your fixes, and report the outcome, open findings included, to the project's owner.",

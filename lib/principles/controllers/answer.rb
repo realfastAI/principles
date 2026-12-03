@@ -3,8 +3,12 @@
 
 require_relative "command"
 require_relative "../models/finding_write_ups"
+require_relative "../models/record_format_raise"
 require_relative "../models/request_id"
 require_relative "../models/submitted_answer"
+require_relative "../views/audit_record_completion_raises"
+require_relative "../views/audit_record_format_kept"
+require_relative "../views/audit_record_format_raised"
 require_relative "acknowledgement"
 require_relative "acknowledgements"
 require_relative "correction"
@@ -29,7 +33,7 @@ module Principles
       def call(command, _id, options)
         naming_the_executable do
           case command
-          when "submit-answer" then submit_answer(submitted(options))
+          when "submit-answer" then submit_answer(submitted(options), options)
           when "show-answer-check"
             next correction_to_fill(submitted(options)) if options["as"]
 
@@ -63,15 +67,77 @@ module Principles
         phase(request_id).checked_request(request_id, head)
       end
 
-      # Accepts the answer and writes the record changes it makes.
-      #: (Models::SubmittedAnswer) -> untyped
-      def submit_answer(submitted)
+      # Accepts the answer and writes the record changes it makes, at the stored record's format with --keep-format;
+      # --raise-format agrees to a raise.
+      #: (Models::SubmittedAnswer, Hash[String, untyped]) -> untyped
+      def submit_answer(submitted, options)
         output, changes = judged(submitted)
-        carried = phase(submitted.request_id).carried_naming_decided(submitted)
-        wrote = changes.map { |record| @audit_records.save(record) }
-        presented = audit_result.present(output)
-        audit_result.submitted_citing_decided_findings(presented, carried, submitted.request_id.principle_id)
-                    .merge("wrote" => wrote)
+        wrote, format = written(changes, options)
+        audit_result.present(output).merge(format, "wrote" => wrote)
+      end
+
+      # Writes each record change at the format options choose, naming each file written, beside what the result says
+      # of that format.
+      #: (Array[Models::AuditRecord], Hash[String, untyped]) -> [Array[String], Hash[String, String]]
+      def written(changes, options)
+        raises = raises_of(changes, options)
+        [saved(raises, agreed: options["raise_format"] == true),
+         format_raised(raises).merge(format_kept(raises, options), completion_raises(raises))]
+      end
+
+      # What writing each record change does to the format a copy needs to read it, as --keep-format in options makes
+      # it when given.
+      #: (Array[Models::AuditRecord], Hash[String, untyped]) -> Array[Models::RecordFormatRaise]
+      def raises_of(changes, options)
+        kept = options["keep_format"] == true
+        changes.map do |change|
+          raise_of = Models::RecordFormatRaise.new(@audit_records.find(change.principle_id), change)
+          kept ? raise_of.kept : raise_of
+        end
+      end
+
+      # What the result says where a completed record written rises above the format a copy needs to read the record
+      # it replaces, counting the completed record an open one keeps: the releases that then refuse it. An open record
+      # is never reported, since an older copy reads the completed record it keeps. Only a full audit's completion,
+      # which writes one record, adds a field that raises it; acknowledging several principles' members adds none.
+      #: (Array[Models::RecordFormatRaise]) -> Hash[String, String]
+      def format_raised(raises)
+        raised = raises.find { it.completed? && it.rises? } or return {}
+        Views::AuditRecordFormatRaised.new(raised.id, **raised.to_h).to_h
+      end
+
+      # What an assessment's result says where the correction it opens would, once completed as its prior finding
+      # decisions stand, lock older copies out of the completed record they read: the raise and the routes its submit
+      # would then name, so the agent knows before making fixes.
+      #: (Array[Models::RecordFormatRaise]) -> Hash[String, String]
+      def completion_raises(raises)
+        ahead = raises.filter_map(&:completion).find(&:locks_out?) or return {}
+        routes = ahead.routes(again: "submit the correction", other: "submit it")
+        older_copies.beside(Views::AuditRecordCompletionRaises.new(ahead.id, **ahead.as_kept, routes:).to_h,
+                            ahead.read_from)
+      end
+
+      # What the result says where --keep-format in options wrote a completed record: the format it wrote, the one it
+      # replaced and the oldest release that reads it, since the agent chose it for teammates on older copies. An open
+      # record keeps the completed one they read, so it says nothing; acknowledging several principles' members, which
+      # writes a record each, adds no field --keep-format leaves out, so it says nothing either.
+      #: (Array[Models::RecordFormatRaise], Hash[String, untyped]) -> Hash[String, String]
+      def format_kept(raises, options)
+        completed = raises.select(&:completed?)
+        kept = completed.first
+        return {} unless options["keep_format"] == true && kept && completed.one?
+
+        Views::AuditRecordFormatKept.new(kept.id, **kept.as_kept, dropped: kept.closed_without_history).to_h
+      end
+
+      # Writes each record change, naming each file written, once none would lock an older copy out of a completed
+      # record it reads, unless the agent agreed to that with --raise-format; a refusal writes nothing.
+      #: (Array[Models::RecordFormatRaise], agreed: bool) -> Array[String]
+      def saved(raises, agreed:)
+        raises.each do |raise_of|
+          older_copies.with_upgrade_steps(raise_of.read_from) { raise_of.refuse_unless(agreed:) }
+        end
+        raises.map { @audit_records.save(it.written) }
       end
 
       # Runs every check submit-answer would, says what it would write and each fact to confirm first, such as a
@@ -85,14 +151,12 @@ module Principles
         audit_result.with_correction_to_fill(checked, output, answer_file: answer_file).merge("wrote" => [])
       end
 
-      # The acceptable result with each fact to confirm before submitting named first in its next_action: a carried
-      # assessment citing a decided finding, a write-up pointer the answer drops, and a deferral the record changes
-      # write up nowhere.
+      # The acceptable result with each fact to confirm before submitting named first in its next_action: a write-up
+      # pointer the answer drops, and a deferral the record changes write up nowhere.
       #: (Hash[String, untyped], Models::SubmittedAnswer, Array[Models::AuditRecord]) -> Hash[String, untyped]
       def to_confirm(acceptable, submitted, changes)
         answering = phase(submitted.request_id)
-        checked = audit_result.citing_decided_findings(acceptable, answering.carried_naming_decided(submitted))
-        checked = audit_result.dropping_pointers(checked, answering.pointers_dropped(submitted))
+        checked = audit_result.dropping_pointers(acceptable, answering.pointers_dropped(submitted))
         audit_result.deferred_written_up_nowhere(checked, answering.deferred_written_up_nowhere(changes))
       end
 

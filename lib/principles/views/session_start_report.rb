@@ -3,6 +3,7 @@
 
 require_relative "problem_lines"
 require_relative "invocation"
+require_relative "shell_word"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -25,6 +26,15 @@ module Principles
       def self.other_version(path, version, running)
         "the principles on PATH, #{path}, is #{version}, not this plugin's #{running}, so a bare principles command " \
           "runs #{version}. Ask the user to update or remove that copy."
+      end
+
+      # The line saying that request logging is set up here but this session is not logged, and the line to relaunch
+      # the host with: with launch_file, resuming session_id, or the last session when there is none.
+      #: (String, String?) -> String
+      def self.unlogged_session(launch_file, session_id)
+        resume = ["--resume", session_id].compact.map { ShellWord.new(it).to_s }.join(" ")
+        "request logging is set up here, but this session is not logged. To log it, ask the user to relaunch: " \
+          "claude --settings #{ShellWord.new(launch_file)} #{resume}"
       end
 
       # This report, followed by lines.

@@ -41,6 +41,14 @@ module Principles
           **(TELEMETRY_AND_EXPORTERS.drop(1) - set).to_h { [it, "none"] } }
       end
 
+      # Whether the user's settings have the host log every session's requests, as the entry of request logging's own
+      # says; taken as so when they cannot be read, since then nothing is known.
+      #: () -> bool
+      def log_every_session?
+        set = @claude_code.settings_env_keys
+        set.nil? || set.include?(own.keys.first)
+      end
+
       # Whether the user's settings file is there but cannot be read as settings, so every exporter entry is printed.
       #: () -> bool
       def settings_unreadable? = @claude_code.settings_env_keys.nil?

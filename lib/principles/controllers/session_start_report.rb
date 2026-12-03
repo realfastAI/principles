@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "member_problems_report"
 require_relative "audit"
 require_relative "../models/session_start_input"
+require_relative "../models/carrier_pages_shown"
 require_relative "../views/session_start_report"
 require_relative "../views/set_up_offer_line"
 
@@ -22,7 +23,10 @@ module Principles
           unknown(command) unless command == "report-at-session-start"
 
           input = Models::SessionStartInput.new(options["stdin"].to_s)
-          printed(input).tap { register(input) }
+          printed(input).tap do
+            register(input)
+            forget_pages(input)
+          end
         end
       end
 
@@ -39,6 +43,16 @@ module Principles
         nil
       end
 
+      # After a compaction or /clear, the pre-edit ask's markers for the session's main thread, so the next edit of each
+      # carrier kind is asked again: the check it showed is no longer in the context.
+      #: (Models::SessionStartInput) -> void
+      def forget_pages(input)
+        session = input.session_id
+        return unless session && %w[compact clear].include?(input.source)
+
+        Models::CarrierPagesShown.new(@tool.temp_directory).forget(session)
+      end
+
       # The lines the session starts with, from the hook's input: from the plugin, any other version on PATH, then
       # what list-member-problems reports of the members, then the open findings; none of those in a project with no
       # maps. A refusal is named by its code, with the command that shows its repair, since a hook exiting 1 shows the
@@ -47,7 +61,7 @@ module Principles
       def printed(input)
         first = Views::SessionStartReport.new(other_version)
         begin
-          first.followed_by(@principles.ids.empty? ? [] : reported(input.source))
+          first.followed_by(@principles.ids.empty? ? [] : reported(input))
         rescue Error => e
           first.refused(e.payload.fetch("code"), invocation.without_project)
         end.printed
@@ -65,11 +79,23 @@ module Principles
         other.shadows?(running) ? [Views::SessionStartReport.other_version(other.path, other.version, running)] : []
       end
 
-      # Each line the session starts with, source: startup, resume, clear or compact.
-      #: (String) -> Array[String]
-      def reported(source)
+      # Each line the session starts with, at its source: startup, resume, clear or compact.
+      #: (Models::SessionStartInput) -> Array[String]
+      def reported(input)
+        source = input.source
         handed(MemberProblemsReport).session_start_lines(source) + offer_to_set_up(source) +
-          handed(Audit).session_start_open_findings(source)
+          handed(Audit).session_start_open_findings(source) + unlogged(input)
+      end
+
+      # The line saying that request logging is set up here but this session is not logged, while the user's own
+      # settings do not log every session.
+      #: (Models::SessionStartInput) -> Array[String]
+      def unlogged(input)
+        logging = @project.request_logging
+        return [] unless logging.session_launch.unlogged?(cwd: input.cwd) { @tool.host_ancestry }
+        return [] if @project.user_settings_entries.log_every_session?
+
+        [Views::SessionStartReport.unlogged_session(logging.launch_file, input.session_id)]
       end
 
       # While principles is not set up, the line asking to offer setup, once a full audit of a principle has completed

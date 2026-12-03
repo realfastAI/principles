@@ -19,6 +19,23 @@ module Principles
       # was judged on.
       ASSESSMENT_SHOWN = %w[assessed_at assessment delivery observation observed_at].freeze
 
+      # The raise naming a member makes, as list-principles' naming nudge states it: the format the map is, the one
+      # naming writes and the first release that reads it.
+      class NamingRaise
+        #: Integer
+        attr_reader :from, :to
+        #: String
+        attr_reader :release
+
+        #: (from: Integer, to: Integer, release: String) -> void
+        def initialize(from:, to:, release:)
+          @from = from
+          @to = to
+          @release = release
+          freeze
+        end
+      end
+
       #: (Invocation) -> void
       def initialize(invocation)
         @invocation = invocation
@@ -86,13 +103,20 @@ module Principles
       end
 
       # list-principles' change-member-name for member_id, the first of principle_id's members without a name, left
-      # for the agent to give the name; nothing when every member has one.
-      #: (String, String?) -> Hash[String, String]
-      def name_the_first(principle_id, member_id)
+      # for the agent to give the name; nothing when every member has one. Where naming raises the map past what an
+      # older copy reads, as naming says, it states that raise first and agrees to it, since without --raise-format
+      # the command would be refused.
+      #: (String, String?, ?naming: NamingRaise?) -> Hash[String, String]
+      def name_the_first(principle_id, member_id, naming: nil)
         return {} unless member_id
 
-        named = @invocation.in_project("change-member-name", principle_id, member_id, usage: "--name NAME")
-        { "name_the_first" => named }
+        usage = naming ? "--name NAME --raise-format" : "--name NAME"
+        named = @invocation.in_project("change-member-name", principle_id, member_id, usage:)
+        return { "name_the_first" => named } unless naming
+
+        { "name_the_first" => "Naming a member raises #{principle_id}'s map from format #{naming.from} to " \
+                              "#{naming.to}, which principles before #{naming.release} cannot read. Once every " \
+                              "copy reading it is #{naming.release} or later, this names the first: #{named}" }
       end
 
       # list-principles' note on the meta-principle's map, kept in file, when it has no members, with the two ways on.
@@ -112,7 +136,7 @@ module Principles
       def listed_next_action(entries, waiting, one_to_audit)
         return ["To map one, start with: #{@invocation.in_project("list-candidate-files")}"] if entries.empty?
 
-        audit = "To audit it: #{@invocation.in_project("start-audit", usage: "ID")}" if one_to_audit
+        audit = "To audit it: #{@invocation.in_project("start-audit", usage: "ID --as read-to-judge")}" if one_to_audit
         waits = waited_on(waiting) unless waiting.empty?
         ["To see a principle's members: #{@invocation.in_project("show-principle", usage: "ID")}", audit,
          "To survey this project: #{@invocation.in_project("list-candidate-files")}",
@@ -141,7 +165,7 @@ module Principles
           return [repair_broken(broken), unresolved_plugin_members(unresolved)].compact.join(" ")
         end
 
-        "Audit when a member is changed or unassessed: #{@invocation.in_project("start-audit", principle.id)}"
+        "Audit when a member is changed or unassessed: #{@invocation.full_audit(principle.id)}"
       end
 
       #: (Array[String]) -> String?

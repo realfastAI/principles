@@ -27,8 +27,7 @@ module Principles
       #: () -> bool
       def session_start_hook_in_this_session? = plugin?
 
-      private
-
+      # Whether this run comes from the Claude Code plugin, and so is one of the copies its registry records.
       #: () -> bool
       def plugin? = @executable == PLUGIN_EXECUTABLE
     end

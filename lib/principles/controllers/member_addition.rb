@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "command"
+require_relative "../models/added_member_loads"
 require_relative "../models/member"
 require_relative "../models/members_in_consecutive_sections"
 require_relative "../models/maps_holding_file_whole"
@@ -30,7 +31,7 @@ module Principles
       #: (Views::PrintedPrinciple, added_to: Models::Principle) -> Hash[String, untyped]
       def printed(principle, added_to:)
         loads = @project.harness.member_loads(added_to.members)
-        in_context = Views::MemberInContext.new(loads.fetch(@member.id).claude_code)
+        in_context = Views::MemberInContext.new(Models::AddedMemberLoads.new(loads.fetch(@member.id)).to_h)
         shared = lines_shared(@member, @map)
         joined = joined_for(added_to, loads)
         map_result.member_added(principle, added: located_member, shared: shared, joined: joined,

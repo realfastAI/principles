@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "command"
+require_relative "../models/map_format_raise"
 require_relative "../views/principle_read_result"
 
 module Principles
@@ -46,7 +47,7 @@ module Principles
       #: (open_findings: bool?) -> untyped
       def listing(open_findings:)
         ids = @principles.ids
-        waiting = ids.filter_map { waiting_on_an_upgrade(it) }
+        waiting = ids.filter_map { older_copies.waiting_on_an_upgrade(it) }
         listed = open_findings ? read_result.with_open_findings(rows(ids), open_by_principle(ids)) : rows(ids)
         read_result.listing(listed, waiting: waiting, one_to_audit: waiting.size < ids.size)
       end
@@ -67,7 +68,7 @@ module Principles
         map = @principles.find(id)
         row = map.description_with_id.merge("members_by_freshness" => members_by_freshness(map), **unstated(map))
         row = row.merge(read_result.no_members(@principles.file(id))) if map.unstarted?
-        row.merge(waiting_on_an_upgrade(id)&.marker || {})
+        row.merge(older_copies.waiting_on_an_upgrade(id)&.marker || {})
       rescue Error => e
         { "id" => id, "refusal" => e.payload }
       end
@@ -76,7 +77,15 @@ module Principles
       #: (Models::Principle) -> Hash[String, untyped]
       def unstated(map)
         members = map.members
-        { **members.unstated_counts, **read_result.name_the_first(map.id, members.without("name").first) }
+        { **members.unstated_counts,
+          **read_result.name_the_first(map.id, members.without("name").first, naming: naming_raise(map)) }
+      end
+
+      # The raise naming one of map's members makes, as the view states it, where it would lock an older copy out.
+      #: (Models::Principle) -> Views::PrincipleReadResult::NamingRaise?
+      def naming_raise(map)
+        naming = Models::MapFormatRaise.new(@principles, map).naming
+        naming && Views::PrincipleReadResult::NamingRaise.new(from: naming.from, to: naming.to, release: naming.release)
       end
 
       # How many of map's members are in each freshness state, against its principle's last audit, or the hashes a

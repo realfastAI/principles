@@ -4,6 +4,8 @@
 require_relative "../error"
 require_relative "answer_text"
 require_relative "dated_line"
+require_relative "disposition_text_field"
+require_relative "unfinished_field"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -36,6 +38,15 @@ module Principles
         return if AnswerText.new(@line).one_line?
 
         raise Error.new(code, "#{subject} gives a waits_on that is not one line", REPAIR)
+      end
+
+      # The line left as sample, the answer guide's for this action, which illustrates the line without saying whom
+      # the finding waits on, as unfinished at place; nil when it is not. It is one line, so check would keep it.
+      #: (untyped, AnswerPlace) -> UnfinishedField?
+      def left_as(sample, place)
+        return unless sample && @line == sample
+
+        UnfinishedField.new(place, "waits_on", problem: DispositionTextField::SAMPLE_UNCHANGED, repair: REPAIR)
       end
 
       # What a kept finding waits on once its decision is applied, this being the line the decision gave or, when it

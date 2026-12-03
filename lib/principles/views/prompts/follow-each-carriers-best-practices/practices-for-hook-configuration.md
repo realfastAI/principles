@@ -3,19 +3,20 @@
 A hook entry decides when a command runs and whether its output reaches the
 agent. Ask: does this event fire only when the work needs it, and is the matcher
 as narrow as it can be? On a session-start or prompt event, is every byte it
-prints worth paying for in every session? Is it a hook because the action must
-always happen, not a preference? Does the command path resolve from any working
-directory and worktree? Is it registered once?
+prints worth paying for? Is it a hook because the action must always happen, and
+can its event block? Is it a command hook, since a prompt or agent hook is
+judgement? Do paths resolve from any directory and worktree? Is it registered
+once?
 
 ## What reaches context, and when
-- On session start and prompt submission, plain stdout and `additionalContext` are added as context the agent reads. Session start runs every session and after each compaction, so its output is an always-loaded carrier: keep it short, and put static text in the instructions file instead. (both)
+- On session start and prompt submission, plain stdout and `additionalContext` are added as context the agent reads. Session start runs every session and after each compaction, so its output is an always-loaded carrier: keep it short, and put static text in the instructions file instead. Prompt-submission output is paid again on every turn. (both)
 - Output over the host's cap is saved to a file and the agent gets a preview. Do not rely on the agent reading the rest. (both)
 - A pre-compaction hook's stdout instructs the summariser, not the agent; to brief the resumed agent, use session start with the `compact` source. (both)
 - On other events, stdout on exit 0 is mostly not shown to the agent, and stderr on exit 0 never is. (Claude Code)
 - Stop expects JSON on exit 0; plain text there is invalid. (Codex)
 
 ## Exit status and failure
-- Exit 2 blocks on events that can block, with stderr as the reason. Exit 1 is a non-blocking error, not a block: a policy hook must exit 2. (Claude Code)
+- Exit 2 blocks, with stderr as the reason, only on events that can block: pre-tool, prompt submission and Stop among them, but not post-tool or session start. Exit 1 is a non-blocking error, not a block: a policy hook must exit 2. (Claude Code)
 - On a pre-tool event, an error, timeout or malformed response can let the tool run. Treat tool hooks as a guardrail, not a complete boundary. (Codex)
 - A failing hook fails open by default; opt into blocking on failure only where a missed check is worse than a stalled session. (Claude Code)
 - A Stop hook that blocks keeps the agent working; a hook that cannot run there traps it. Make sure it can always start.
@@ -28,8 +29,8 @@ directory and worktree? Is it registered once?
 - The same command registered in two files runs twice. Keep one format per layer. (Codex)
 
 ## Is a hook the right carrier
-- A hook is right for what must happen every time: a block, a gate, a check. A preference belongs in instructions.
-- Prompt and agent hooks ask another model, so they are not deterministic. (Claude Code)
+- A command hook is right for what must happen every time: a block, a gate, a check. A preference belongs in instructions.
+- Prompt and agent hooks ask another model: judgement, not a deterministic rule. Never rest a must-or-never rule on one. (Claude Code)
 - Codex parses prompt and agent handlers but skips them. (Codex)
 - Project hooks must be reviewed and trusted before they run, and a changed hook is skipped until trusted again. (Codex)
 - Hooks for an event run in parallel; one cannot stop another starting. (both)

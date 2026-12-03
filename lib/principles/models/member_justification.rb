@@ -3,6 +3,7 @@
 
 require_relative "../error"
 require_relative "../prose_list"
+require_relative "member"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -13,6 +14,9 @@ module Principles
     class MemberJustification
       # The options that justify a member, as the agent types them.
       OPTIONS = %w[--name --reason].freeze #: Array[String]
+
+      # The map format a member needs once it holds either.
+      FORMAT = OPTIONS.map { Member::FIELD_FORMATS.fetch(it.delete_prefix("--")) }.max || 1 #: Integer
 
       # One a reason may follow: what it says, ending in what would show it false.
       EXAMPLE = "--name \"Name things for their purpose\" --reason \"CLAUDE.md loads in every session, and naming is " \

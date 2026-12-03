@@ -26,7 +26,7 @@ module Principles
       # findings holds each deferred or accepted finding, with its principle and action.
       #: (Array[Hash[String, untyped]]) -> Hash[String, untyped]
       def open(findings)
-        { "findings" => findings, "scope" => SCOPE, "next_action" => next_action(findings) }
+        { "findings" => findings.map { with_move(it) }, "scope" => SCOPE, "next_action" => next_action(findings) }
       end
 
       # list-open-findings --lines: each finding on a line, its principle, id, whom it waits on and the whole days it
@@ -50,8 +50,32 @@ module Principles
 
       #: (Hash[String, untyped]) -> String
       def line(finding)
-        "#{finding.fetch("principle")}\t#{one_line(finding.fetch("finding_id"))}\t#{waited_on(finding)}\t" \
+        "#{finding.fetch("principle")}\t#{one_line(finding.fetch("finding_id"))}\t#{move_or_wait(finding)}\t" \
           "#{days_open(finding)}"
+      end
+
+      # finding as the full list gives it, its next_move, when it has one, worded.
+      #: (Hash[String, untyped]) -> Hash[String, untyped]
+      def with_move(finding)
+        move = finding["next_move"] or return finding
+        finding.merge("next_move" => worded(move) { it })
+      end
+
+      # finding's next move on one line, or else what it waits on, or that it is accepted.
+      #: (Hash[String, untyped]) -> String
+      def move_or_wait(finding)
+        move = finding["next_move"]
+        move ? worded(move) { one_line(it) } : waited_on(finding)
+      end
+
+      # A next move as the agent reads it: the check to add, or the members to fix, which the principle's next audit
+      # verifies; text gives each value as it is printed.
+      #: (Hash[String, untyped]) { (String) -> String } -> String
+      def worded(move, &text)
+        check = move["check_to_add"]
+        return "add the check: #{text.call(check)}" if check
+
+        "fix it now in #{move.fetch("fix").map(&text).join(", ")}; its next audit verifies the fix"
       end
 
       #: (Hash[String, untyped]) -> String
@@ -77,7 +101,7 @@ module Principles
         return NONE_OPEN if findings.empty?
 
         audits = findings.map { |finding| finding.fetch("principle") }.uniq.map do |id|
-          @invocation.in_project("start-audit", id)
+          @invocation.full_audit(id)
         end
         "Read each finding where its recorded_at points; null means it was never written up. A deferral's waits_on " \
           "is whom it was asked to wait on, to decide what, as of waits_on_since: check that it still holds before " \

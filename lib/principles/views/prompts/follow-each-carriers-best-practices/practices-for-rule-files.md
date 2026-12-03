@@ -5,7 +5,8 @@ ask first whether it can be scoped. Does the file hold one topic, named in full
 by its filename? Do its globs, quoted and in the documented forms, match the
 files where the behaviour happens, and does the frontmatter parse? Is anything
 in it needed before the first matching file is read or after a compaction? Does
-it copy a page it could point to instead?
+it copy a page it could point to? Must it always hold, so a check should enforce
+it?
 
 ## When a rule loads
 - An unscoped rule loads at launch with the same weight as the project instructions and is re-read after compaction, so it spends the always-loaded budget. (Claude Code)
@@ -27,7 +28,7 @@ it copy a page it could point to instead?
 - Team conventions go in the project's rules. A personal rule must not restate or contradict one; neither overrides the other, so the agent may follow either. (Claude Code)
 - A loaded rule over the per-file size limit is cut to its start. Keep each file well under it. (Claude Code)
 - Record the reason for a rule's scope in the commit message, not in a comment in the file.
-- Rules are guidance. A rule that must always hold needs a hook, a permission or a failing check.
+- Rules are guidance, and a scoped one can be summarised away until its next matching file. A rule that must always hold needs a hook on an event that can block, a permission or a failing check.
 
 Sources: [memory and rules](https://code.claude.com/docs/en/memory),
 [context window](https://code.claude.com/docs/en/context-window),

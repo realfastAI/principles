@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../prose_list"
+require_relative "commits_under_the_principle"
 require_relative "invocation"
 require_relative "member_lines_beside_text"
 require_relative "printed_json"
@@ -28,6 +29,13 @@ module Principles
 
       # The part holding the answer to fill, as the request prints it beside its context.
       TEMPLATE = "response_template" #: String
+
+      # The parts the index prints whole on their entries, since reading each is otherwise one more call every audit
+      # makes: the commits a recent decision may be in.
+      PRINTED_IN_THE_INDEX = [CommitsUnderThePrinciple::PART].freeze #: Array[String]
+
+      # What the index adds to a carried member's entry when a fact fires on it, so its part is read, not skipped.
+      FIRES = { "fact_fires" => true }.freeze #: Hash[String, bool]
 
       # Each member's lines now, by id, one string each, as the request's parts print them and the whole request does
       # not: in the member's part, or, for each member apart names, in a part of its own.
@@ -98,15 +106,15 @@ module Principles
         end
       end
 
-      # instruction_fields is each field the context prints an instruction under, in order. template is the answer to
-      # fill, as the request prints it. texts is each member's lines now, as its parts print them. optional names each
-      # part the context lists only when it holds something.
-      #: (Hash[String, untyped], instruction_fields: Array[String], template: Hash[String, untyped],
-      #|  ?texts: MemberTexts, ?optional: Array[String]) -> void
-      def initialize(context, instruction_fields:, template:, texts: MemberTexts.new({}), optional: [])
-        @context = context
-        @instruction_fields = instruction_fields
-        @template = template
+      # request gives the context, each field it prints an instruction under, in order, the answer to fill, as it
+      # prints them, and each carried member a fact fires on. texts is each member's lines now, as its parts print
+      # them. optional names each part the context lists only when it holds something.
+      #: (AssessmentRequest, ?texts: MemberTexts, ?optional: Array[String]) -> void
+      def initialize(request, texts: MemberTexts.new({}), optional: [])
+        @context = request.context #: Hash[String, untyped]
+        @instruction_fields = request.instruction_fields #: Array[String]
+        @template = request.template #: Hash[String, untyped]
+        @fired = request.fired #: Array[String]
         @texts = texts
         @optional = optional
         freeze
@@ -188,11 +196,16 @@ module Principles
       end
 
       # Each part with the bytes --part prints of its value, and each member with whether this audit judges it, and
-      # why when the request says, or carries its last assessment forward.
+      # why when the request says, or carries its last assessment forward; the answer to fill marked as saved alone,
+      # since --part refuses it beside another part; and the commits a recent decision may be in printed whole, since
+      # reading them is otherwise one more call every audit makes.
       #: () -> Array[Hash[String, untyped]]
       def index
         part_bytes.map do |name, size|
           entry = { "part" => name, "bytes" => size }
+          next entry.merge("save_alone" => true) if name == TEMPLATE
+          next entry.merge(shown(name).fetch(name).except("why")) if PRINTED_IN_THE_INDEX.include?(name)
+
           name.start_with?(MEMBER) ? entry.merge(judged(shown(name).fetch("members").fetch(0))) : entry
         end
       end
@@ -231,10 +244,13 @@ module Principles
         member.merge("acknowledged_since_last_audit" => since.merge("member_lines" => lines), "text" => text)
       end
 
-      # What this audit does with member: carries its last assessment forward, or judges it, with why when given.
+      # What this audit does with member: carries its last assessment forward, saying when a fact fires on it, or
+      # judges it, with why when given.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def judged(member)
-        return { "this_audit" => "carries_forward" } if member["carried_forward"]
+        if member["carried_forward"]
+          return { "this_audit" => "carries_forward", **(@fired.include?(member.fetch("id")) ? FIRES : {}) }
+        end
 
         { "this_audit" => "judges", **member.slice("judge_because") }
       end

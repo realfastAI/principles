@@ -78,7 +78,7 @@ module Principles
 
       #: (String) -> String
       def start_audit(id)
-        @invocation.in_project("start-audit", id)
+        @invocation.full_audit(id)
       end
     end
   end

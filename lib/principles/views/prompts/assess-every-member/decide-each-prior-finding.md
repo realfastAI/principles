@@ -25,3 +25,5 @@ other ids.
 
 A `still_holds` decision may give a deferral without one its first `waits_on` line, saying whom it waits on and to
 decide what; its `waits_on_since` is then this audit, while `first_raised_at` keeps how long the finding has waited.
+When a deferral waiting on no one says nothing checks a rule, give its `check_to_add`: the check, where it goes and
+how it is verified, which `list-open-findings` then offers as its next move; null drops one it carries.

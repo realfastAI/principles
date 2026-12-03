@@ -7,6 +7,7 @@ require_relative "audit_record"
 require_relative "principle_members"
 require_relative "principle_history"
 require_relative "principle_mapping_history"
+require_relative "principle_predecessor"
 require_relative "member_state"
 require_relative "locate_refusal"
 require_relative "mapped_baseline"
@@ -35,13 +36,46 @@ module Principles
               mapping: mapping)
         end
 
+        # Reads ahead, in one walk, the map history of each of ids that mapped walks: each map with a member to_walk
+        # gives, through the files its walk reads, a former id's included. A map with certified lineage reads its own
+        # revisions, and one this tool cannot read, which for lists as unreadable, walks nothing.
+        #: (Project, Array[String]) -> void
+        def self.read_ahead(project, ids)
+          walked = ids.filter_map do |id|
+            map = legacy_map(project, id) or next
+            project.principles.history_files(id) unless to_walk(project, map.members).empty?
+          end
+          project.history.read_ahead(walked)
+        end
+
+        # id's map, when its history is walked as the legacy direct-id walk reads it; nil for a map with certified
+        # lineage, and for one this tool cannot read or whose lineage it cannot read, which for lists as unreadable.
+        #: (Project, String) -> Principle?
+        def self.legacy_map(project, id)
+          map = project.principles.find(id)
+          map unless PrinciplePredecessor.from(map, principles: project.principles)
+        rescue Error
+          nil
+        end
+        private_class_method :legacy_map
+
+        # The keys of members whose baseline is the text at the commit that mapped them, walked from the map's history:
+        # those the audit record holds no hash for and the map pins no version of.
+        #: (Project, PrincipleMembers) -> Array[String]
+        def self.to_walk(project, members)
+          hashes = project.audit_records.hashes_to_compare(members.principle_id)
+          members.keys.reject { hashes.hash_for(it) } - members.pinned.keys
+        end
+
         # What this tool knew of each member's text when it was mapped: its hash at the commit that mapped it where it
-        # is, read with the map as that commit held it, or a plugin member's pin.
+        # is, read with the map as that commit held it, or a plugin member's pin. Only a member to_walk gives is walked
+        # for, since of and mapping_for read a recorded hash first, and a map with none walks nothing.
         #: (Project, PrincipleMembers, ?mapping: PrincipleMappingHistory?) -> Hash[String, MappedBaseline]
         def self.mapped(project, members, mapping: nil)
-          project.principle_history(members.principle_id, mapping: mapping).mapped_baselines(members.keys)
-                 .transform_values { MappedBaseline.at_commit(it.fetch("sha256"), it.fetch("commit")) }
-                 .merge(members.pinned.transform_values { MappedBaseline.pinned(it) })
+          keys = to_walk(project, members)
+          walked = keys.empty? ? {} : project.principle_history(members.principle_id, mapping:).mapped_baselines(keys)
+          walked.transform_values { MappedBaseline.at_commit(it.fetch("sha256"), it.fetch("commit")) }
+                .merge(members.pinned.transform_values { MappedBaseline.pinned(it) })
         end
 
         # Whether the project is in git, so a member with no baseline is one no commit holds yet.
