@@ -4,8 +4,8 @@ Pass a JSON FILE kept out of git with `--file FILE`; `--file -` reads stdin. Thi
 before you submit the correction that reports it; earlier fixes cause `stale_request` before an assessment's shape
 check. An audit completed or acknowledged after an assessment/correction request causes `audit_completed_since_request`:
 run `list-open-findings ID`, then start again. Keep `basis` unchanged; `last_completed_revision` identifies its
-preceding record. An identical completed-answer retry writes nothing; an assessment whose correction completed is
-refused. `set_up_offer`: ask the user `ask_the_user`; on a yes, run `on_yes`.
+preceding record. Unsure a submit landed? If so, `show-audit ID` says `completed`, `audited_at` since you sent it; an
+identical retry writes nothing or is refused. `set_up_offer`: ask the user `ask_the_user`; on a yes, run `on_yes`.
 
 An observed assessment may give `observed_at`, the sighting's time to the second in `audited_at`'s form or with an
 offset such as `+05:30`, kept as that instant in UTC; absent or null uses this audit's time. When the sighting is a
@@ -35,10 +35,14 @@ now differs from its baseline, or `locator_lost` or `unavailable` when the fix b
 `show-principle ID`'s `repair_with` repairs. Then re-audit that principle, or acknowledge a member's edit with
 `start-audit ID --member MEMBER`. A changed file no fixed finding names is not checked. A correction's `next_action`
 names `show-open-correction ID`, printing its answer, not in this result, to save, edit by hand and submit;
-`correction_recovery` says what to retain. `format_raised`, or at an assessment `completion_raises_format`: releases
-before the one it names refuse to rewrite or start an audit on the record; raising a completed one needs `--raise-format`, refused
-with `upgrade_steps` to relay. `--keep-format` drops resolved findings' history, so later audits do not show their
-fixes; `format_kept` names the oldest release reading it and each finding it dropped.
+`correction_recovery` says what to retain. `format_raised`, or at an assessment `completion_raises_format`, never at a
+first audit: releases before the one it names refuse to rewrite or start an audit on the record. One that locks out
+0.1.2 to 0.1.6 needs `--raise-format`, refused with `upgrade_steps` to relay; `check_to_add_raises_format`, beside a
+correction, says whom to ask before you give one. `--keep-format` drops resolved findings' history, so later audits do
+not show their fixes, and, in a correction, a `check_to_add` its assessment gave; `format_kept` names the oldest release
+reading it, each finding whose history or check it dropped, to say first in your report, and how to add it back, or that
+it cannot be. A record is written at the lowest format it needs, so one can fall: `format_fell` says why beside a
+completed one; a fall from an open one is as harmless.
 
 In git, this tool reads the map at the audit base: fixed dispositions declare roles/checks in `changed_map_entries`,
 text/additions in `changed_members`, removals in `removed_members`, leaving source files intact.

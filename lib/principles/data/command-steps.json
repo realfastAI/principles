@@ -10,8 +10,8 @@
       "writes": "Writes `.principles/maps/NEW_ID.json` and `.principles/audits/NEW_ID.json`, and removes them under ID, listed under `wrote` and `removed`; commit them together. Never a member's file, prose or history." },
     { "id": "write-guidance-search-paths", "heading": "Write the recorded guidance search paths, which the project commits",
       "writes": "Writes `.principles/guidance-search-paths.json`; commit it as it changes. Never a map, audit or guidance file." },
-    { "id": "write-request-logging", "heading": "Switch request logging; these write only in git-ignored `.principles/request-logging/` and the user-level folder",
-      "writes": "Writes only inside `.principles/request-logging/`, listed under `wrote`, and refuses unless git confirms it ignores that folder. Never commit it: a logged request holds a session's whole context. With --for-user, writes only the user-level folder outside every repository, and never the user's settings." },
+    { "id": "switch-session-reading", "heading": "Switch what principles may read of your sessions; these write only where git never commits",
+      "writes": "Request logging writes only inside `.principles/request-logging/`, listed under `wrote`, and refuses unless git confirms it ignores that folder. Never commit it: a logged request holds a session's whole context. With --for-user, it writes only the user-level folder outside every repository, and never the user's settings. Transcript reading writes or removes only its marker in the repository's common git folder, which every worktree shares, and refuses outside git." },
     { "id": "write-audit-record", "heading": "Audit; these write only the audit record, `.principles/audits/ID.json`, which the project commits",
       "writes": "Writes `.principles/audits/ID.json`, listed under `wrote` when it does; commit it. Never the map or a member's file." }
   ],
@@ -134,7 +134,7 @@
     },
     {
       "name": "report-before-carrier-edit", "usage": "report-before-carrier-edit", "group": "read", "options": [],
-      "summary": "Stops a session's first edit of each carrier kind once, naming its practices page.",
+      "summary": "Stops a context's first edit of each carrier kind once, naming its practices page.",
       "help": "learn-what-a-command-does/report-before-carrier-edit",
       "steps": [
         { "id": "report-before-carrier-edit", "actor": "cli",
@@ -211,7 +211,7 @@
       "help": "learn-what-a-command-does/show-hook-setup",
       "steps": [
         { "id": "show-hook-entries", "actor": "cli",
-          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit, Write and Bash call, each guarded to say principles failed to start instead of failing the hook, and how to remove them." },
+          "does": "Writes nothing. Prints, for Claude Code then Codex, the file a project's own hooks go in and the entries that run report-at-session-start at each session's start, report-after-commit after each shell call and, on Claude Code, report-before-carrier-edit before each Edit, Write and Bash call and list-recurring-costs --short after a resume or a compaction, each guarded so that a failure to start never fails the hook, and how to remove them." },
         { "id": "write-the-hook-entries", "actor": "agent",
           "does": "Ask the user on its own, recommending yes, whether to write the entries for this session's host into the file they go in, and write them there only once the user agrees; remove them when the principles plugin is enabled.",
           "cannot_check": "whether the user agrees, or whether the host runs the entries; start a new session to see the report." }
@@ -236,7 +236,7 @@
       "help": "learn-what-a-command-does/show-carrier-practices",
       "steps": [
         { "id": "show-carrier-page", "actor": "cli",
-          "does": "Writes nothing. Prints, for carrier kind KIND, the page of its practices under practices, and under source the guide it was distilled from and the plugin version it was reconciled at. Refuses a kind it has no page for, naming each it has.",
+          "does": "Writes nothing. Prints, for carrier kind KIND, the page of its practices as Markdown, with no JSON around it. Refuses a kind it has no page for, naming each it has.",
           "refuses": ["unknown_carrier_kind"] },
         { "id": "judge-and-edit-by-the-page", "actor": "agent",
           "does": "Judge or edit the member of that kind by the page, and say in your answer which of its points the edit or finding rests on.",
@@ -244,7 +244,7 @@
       ]
     },
     {
-      "name": "turn-on-request-logging", "usage": "turn-on-request-logging [--for-user]", "group": "write-request-logging", "options": ["for-user"],
+      "name": "turn-on-request-logging", "usage": "turn-on-request-logging [--for-user]", "group": "switch-session-reading", "options": ["for-user"],
       "summary": "Set up the git-ignored folder where the host can write each request it sends.",
       "help": "learn-what-a-command-does/turn-on-request-logging",
       "steps": [
@@ -280,7 +280,55 @@
       ]
     },
     {
-      "name": "turn-off-request-logging", "usage": "turn-off-request-logging [--for-user]", "group": "write-request-logging", "options": ["for-user"],
+      "name": "list-recurring-costs", "usage": "list-recurring-costs [--short]", "group": "read", "options": ["short"],
+      "summary": "List the costs that keep recurring in this project's recent Claude Code sessions.",
+      "help": "learn-what-a-command-does/list-recurring-costs",
+      "steps": [
+        { "id": "count-recurring-costs", "actor": "cli",
+          "does": "Writes nothing. Refuses until the person has agreed that principles may read this project's Claude Code transcripts. Otherwise reads the transcripts of the last 7 days and lists each cost that recurred, by its shape, its count in the main session and subagents, its latest time and the programs that made it, never text from a transcript.",
+          "refuses": ["transcript_reading_off"] },
+        { "id": "pick-one-harness-change", "actor": "agent",
+          "does": "Judge the counts, pick at most one harness change that would stop a cost recurring, file it as meta work citing its row by shape, finish it beside your task and tell your person in one line; or say none earns one, and why.",
+          "cannot_check": "what any transcript said, since it prints no text from one." }
+      ]
+    },
+    {
+      "name": "turn-on-transcript-reading", "usage": "turn-on-transcript-reading", "group": "switch-session-reading", "options": [],
+      "summary": "Record your person's yes to principles reading this project's Claude Code transcripts.",
+      "help": "learn-what-a-command-does/turn-on-transcript-reading",
+      "steps": [
+        { "id": "ask-the-person", "actor": "agent",
+          "does": "Ask your person, on its own and with your recommendation, whether principles may read this project's Claude Code transcripts, printing only kinds of cost, counts, times and program names, never their text. Run this only on a yes.",
+          "cannot_check": "whether the person said yes." },
+        { "id": "write-transcript-reading-marker", "actor": "cli",
+          "does": "Writes the marker in the repository's common git folder, making its folder when it is not there, and lists it under `wrote`. Refuses outside git.",
+          "refuses": ["transcript_reading_needs_git"] }
+      ]
+    },
+    {
+      "name": "turn-off-transcript-reading", "usage": "turn-off-transcript-reading", "group": "switch-session-reading", "options": [],
+      "summary": "Withdraw your person's yes to principles reading this project's transcripts.",
+      "help": "learn-what-a-command-does/turn-off-transcript-reading",
+      "steps": [
+        { "id": "remove-transcript-reading-marker", "actor": "cli",
+          "does": "Removes the marker in the repository's common git folder, listing it under `removed`; with no marker, removes nothing." }
+      ]
+    },
+    {
+      "name": "show-root-entries", "usage": "show-root-entries", "group": "read", "options": [], "pi_only": true,
+      "summary": "Show which root file Pi and Claude Code each read, before placing guidance both should follow.",
+      "help": "learn-what-a-command-does/show-root-entries",
+      "steps": [
+        { "id": "predict-root-entries", "actor": "cli",
+          "does": "Writes nothing. Refuses outside a project where Pi is in use: one with a root `.pi/` folder, or a run by the Pi extension. Otherwise prints root_entries, the root file Pi is predicted to read and those it shadows, and whether Claude Code's root `CLAUDE.md` exists, with the next step.",
+          "refuses": ["pi_project_needed"] },
+        { "id": "judge-the-handoff", "actor": "agent",
+          "does": "Read the root file Pi reads and judge whether it hands off to the shared guidance, then tell the user where guidance both hosts follow should go.",
+          "cannot_check": "whether a link in the file is followed, since a link is not an automatic startup import." }
+      ]
+    },
+    {
+      "name": "turn-off-request-logging", "usage": "turn-off-request-logging [--for-user]", "group": "switch-session-reading", "options": ["for-user"],
       "summary": "Stop the host capturing requests, keeping those already captured.",
       "help": "learn-what-a-command-does/turn-off-request-logging",
       "steps": [
@@ -293,7 +341,7 @@
       ]
     },
     {
-      "name": "remove-logged-requests", "usage": "remove-logged-requests [--keep-sessions N]", "group": "write-request-logging", "options": ["keep-sessions"],
+      "name": "remove-logged-requests", "usage": "remove-logged-requests [--keep-sessions N]", "group": "switch-session-reading", "options": ["keep-sessions"],
       "summary": "Delete the logged requests of all but the newest captured sessions.",
       "help": "learn-what-a-command-does/remove-logged-requests",
       "steps": [
@@ -445,13 +493,13 @@
       ]
     },
     {
-      "name": "start-audit", "usage": "start-audit ID [ID ...] [--member MEMBER ... | --open-findings] [--as template [--part members/ID ...] | --as request | --as read-to-judge | --instruction FIELD | --part PART ...]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part"],
+      "name": "start-audit", "usage": "start-audit ID [ID ...] [--member MEMBER ... | --open-findings] [--as template [--part members/ID ...] | --as request | --as read-to-judge | --instruction FIELD | --part PART ... [--logged-requests WINDOW]]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part", "logged-requests"],
       "summary": "Ask for an assessment of every member and the set.",
       "help": "learn-what-a-command-does/start-audit",
       "steps": [
         { "id": "snapshot-members", "actor": "cli",
           "does": "Refuses an empty map or, in git, an uncommitted map or member file; bases the audit on HEAD. Fill --as template's output with your own judgement; its left_as_printed_rule says how a field left as printed is read.",
-          "refuses": ["map_has_no_members", "uncommitted_files", "unknown_instruction", "unknown_part", "replaced_option"], "refuses_like": ["read-map", "locate-text", "rewrite-audit"],
+          "refuses": ["map_has_no_members", "uncommitted_files", "unknown_instruction", "unknown_part", "replaced_option", "no_completed_audit"], "refuses_like": ["read-map", "locate-text", "rewrite-audit"],
           "next": [{ "to": "assess-every-member", "when": "you passed no --member or --open-findings" },
                    { "to": "start-acknowledgement", "when": "you passed --member" },
                    { "to": "start-deciding-open-findings", "when": "you passed --open-findings" }] },

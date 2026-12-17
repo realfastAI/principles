@@ -118,10 +118,20 @@ module Principles
         return unless format.is_a?(Integer)
         return unless format > NEWEST_FORMAT || HISTORY_ONLY_FORMATS.include?(format)
 
-        raise Error.new("newer_format", "#{where(id, commit)} is format #{format}, #{unread_because(format)}",
-                        "Update the installed principles plugin or gem, then run the command again. " \
-                        "Leave the map as it is: it is not broken.",
-                        relative(id))
+        message = "#{where(id, commit)} is format #{format}, #{unread_because(format)}"
+        raise Error.new("newer_format", message, history_only_repair(format), relative(id)) if format <= NEWEST_FORMAT
+
+        raise OutdatedCopyError.new("newer_format", message,
+                                    "Update the installed principles plugin or gem, then run the command again. " \
+                                    "Leave the map as it is: it is not broken.",
+                                    OutdatedCopyError::Undone.new("read this map")).including("path" => relative(id))
+      end
+
+      # What to do about a current map at format, which every version reads only as history, so no update helps.
+      #: (Integer) -> String
+      def history_only_repair(format)
+        "Updating principles does not help. Restore the map from version control as it was before format #{format}, " \
+          "or have the user ask whoever wrote it."
       end
 
       # Why a current read cannot read a map at format.

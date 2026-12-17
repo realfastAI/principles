@@ -9,7 +9,7 @@ repeat `--also GLOB`, quoting each root-relative glob so the shell does not expa
 
 %{executable} list-candidate-files --also 'guides/**/*.md' --also 'docs/agents/*.md'
 
-Recorded globs in `.principles/guidance-search-paths.json` are reused automatically; `recorded_guidance_search_paths`
+%{pi_section}Recorded globs in `.principles/guidance-search-paths.json` are reused automatically; `recorded_guidance_search_paths`
 lists them when nonempty. Repeated `--only GLOB` lists just the files its globs match, leaving out the places hosts load
 by convention and the recorded globs, so a survey after recording a search path reads only what it adds. `--also` adds
 temporary selections; `additional_search_paths` counts each normalized glob once across both sources. Missing

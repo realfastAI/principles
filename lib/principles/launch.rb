@@ -12,8 +12,8 @@ require_relative "controllers/running_tool"
 
 module Principles
   # This process as its entry point launched it: the executable that entry point names itself by, the Gemfile bundler
-  # runs it under, the file it was launched as, PATH, the folder it started in and its temporary folder, read here so
-  # that no layer reads them. It gives every controller the same RunningTool.
+  # runs it under, the file it was launched as, PATH, the host PRINCIPLES_HOST names, the folder it started in and its
+  # temporary folder, read here so that no layer reads them. It gives every controller the same RunningTool.
   class Launch
     # This process as exe/principles launched it, under bundle exec or not: a BUNDLE_GEMFILE left set with no
     # bundler loaded is not a run under bundler. Only the entry point asks, so a run in process keeps its own.
@@ -32,12 +32,16 @@ module Principles
     # each read only when a command needs it.
     #: () -> Controllers::RunningTool
     def running_tool
-      Controllers::RunningTool.new(executable: @executable, version: -> { running_version }, on_path: path_says,
-                                   started: Controllers::RunningTool::Started.new(
-                                     cwd: started_in, temp_directory: Dir.tmpdir,
-                                     host_ancestry: -> { Data::ProcessAncestry.new(Process.pid).command_lines }
-                                   ),
-                                   bundle_gemfile: @bundle_gemfile)
+      Controllers::RunningTool::UnderHost.new(
+        ENV.fetch("PRINCIPLES_HOST", nil),
+        executable: @executable, version: -> { running_version }, on_path: path_says,
+        started: Controllers::RunningTool::Started.new(
+          cwd: started_in, temp_directory: Dir.tmpdir,
+          host_ancestry: -> { Data::ProcessAncestry.new(Process.pid).command_lines },
+          copy_folder: File.realpath(File.expand_path("../..", __dir__))
+        ),
+        bundle_gemfile: @bundle_gemfile
+      )
     end
 
     private

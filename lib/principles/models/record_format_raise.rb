@@ -2,8 +2,9 @@
 # frozen_string_literal: true
 
 require_relative "../error"
-require_relative "../prose_list"
 require_relative "audit_record"
+require_relative "format_raise_routes"
+require_relative "left_out_to_keep_format"
 require_relative "record_format"
 
 module Principles
@@ -33,18 +34,19 @@ module Principles
       attr_reader :written
 
       # stored is the principle's record as its file holds it, if it has one; written is the record about to replace
-      # it; dropped, the prior findings, by id, it closes without the history its answer resolved them with, as only
-      # kept leaves it out.
-      #: (AuditRecord?, AuditRecord, ?dropped: Array[String]) -> void
-      def initialize(stored, written, dropped: [])
+      # it; accepted_checks, the prior findings, by id, whose check_to_add an assessment accepted before this answer
+      # gave; dropped, what the write leaves out of what its answers gave, as only kept does.
+      #: (AuditRecord?, AuditRecord, ?accepted_checks: Array[String], ?dropped: LeftOutToKeepFormat?) -> void
+      def initialize(stored, written, accepted_checks: [], dropped: nil)
         @id = written.principle_id #: String
         @from = RecordFormatRaise.read(stored) #: Integer
         @to = RecordFormatRaise.held(written.to_h) #: Integer
         # Whether an older copy reads a completed audit in the stored record, its own or the one it keeps; a first
         # audit's open record holds none, so it is never refused.
-        @locks_out = !stored&.last_completed.nil? #: bool
+        @replaces_completed = !stored&.last_completed.nil? #: bool
         @stored = stored
         @written = written
+        @accepted_checks = accepted_checks
         @dropped = dropped
         freeze
       end
@@ -72,7 +74,7 @@ module Principles
       #: (AuditRecord?) -> { from: Integer, reach: Hash[String, Integer], release: String?, keepable: bool }
       def self.within_reach(stored)
         from = read(stored)
-        reach = stored&.last_completed ? reachable(stored).select { |_, at| at > from && at >= LOCKS_OUT_FROM } : {}
+        reach = stored&.last_completed ? reachable(stored).select { |_, at| locks_out_between?(from, at) } : {}
         lowest = reach.values.min
         release = RecordFormat::FIRST_RELEASES.fetch(lowest) if lowest
         { from:, reach:, release:, keepable: reach.key?(KEPT_OUT) }
@@ -87,17 +89,24 @@ module Principles
       end
       private_class_method :reachable
 
+      # Whether raising a completed record between these formats locks out a release still used: one reads the old
+      # format and not the new. Every release from 0.1.2 reads up to format 4, so no raise to one of those does.
+      #: (Integer, Integer) -> bool
+      def self.locks_out_between?(from, to) = to >= LOCKS_OUT_FROM && RecordFormat.first_read_later?(to, than: from)
+
       # Refuses the write before it is made when it would raise a record holding a completed audit to a format some
       # earlier release cannot rewrite or audit, unless the agent agreed with --raise-format: a teammate on an older
-      # copy would be locked out of auditing the record the commit hands them.
-      #: (agreed: bool) -> void
-      def refuse_unless(agreed:)
+      # copy would be locked out of auditing the record the commit hands them. keeping is whether the agent gave
+      # --keep-format, whose place --raise-format then takes, since both are a usage error.
+      #: (agreed: bool, ?keeping: bool) -> void
+      def refuse_unless(agreed:, keeping: false)
         return if agreed || !locks_out_at?(@to)
 
         raise Error.new("format_raise_not_agreed",
                         "This would raise #{@id}'s audit record from format #{@from} to #{@to}; principles before " \
                         "#{read_from} could no longer #{OLDER_RELEASES}. Nothing was written.",
-                        routes(again: "run the same command again", other: "run it again"))
+                        routes(raising: "run the same command again with --raise-format" \
+                                        "#{" in place of --keep-format" if keeping}", other: "run it again"))
       end
 
       # What completing this write's audit would do to the format, where the write is an open record whose correction
@@ -109,47 +118,68 @@ module Principles
         decided = correction.prior_decided
         fields = @written.to_h.except("last_completed", "correction")
         completed = AuditRecord.new(fields.merge("findings" => [*fields.fetch("findings", []), *decided.kept]))
-        RecordFormatRaise.new(@stored, completed.resolving(decided.resolved))
+        RecordFormatRaise.new(@stored, completed.resolving(decided.resolved), accepted_checks: decided.ids_with_a_check)
+      end
+
+      # What giving a finding a check_to_add as well would do to the format, where that would lock older copies out of a
+      # completed audit they read; nil where it would not.
+      #: () -> { from: Integer, to: Integer, read_from: String }?
+      def by_a_check_to_add
+        to = RecordFormat::FIELD_FORMATS.fetch("findings.check_to_add")
+        { from: @from, to:, read_from: RecordFormat::FIRST_RELEASES.fetch(to) } if locks_out_at?(to)
       end
 
       # Whether the write would lock older copies out of a completed audit they read, which refuse_unless refuses.
       #: () -> bool
       def locks_out? = locks_out_at?(@to)
 
-      # The routes this write has while it would lock older copies out: agreeing with --raise-format once every copy
-      # reads the new format, or else the first that keeps the format every copy reads. again says how the agent
-      # gives the answer once more, and other how it gives it the other way.
-      #: (again: String, other: String) -> String
-      def routes(again:, other:)
-        "If every copy of principles that reads this record is #{read_from} or later, " \
-          "#{again} with --raise-format; if not, #{until_they_are(other)}"
+      # The routes this write has while it would lock older copies out, by the agent's situation, as FormatRaiseRoutes
+      # words them. raising says how the agent gives the answer with --raise-format, and other how it gives it the
+      # other way.
+      #: (raising: String, other: String) -> String
+      def routes(raising:, other:)
+        FormatRaiseRoutes.new(from: @from, read_from:, left_out: to_leave_out, kept: kept.written.to_h)
+                         .by_situation(raising:, other:)
       end
 
       # This write as --keep-format makes it: each resolved prior finding closes without the history that would raise
-      # the record above its stored format, as releases before format 5 closed it. A check_to_add stays, since it is
-      # the agent's answer, so refuse_unless still refuses a raise it makes.
+      # the record above its stored format, as releases before format 5 closed it, and each check_to_add an accepted
+      # assessment gave is left out. One in the answer being submitted stays, since the agent can set it to null, so
+      # refuse_unless still refuses a raise it makes.
       #: () -> RecordFormatRaise
       def kept
         return self if RecordFormat::FIELD_FORMATS.fetch(KEPT_OUT) <= @from
 
-        RecordFormatRaise.new(@stored, @written.without_resolved_history, dropped: resolved_ids)
+        left_out = to_leave_out
+        RecordFormatRaise.new(@stored, left_out.omitted_from(@written), dropped: (left_out unless left_out.none?))
       end
 
-      # What this write, as kept makes it, says of the prior findings it closes without history, and what that costs;
-      # nil where it closes none.
-      #: () -> String?
-      def closed_without_history
-        "It #{without_history("closed", @dropped)}; #{unshown(@dropped)}." unless @dropped.empty?
+      # What this write, as kept makes it, leaves out of what its answers gave; nil where it leaves nothing out.
+      #: LeftOutToKeepFormat?
+      attr_reader :dropped
+
+      # Whether the history this write leaves out could be added back by submitting its answers again over the record
+      # it replaces: in git, which may hold that record, and where this audit fixed nothing, since a fix changes the
+      # text its assessment judged.
+      #: () -> bool
+      def restorable?
+        !@written.base_commit.nil? && @written.to_h.fetch("findings", []).none? { it["action"] == "fixed" }
       end
 
       # The format a copy needs to read the record as stored, the format it will need once written, and, where that
-      # rose, the release that first wrote it, which earlier releases refuse to rewrite or audit.
+      # rose over a completed audit, the release that first wrote it, which earlier releases refuse to rewrite or
+      # audit; a first audit takes no such record from an older copy.
       #: () -> { from: Integer, to: Integer, release: String? }
       def to_h = { from: @from, to: @to, release: (read_from if rises?) }
 
-      # Whether the record once written needs a later format than the record as stored.
+      # Whether the record once written needs a later release than the completed record it replaces did.
       #: () -> bool
-      def rises? = @to > @from
+      def rises? = @replaces_completed && RecordFormat.first_read_later?(@to, than: @from)
+
+      # Whether the write completes an audit at a lower format than the completed record it replaces, which a reader
+      # of the diff can take for damage. A first audit falling from its own open record is no such write.
+      #: () -> bool
+      def falls? = completed? && @replaces_completed && @to < @from
 
       # Whether the record written is a completed one, which older copies read, rather than an open one keeping it.
       #: () -> bool
@@ -166,64 +196,19 @@ module Principles
 
       private
 
+      # Whether writing the record at format would lock older copies out of a completed audit they read.
       #: (Integer) -> bool
-      def locks_out_at?(format) = @locks_out && format > @from && format >= LOCKS_OUT_FROM
+      def locks_out_at?(format) = @replaces_completed && RecordFormatRaise.locks_out_between?(@from, format)
 
-      # What to do while an older copy reads the record: the first route that keeps it at a format every copy reads,
-      # with that format, of giving the answer the other way, as other says, with --keep-format, setting each
-      # check_to_add to null, or both, which leaves out every field that raises a record. A route through
-      # --keep-format ends on its cost: later audits do not show the fixes it closes without history.
-      #: (String) -> String
-      def until_they_are(other)
-        routes = routes_keeping_format(other)
-        route, fields = routes.find { !locks_out_at?(RecordFormatRaise.held(_2)) } || routes.to_a.fetch(-1)
-        "#{route}, which leaves the record at format #{RecordFormatRaise.held(fields)}#{cost_of(fields)}."
-      end
-
-      # What a route writing fields costs where it leaves out the history of prior findings this write resolves:
-      # later audits do not show their fixes.
-      #: (Hash[String, untyped]) -> String
-      def cost_of(fields)
-        return "" if resolved_ids.empty? || fields.key?(KEPT_OUT)
-
-        "; #{unshown(resolved_ids)}"
-      end
-
-      # Each route that may keep the record's format, in the order until_they_are tries them, with the fields it
-      # writes: --keep-format, as other says to give the answer, naming each prior finding it closes without
-      # history, setting each check_to_add to null, or both. --keep-format is offered only where the write resolves
-      # a prior finding, since it leaves nothing else out.
-      #: (String) -> Hash[String, Hash[String, untyped]]
-      def routes_keeping_format(other)
-        null = { "set each check_to_add to null" => without_checks(@written.to_h) }
-        ids = resolved_ids
-        return null if ids.empty?
-
-        keep = "#{other} with --keep-format, #{without_history("closing", ids)}"
-        keeping = kept.written.to_h
-        { keep => keeping, **null, "#{keep}, and #{null.keys.first}" => without_checks(keeping) }
+      # What --keep-format would leave out of this write, or did where this write is already kept.
+      #: () -> LeftOutToKeepFormat
+      def to_leave_out
+        @dropped || LeftOutToKeepFormat.new(history_of: resolved_ids, checks_of: @accepted_checks)
       end
 
       # The prior findings this write resolves, by id, whose history --keep-format leaves out.
       #: () -> Array[String]
       def resolved_ids = @written.to_h.fetch("resolved_prior_findings", []).map { it["id"] }
-
-      # verb, such as "closing", said of the prior findings ids without their history, the one owner of that wording.
-      #: (String, Array[String]) -> String
-      def without_history(verb, ids) = "#{verb} #{ProseList.new(ids)} without #{ids.one? ? "its" : "their"} history"
-
-      # What closing the prior findings ids without history costs, the one owner of that wording.
-      #: (Array[String]) -> String
-      def unshown(ids) = "later audits will not show #{ids.one? ? "that fix" : "those fixes"}"
-
-      # fields with each finding's check_to_add left out.
-      #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def without_checks(fields)
-        findings = fields["findings"]
-        return fields unless findings.is_a?(Array)
-
-        fields.merge("findings" => findings.map { it.is_a?(Hash) ? it.except("check_to_add") : it })
-      end
     end
   end
 end

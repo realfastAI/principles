@@ -9,9 +9,9 @@ module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
   module Views
     # A full audit's recent_decision_commits part, in git: where to find the recent decision the question asks the
-    # agent to check, as the commits that changed the principle's map or members since its last full audit's base
-    # commit, or ever when none is completed, each by short id and subject, newest first, and whether older ones are
-    # left out, with the command that lists them.
+    # agent to check, as the commits that changed the principle's map or any part of a member's file since its last
+    # full audit's base commit, or ever when none is completed, each by short id and subject, newest first, and
+    # whether older ones are left out, with the command that lists them.
     class CommitsUnderThePrinciple
       # The part's name in the request.
       PART = "recent_decision_commits" #: String

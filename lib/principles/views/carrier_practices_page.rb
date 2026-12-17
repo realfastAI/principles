@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "problem_lines"
 require_relative "prompts"
 
 module Principles
@@ -23,9 +24,14 @@ module Principles
         "none" => -> { Prompts.markdown("follow-each-carriers-best-practices/practices-for-other-text-an-agent-reads") }
       }.freeze #: Hash[String, ^() -> String]
 
-      # The page of kind, one of PAGES' keys.
+      PI_PAGES = {
+        "pi-settings" => -> { Prompts.markdown("follow-each-carriers-best-practices/practices-for-pi-settings") },
+        "pi-extension" => -> { Prompts.markdown("follow-each-carriers-best-practices/practices-for-pi-extensions") }
+      }.freeze #: Hash[String, ^() -> String]
+
+      # The page of a carrier or a Pi-specific edit practice.
       #: (String) -> CarrierPracticesPage
-      def self.of(kind) = new(PAGES.fetch(kind).call)
+      def self.of(kind) = new(PAGES.fetch(kind) { PI_PAGES.fetch(kind) }.call)
 
       #: (String) -> void
       def initialize(markdown)
@@ -33,13 +39,14 @@ module Principles
         freeze
       end
 
-      # The page, as show-carrier-practices prints it.
+      # The page's Markdown.
       #: String
       attr_reader :body
 
-      # show-carrier-practices' result for kind, this page's.
-      #: (String) -> Hash[String, untyped]
-      def result(kind) = { "carrier" => kind, "practices" => body, "wrote" => [] }
+      # The page as show-carrier-practices prints it, as Markdown: the page is the whole result, and an agent that
+      # wants it as a document would have to decode it out of JSON.
+      #: () -> Lines
+      def printed = Lines.new(stdout: "#{body}\n", stderr: "", status: 0)
 
       # The page's opening paragraph after its title, its lines joined, as a request prints it.
       #: () -> String

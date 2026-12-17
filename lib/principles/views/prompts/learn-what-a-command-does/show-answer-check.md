@@ -2,7 +2,9 @@ Checks your answer, to the request its `request_id` or REQUEST_ID names, as `sub
 It prints the refusal `submit-answer` would give, such as a passage that matches twice, or `answer_acceptable`
 with the files submitting would write. Use it instead of searching the project yourself before you submit. Pass
 `--file FILE`, naming the answer written to a FILE kept out of git; `--file -` reads it from stdin instead.
-Its `next_action` ends with `submit-answer`, giving the same `--file` value again.
+Its `next_action` ends with `submit-answer`, giving the same `--file` value again, unless `submit-answer` would refuse
+the answer for raising the audit record past what older copies can audit: then `submit_raises_format` names the raise,
+`upgrade_steps` is for you to relay, and `next_action` says whom to ask and which option to give.
 
 The same current-ID history checks apply to assessment/correction answers with a Git base. For their
 `stale_request` and `git_history_unavailable` conditions and repairs:

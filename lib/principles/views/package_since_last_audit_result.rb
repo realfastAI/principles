@@ -4,6 +4,7 @@
 require_relative "../prose_list"
 require_relative "invocation"
 require_relative "prompts"
+require_relative "recurring_costs_hook_offer"
 require_relative "request_part"
 
 module Principles
@@ -34,10 +35,13 @@ module Principles
       end
 
       # The request's part stating the release since the last audit, with what to do about a change.
-      #: () -> RequestPart
-      def part
+      # wired_without_recurring_costs says the project wired the other hook entries by hand, without the one an upgrade
+      # added to point to the costs that recurred.
+      #: (wired_without_recurring_costs: bool) -> RequestPart
+      def part(wired_without_recurring_costs:)
         why = Prompts.text("assess-every-member/judge-the-keeping-under-the-release-since-the-last-audit",
                            mapped: mapped, setup: @invocation.in_project("show-meta-principle-passage"))
+        why = RecurringCostsHookOffer.new(@invocation).after(why, due: wired_without_recurring_costs)
         RequestPart.new(shown: { PART => @since.merge("why" => why) }, slots: {})
       end
 

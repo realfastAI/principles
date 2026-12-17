@@ -73,12 +73,29 @@ module Principles
         harness = @project.harness
         hooks = harness.hook_commands
         members = shown_members(principle, audit, hooks)
-        if loads
-          return members_listed(principle, members, hook_settings_not_read: hooks.not_read,
-                                                    loaded_files: harness.loaded_files(principle.members, hooks).to_h)
-        end
+        return with_load_estimates(principle, members, harness, hooks) if loads
 
         read_result.without_loads(members_listed(principle, members.map { it.except("loads") }), principle.id)
+      end
+
+      # Add Pi facts only to this read; assessment and audit records keep their existing load contract.
+      #: (Models::Principle, Array[Hash[String, untyped]], Models::ProjectHarness, Models::HookCommands)
+      #|  -> Hash[String, untyped]
+      def with_load_estimates(principle, members, harness, hooks)
+        totals = harness.loaded_files(principle.members, hooks).to_h
+        resources = @project.pi.resources(running_in_pi: @tool.runs_from.reports_run_by_pi_extension?)
+        if resources
+          prediction = harness.pi_member_loads(resources)
+          members = members.map { |member| add_pi_estimate(member, prediction) }
+          totals = totals.merge("pi_loading_basis" => Models::PiMemberLoads::BASIS)
+        end
+        members_listed(principle, members, hook_settings_not_read: hooks.not_read, loaded_files: totals)
+      end
+
+      #: (Hash[String, untyped], Models::PiMemberLoads) -> Hash[String, untyped]
+      def add_pi_estimate(member, prediction)
+        estimate = prediction.for_path(member.fetch("path"))
+        member.merge("loads" => member.fetch("loads").merge("pi" => estimate))
       end
 
       # The principle with members, their repairs and the plugin members no installed plugin gives, beside what

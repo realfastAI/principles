@@ -6,6 +6,8 @@ require_relative "acknowledgements_to_offer"
 require_relative "listed_members"
 require_relative "member_problems"
 require_relative "missing_files"
+require_relative "newer_maps"
+require_relative "refusal_beside_outdated_files"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -22,7 +24,7 @@ module Principles
         maps = if id then [MemberProblems.for(project, id)]
                else every_map(project)
                end
-        new(maps, history: project.history)
+        new(maps, history: project.history, audit_records: project.audit_records)
       end
 
       # Each map's problems, the history of each map it walks read ahead in one walk, as MemberProblems::Baselines
@@ -35,22 +37,32 @@ module Principles
       end
       private_class_method :every_map
 
-      # history, when given, lets each missing file carry the rename git detects for it.
-      #: (Array[MemberProblems], ?history: ProjectHistory?) -> void
-      def initialize(maps, history: nil)
+      # history, when given, lets each missing file carry the rename git detects for it; audit_records, the refusal of
+      # broken members say which principles' records a later copy wrote.
+      #: (Array[MemberProblems], ?history: ProjectHistory?, ?audit_records: AuditRecords?) -> void
+      def initialize(maps, history: nil, audit_records: nil)
         @maps = maps
         @history = history
+        @audit_records = audit_records
         freeze
       end
 
-      # The changed members and the count of each state, refused when any member is broken. Given a block, each
-      # changed member gains the history the block makes of its map id, member, baseline hash, hash now and
-      # the selected automatic history when its mapping supplies the baseline.
+      # This report without the maps a later copy wrote, which checked would refuse for. The session start reads it,
+      # since such a map says nothing of the others.
+      #: () -> ProblemReport
+      def readable = ProblemReport.new(NewerMaps.readable(@maps), history: @history, audit_records: @audit_records)
+
+      # The maps a later copy wrote.
+      #: () -> NewerMaps
+      def newer_maps = NewerMaps.among(@maps)
+
+      # The changed members and the count of each state, refused when any member is broken or any map is too new. Given
+      # a block, each changed member gains the history the block makes of its map id, member, baseline hash, hash now
+      # and the selected automatic history when its mapping supplies the baseline.
       #: () ?{ (String, Member, String, String, PrincipleMappingHistory?) -> Hash[String, untyped] }
       #| -> Hash[String, untyped]
       def checked(&)
-        broken = @maps.flat_map(&:broken)
-        refuse(broken) unless broken.empty?
+        refuse_broken_or_newer
 
         { "members" => changed(&),
           "counts" => @maps.flat_map(&:entries).map { |each| each.fetch("state") }.tally.sort.to_h,
@@ -168,13 +180,30 @@ module Principles
         unresolved.empty? ? {} : { "plugin_unresolved" => unresolved.map { it.slice("principle", "id", "reason") } }
       end
 
-      #: (Array[Hash[String, untyped]]) -> bot
-      def refuse(broken)
+      # Refuses broken members, with any map a later copy wrote said after them, or else any record, so how to update
+      # is said once; or such maps alone as too new for this copy rather than as broken.
+      #: () -> void
+      def refuse_broken_or_newer
+        broken = @maps.flat_map(&:broken)
+        refusal = newer_maps.refused_after(broken.empty? ? nil : refusal_of(broken),
+                                           changed: @maps.select { it.changed.any? }.map(&:principle_id))
+        raise newer_maps.none? ? beside_newer_records(refusal) : refusal if refusal
+      end
+
+      # refusal beside that of the records a later copy wrote, when there are any.
+      #: (Error) -> Error
+      def beside_newer_records(refusal)
+        newer = @audit_records&.newer_refusal(@maps.map(&:principle_id))
+        newer ? RefusalBesideOutdatedFiles.new(refusal, newer) : refusal
+      end
+
+      #: (Array[Hash[String, untyped]]) -> Error
+      def refusal_of(broken)
         named = broken.map { |each| [each["principle"], each["id"]].compact.join(" ") }
         missing = MissingFiles.new(broken, history: @history)
-        raise missing.refusal("#{broken.length} members cannot be found or read: #{named.join(", ")}",
-                              rerun: "#{Error::EXECUTABLE} list-member-problems",
-                              note: "A map listed as unreadable_map needs its own refusal's repair. ")
+        missing.refusal("#{broken.length} member#{"s" unless broken.one?} cannot be found or read: #{named.join(", ")}",
+                        rerun: "#{Error::EXECUTABLE} list-member-problems",
+                        note: "A map listed as unreadable_map needs its own refusal's repair. ")
       end
     end
   end

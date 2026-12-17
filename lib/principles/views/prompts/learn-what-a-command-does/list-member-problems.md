@@ -3,6 +3,7 @@ hash for it, or else its text at the commit that mapped it where it is, so commi
 does not hide a change to it. A member counts as changed only when its own text changed, so an edit elsewhere in its
 file is not listed. Run it after a commit that touches a mapped member's file, and at the start of a session.
 
+Maps a later copy wrote are whole: it refuses them alone with `newer_format`, whose `repair` says once how to update.
 It refuses with `broken_members` while any member cannot be found or read, or a map cannot be read. So a project's own
 check can stop on its exit status. Each member the refusal lists carries its own refusal and `repair_with`: a
 `move-member`, if it moved; for a section or passage, a second `move-member --path NEW_PATH`, if its text moved into

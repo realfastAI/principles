@@ -9,6 +9,7 @@ require_relative "plugin_component"
 require_relative "plugin_name"
 require_relative "installed_component"
 require_relative "member_file"
+require_relative "running_install"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -92,9 +93,9 @@ module Principles
         end
       end
 
-      # Every install of the plugin named that a session here loads, in the host's order.
-      #: (String) -> Array[PluginInstall]
-      def installs(name) = PluginInstall.every_applying(rows(name), project: @project, main_checkout: @main_checkout)
+      # The install of the principles plugin that copy, the one running, belongs to.
+      #: (RunningInstall::Copy) -> RunningInstall
+      def running(copy) = RunningInstall.of(copy, @claude_code, project: @project, main_checkout: @main_checkout)
 
       private
 

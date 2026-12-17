@@ -16,6 +16,9 @@ module Principles
       # The project-scope settings file a team commits, unlike the local one each user keeps.
       PATH = ".claude/settings.json"
 
+      # The local settings file each user keeps, whose enabledPlugins entry outranks the team's.
+      LOCAL_PATH = ".claude/settings.local.json"
+
       # The plugin's name in an enabledPlugins key, before the marketplace it comes from.
       PLUGIN = "principles"
 
@@ -28,7 +31,7 @@ module Principles
         text = files.read_text(PATH)
         key = enabling_key(files.parse_json(text, PATH)) or return nil
         line = text[/#{Regexp.escape(JSON.generate(key))}\s*:\s*true/] or return nil
-        new(line)
+        new(line, key)
       rescue Error
         nil
       end
@@ -43,11 +46,25 @@ module Principles
       end
       private_class_method :enabling_key
 
-      # starting_at is the enabling entry's text as the file holds it.
-      #: (String) -> void
-      def initialize(starting_at)
+      # starting_at is the enabling entry's text as the file holds it, and key the enabledPlugins key it sets.
+      #: (String, String) -> void
+      def initialize(starting_at, key)
         @starting_at = starting_at
+        @key = key
         freeze
+      end
+
+      # Whether the local settings file each user keeps sets this line's own key false, which Claude Code lets
+      # outrank the team's line; no when that file is absent or unreadable.
+      #: (Data::ProjectFiles) -> bool
+      def turned_off_locally?(files)
+        return false unless files.file?(LOCAL_PATH)
+
+        settings = files.parse_json(files.read_text(LOCAL_PATH), LOCAL_PATH)
+        plugins = settings.is_a?(Hash) ? settings["enabledPlugins"] : nil
+        plugins.is_a?(Hash) && plugins[@key] == false
+      rescue Error
+        false
       end
 
       # The literal opening that locates the line in the file, as add-member's --starting-at takes it.

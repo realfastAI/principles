@@ -149,11 +149,16 @@ module Principles
           @group = data.fetch("group") #: String
           @options = data.fetch("options").freeze #: Array[String]
           @requires = data.fetch("requires", []).freeze #: Array[String]
+          @pi_only = data.fetch("pi_only", false) #: bool
           @summary = data.fetch("summary") #: String
           @help = data.fetch("help") #: String
           @steps = steps.freeze #: Array[Step]
           freeze
         end
+
+        # Whether the command applies only where Pi is in use, so the overview lists it only where Pi help applies.
+        #: () -> bool
+        def pi_only? = @pi_only
 
         # The steps a step leads to: its branches, or else the next step unless it hands over to a command.
         #: (Step) -> Array[Step]
@@ -211,6 +216,13 @@ module Principles
       #: (String) -> Command?
       def command(name)
         @commands.find { |command| command.name == name }
+      end
+
+      # The commands the overview lists under group_id, in the order they are listed, leaving out those that apply only
+      # where Pi is in use unless pi_help.
+      #: (String, ?pi_help: bool) -> Array[Command]
+      def in_group(group_id, pi_help: true)
+        @commands.select { |command| command.group == group_id && (pi_help || !command.pi_only?) }
       end
 
       # What a command writes, which every command in its group shares.

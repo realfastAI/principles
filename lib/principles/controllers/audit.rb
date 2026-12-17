@@ -99,7 +99,7 @@ module Principles
       #: (FullAuditRequest, Hash[String, untyped]) -> Hash[String, untyped]
       def full_part(full, options)
         parts = options.fetch("part")
-        options["as"] == "template" ? full.slot_to_fill(parts) : full.part(parts)
+        options["as"] == "template" ? full.slot_to_fill(parts) : full.part(parts, window: options["logged_requests"])
       end
 
       # id's committed record. With none, an id no map has is refused as show-principle refuses it, since

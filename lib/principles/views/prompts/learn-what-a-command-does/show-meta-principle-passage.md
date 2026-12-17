@@ -33,7 +33,7 @@ entries that report changed members without the plugin. Neither says anything of
 tool cannot see, so
 weigh with the user who the passage serves.
 
-Run again before the passage is mapped, it proposes the same again. Where the map is already there, it shows the map
+%{pi_section}Run again before the passage is mapped, it proposes the same again. Where the map is already there, it shows the map
 as the project holds it, with `already_mapped` true. `members_in_entry_files` names the map's members already in
 `CLAUDE.md` or `AGENTS.md`. Once the map has a member, the question no longer asks to place the passage: it lists
 each member's place and role, and asks, with the user, which step each lacks of running

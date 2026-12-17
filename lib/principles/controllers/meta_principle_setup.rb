@@ -33,16 +33,19 @@ module Principles
       def show_meta_principle_passage
         map = @principles.addable(Models::MetaPrinciple::ID)
         view = meta_principle_result
-        view.proposal(printed_principle(map), placement(view), map_in_project(map),
-                      existing_principles: existing_principles).merge("wrote" => [])
+        pi_entry = pi_root_entry
+        view.proposal(printed_principle(map), placement(view), map_in_project(map, pi_entry&.selected_path),
+                      existing_principles: existing_principles, pi_placement: pi_placement(pi_entry))
+            .merge("wrote" => [])
       end
 
       # map as the project holds it: whether it was there before this run, its members already in an entry file, and
       # whether principles is set up, its map having a member.
-      #: (Models::Principle) -> Views::MetaPrincipleResult::MapInProject
-      def map_in_project(map)
+      #: (Models::Principle, String?) -> Views::MetaPrincipleResult::MapInProject
+      def map_in_project(map, pi_path)
+        entry_paths = Models::EntryFiles::PATHS | [pi_path].compact
         Views::MetaPrincipleResult::MapInProject.new(
-          already_mapped: @principles.mapped?(map.id), members_in_entry_files: map.members.members_in(Models::EntryFiles::PATHS),
+          already_mapped: @principles.mapped?(map.id), members_in_entry_files: map.members.members_in(entry_paths),
           set_up: @principles.set_up?
         )
       end
@@ -63,6 +66,16 @@ module Principles
         )
       end
 
+      #: () -> Models::PiRootEntry?
+      def pi_root_entry = @project.pi.root_entry(running_in_pi: @tool.runs_from.reports_run_by_pi_extension?)
+
+      #: (Models::PiRootEntry?) -> Views::PiPassagePlacement?
+      def pi_placement(entry)
+        return unless entry
+
+        Views::PiPassagePlacement.new(entry.to_h, selected_path: entry.selected_path)
+      end
+
       # The project settings line enabling the plugin, by its path and literal opening, or nil.
       #: () -> Hash[String, String]?
       def enabling_line
@@ -73,7 +86,9 @@ module Principles
       # The view of show-meta-principle-passage's result, with how its printed commands map the passage.
       #: () -> Views::MetaPrincipleResult
       def meta_principle_result
-        Views::MetaPrincipleResult.new(invocation, passage_mapping, in_git: @history.inside_git?)
+        Views::MetaPrincipleResult.new(invocation, passage_mapping,
+                                       in_git: @history.inside_git?,
+                                       pi_extension: @tool.runs_from.reports_run_by_pi_extension?)
       end
 
       # The passage member's heading and role, the role of a passage the project has that carries one of its steps,

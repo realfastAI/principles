@@ -63,6 +63,15 @@ module Principles
         handlers.any? { |entry| entry["settings"] == path && running?(entry["command"].to_s, command) }
       end
 
+      # Whether these settings run this tool's session-start report, as a project that wired its hooks by hand does,
+      # and not hook's command, as one that wired them before this tool offered hook; false while one of them could
+      # not be read, since it may run it.
+      #: (ReportHooks::Hook) -> bool
+      def wired_without?(hook)
+        ran = [ReportHooks::SESSION_START, hook].map { |each| @settings.keys.any? { runs?(it, each.command) } }
+        ran == [true, false] && not_read.empty?
+      end
+
       # Whether a passage of the settings file at path, which the block gives only once the file runs this tool's
       # command, runs it too: a command value the passage quotes whole runs it. A passage is a JSON fragment, not a
       # file to parse, so each value is decoded alone, and one it cuts off or cannot decode runs nothing; nor does

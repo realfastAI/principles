@@ -34,7 +34,7 @@ follows Claude Code's documented loading by path, for a session at the project r
 - `no_known_carrier`: This tool knows no Claude Code facility that loads this path by itself. An `@` import from another
   instruction file, or a user-level file, may still load it; read the importing file to check.
 
-Whatever `when` says, `named_in_hooks` lists each project hook whose command names the member's file: its `settings`
+%{pi_section}Whatever `when` says, `named_in_hooks` lists each project hook whose command names the member's file: its `settings`
 file, `event`, `matcher` (left out when the event has none), and `command` and `args` as written. A command names the
 file when it or one of its args gives the file's path from the project root, bare or after `$CLAUDE_PROJECT_DIR`; a path
 reached another way, such as after a `cd`, is not recognised. This tool does not run the command, so a name proves

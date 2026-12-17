@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "acknowledgements_offered"
-require_relative "record_waiting_on_an_upgrade"
+require_relative "records_waiting_on_an_upgrade"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -24,14 +24,14 @@ module Principles
       #: AcknowledgementsOffered
       attr_reader :acknowledgeable
 
-      #: Array[RecordWaitingOnAnUpgrade]
+      #: RecordsWaitingOnAnUpgrade
       attr_reader :waiting
 
       #: (?not_read: Array[String], ?no_baseline_files: Hash[String, Array[String]],
       #|  ?audit_files: Hash[String, Array[String]], ?acknowledgeable: AcknowledgementsOffered,
-      #|  ?waiting: Array[RecordWaitingOnAnUpgrade]) -> void
+      #|  ?waiting: RecordsWaitingOnAnUpgrade) -> void
       def initialize(not_read: [], no_baseline_files: {}, audit_files: {}, acknowledgeable: AcknowledgementsOffered::NONE,
-                     waiting: [])
+                     waiting: RecordsWaitingOnAnUpgrade::NONE)
         @not_read = not_read
         @no_baseline_files = no_baseline_files
         @audit_files = audit_files
@@ -42,7 +42,7 @@ module Principles
 
       # The principles waiting on an upgrade, by id.
       #: () -> Array[String]
-      def waits = @waiting.map(&:principle)
+      def waits = @waiting.principles
     end
   end
 end

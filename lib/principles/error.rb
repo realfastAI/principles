@@ -88,6 +88,15 @@ module Principles
       repaired(payload.fetch("repair").gsub(EXECUTABLE, executable))
     end
 
+    # This refusal with text on lines of its own after its repair.
+    #: (String) -> Error
+    def ending_repair_with(text) = repaired("#{payload.fetch("repair")}\n#{text}")
+
+    # This refusal with how this copy is updated in its repair, as the block words it for the refusal only that clears;
+    # itself when no update clears any of it.
+    #: () { (OutdatedCopyError) -> String } -> Error
+    def saying_the_update(&) = self
+
     private
 
     # This refusal with repair in place of its own, keeping everything else.
@@ -98,5 +107,41 @@ module Principles
       copy.set_backtrace(backtrace || [])
       copy
     end
+  end
+
+  # A refusal of a file a later copy of this tool wrote, which only an update of this copy clears. Its own repair names
+  # no install, since only the controller knows which copy is running; the controller puts that copy's update in.
+  class OutdatedCopyError < Error
+    # What this copy is too old to do, such as "read this map", to several files or to one, and the first release that
+    # does it, or nil when no file says.
+    class Undone
+      #: String
+      attr_reader :deed
+      #: bool
+      attr_reader :several
+      #: String?
+      attr_reader :release
+
+      #: (String, ?several: bool, ?release: String?) -> void
+      def initialize(deed, several: false, release: nil)
+        @deed = deed
+        @several = several
+        @release = release
+        freeze
+      end
+    end
+
+    #: Undone
+    attr_reader :undone
+
+    #: (String, String, String, Undone) -> void
+    def initialize(code, message, repair, undone)
+      super(code, message, repair)
+      @undone = undone
+    end
+
+    # This refusal with the update in place of its own repair.
+    #: () { (OutdatedCopyError) -> String } -> Error
+    def saying_the_update(&) = repaired(yield(self))
   end
 end

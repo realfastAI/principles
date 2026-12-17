@@ -4,6 +4,7 @@
 require_relative "command"
 require_relative "member_problems_report"
 require_relative "audit"
+require_relative "../models/problem_report"
 require_relative "../models/session_start_input"
 require_relative "../models/carrier_pages_shown"
 require_relative "../views/session_start_report"
@@ -54,18 +55,45 @@ module Principles
       end
 
       # The lines the session starts with, from the hook's input: from the plugin, any other version on PATH, then
-      # what list-member-problems reports of the members, then the open findings; none of those in a project with no
-      # maps. A refusal is named by its code, with the command that shows its repair, since a hook exiting 1 shows the
-      # user an error and gives the agent nothing.
+      # what there is to act on; none of that in a project with no maps. A refusal is named by its code, with the
+      # command that shows its repair, since a hook exiting 1 shows the user an error and gives the agent nothing.
       #: (Models::SessionStartInput) -> Views::Lines
       def printed(input)
         first = Views::SessionStartReport.new(other_version)
         begin
-          first.followed_by(@principles.ids.empty? ? [] : reported(input))
+          @principles.ids.empty? ? first : reported(first, input)
         rescue Error => e
-          first.refused(e.payload.fetch("code"), invocation.without_project)
+          refused(first, e)
         end.printed
       end
+
+      # first, followed by what the maps this copy can read have to say, then by how to update this copy where a later
+      # one wrote a map or a record, so the line to paste comes last. Under Pi, which has no such line, the refusal of
+      # those maps stands in the report instead.
+      #: (Views::SessionStartReport, Models::SessionStartInput) -> Views::SessionStartReport
+      def reported(first, input)
+        problems = Models::ProblemReport.for(@project, nil)
+        newer = problems.newer_maps
+        refusal = newer.refusal if @tool.runs_from.reports_run_by_pi_extension?
+        told = invocation.without_project.in_project("list-member-problems", options: ["--short"]) if input.goes_on?
+        readable(first, problems.readable, input, refusal:)
+          .followed_by(older_copies.at_session_start(newer, @principles.ids, told:))
+      end
+
+      # first, followed by what problems has to say, then by refusal when there is one; or by the refusal of a broken
+      # member instead.
+      #: (Views::SessionStartReport, Models::ProblemReport, Models::SessionStartInput, refusal: Error?)
+      #|  -> Views::SessionStartReport
+      def readable(first, problems, input, refusal:)
+        report = first.followed_by(lines(problems, input))
+        refusal ? refused(report, refusal) : report
+      rescue Error => e
+        refused(first, e)
+      end
+
+      # report, ended by refusal's code and the command that shows its repair.
+      #: (Views::SessionStartReport, Error) -> Views::SessionStartReport
+      def refused(report, refusal) = report.refused(refusal.payload.fetch("code"), invocation.without_project)
 
       # From the plugin's bin, the line naming another version of principles earlier on PATH, which a bare principles
       # command runs in place of the plugin's; none from the command line, where the copy on PATH is this one. The
@@ -79,18 +107,21 @@ module Principles
         other.shadows?(running) ? [Views::SessionStartReport.other_version(other.path, other.version, running)] : []
       end
 
-      # Each line the session starts with, at its source: startup, resume, clear or compact.
-      #: (Models::SessionStartInput) -> Array[String]
-      def reported(input)
+      # Each line problems' maps start the session with, at its source: startup, resume, clear or compact.
+      #: (Models::ProblemReport, Models::SessionStartInput) -> Array[String]
+      def lines(problems, input)
         source = input.source
-        handed(MemberProblemsReport).session_start_lines(source) + offer_to_set_up(source) +
+        handed(MemberProblemsReport).session_start_lines(problems, source) + offer_to_set_up(source) +
           handed(Audit).session_start_open_findings(source) + unlogged(input)
       end
 
       # The line saying that request logging is set up here but this session is not logged, while the user's own
-      # settings do not log every session.
+      # settings do not log every session. None under the Pi extension: the line relaunches Claude Code, and Pi's own
+      # request logging is not built.
       #: (Models::SessionStartInput) -> Array[String]
       def unlogged(input)
+        return [] if @tool.runs_from.reports_run_by_pi_extension?
+
         logging = @project.request_logging
         return [] unless logging.session_launch.unlogged?(cwd: input.cwd) { @tool.host_ancestry }
         return [] if @project.user_settings_entries.log_every_session?

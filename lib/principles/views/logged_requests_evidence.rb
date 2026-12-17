@@ -87,6 +87,43 @@ module Principles
         { "seen_only_as_read" => { "members" => read, "question" => question } }
       end
 
+      # What the agent does with the windows.
+      CHOOSE = "Scanning the logged requests shows how far each member reached the agent's context. Choose a " \
+               "window by its bytes and estimate, and run its read_with: since-last-audit, the requests written " \
+               "since this principle's last completed full audit, or all, every one." #: String
+
+      # The request's part for a read of it that chose no window: each window offered, as the model sizes it, by its
+      # value, with the command that reads principle_id's part through it, what the estimates rest on, a scan's
+      # seconds_before_size and seconds_per_gb, and the question asking the agent to choose.
+      #: (String, Hash[String, Hash[String, untyped]], seconds_before_size: Integer, seconds_per_gb: Integer)
+      #|   -> RequestPart
+      def windows(principle_id, offered, seconds_before_size:, seconds_per_gb:)
+        windows = offered.to_h do |value, sized|
+          read_with = @invocation.in_project("start-audit", principle_id,
+                                             options: ["--part", PART, "--logged-requests", value])
+          [value, sized.merge("read_with" => read_with)]
+        end
+        RequestPart.new(shown: { PART => { "windows" => windows,
+                                           "estimate" => estimate(seconds_before_size, seconds_per_gb),
+                                           "choose" => CHOOSE } }, slots: {})
+      end
+
+      # What the windows' estimates rest on, the seconds before size matters and those per GB, and what could
+      # make them wrong.
+      #: (Integer, Integer) -> String
+      def estimate(before_size, per_gb)
+        "Each estimated_seconds of a window holding request files assumes about #{before_size} s plus #{per_gb} s " \
+          "per GB of them, measured on one machine; yours may differ. since-last-audit picks request files by " \
+          "when each was last written, which copying or restoring the log resets."
+      end
+
+      # The request's part saying no request was logged since principle_id's last completed audit, at audited_at.
+      #: (String, String) -> RequestPart
+      def none_since_audit(principle_id, audited_at)
+        fact = "No request was logged since #{principle_id}'s last completed audit, at #{audited_at}."
+        RequestPart.new(shown: { PART => { "requests" => 0, "fact" => fact } }, slots: {})
+      end
+
       # The request's part for a read that leaves the captured requests unscanned, naming the command that reads
       # principle_id's part alone, with why the index gives no bytes for it; it adds no slot to the answer.
       #: (String) -> RequestPart
@@ -95,12 +132,14 @@ module Principles
         NotScanned.new(shown: { PART => { "read_with" => read_with } }, slots: {})
       end
 
-      # The part a read left unscanned, which the index gives no bytes for, since sizing it would wait on the scan.
+      # The part a read left unscanned, which the index gives no bytes for, since sizing it would wait on the request
+      # files' details.
       class NotScanned < RequestPart
         # Why the index gives no bytes for this part.
         #: () -> String
         def bytes_unknown
-          "Reading this part scans the logged requests, so the index does not size it; read it with part_command."
+          "Reading this part sizes the logged requests before you choose which to scan, so the index does not size " \
+            "it; read it with part_command."
         end
       end
 

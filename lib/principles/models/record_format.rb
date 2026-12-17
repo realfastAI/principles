@@ -14,7 +14,7 @@ module Principles
     class RecordFormat
       # The refusal of a record a later copy wrote at a format this copy cannot rewrite or start an audit on, which a
       # read across principles, or one comparing members, catches by its kind rather than its code.
-      class NewerFormatError < Error; end
+      class NewerFormatError < OutdatedCopyError; end
 
       # The release that first wrote each format. In the commit that adds a field an older copy would drop on a
       # rewrite, add the next format here, set by hand to the release that commit ships in, and name the field in
@@ -39,6 +39,14 @@ module Principles
       def self.newer_of(fields)
         format = new(fields) if fields.is_a?(Hash)
         format if format&.newer?
+      end
+
+      # Whether format came in a later release than the other one, given as than, so that some copy reading the other
+      # cannot read it. Formats 5 and 6 came in one release, so every copy that reads the one reads the other.
+      #: (Integer, than: Integer) -> bool
+      def self.first_read_later?(format, than:)
+        new, old = [format, than].map { Gem::Version.new(FIRST_RELEASES.fetch(it)) }
+        (new <=> old) == 1
       end
 
       #: (Hash[String, untyped]) -> void
@@ -67,7 +75,7 @@ module Principles
         return unless format > NEWEST
 
         refuse(file, "#{format}, first written by release #{release}; this copy, #{version}, rewrites up to " \
-                     "format #{NEWEST}", update(release, version))
+                     "format #{NEWEST}", update(release, version), too_old_to: "rewrite this audit record")
       end
 
       # Refuses a record this copy's schema refused, when a later copy wrote it, so it is not reported as invalid.
@@ -77,7 +85,7 @@ module Principles
         return unless newer?
 
         refuse(file, "#{number}, first written by release #{first_release}; this copy reads up to format #{NEWEST}",
-               "#{update_either_way}, then run the command again.")
+               "#{update_either_way}, then run the command again.", too_old_to: "read this audit record")
       end
 
       # Whether a later copy wrote the record, at a format above NEWEST.
@@ -91,6 +99,15 @@ module Principles
       # The first release that wrote that format.
       #: () -> String
       def first_release = newest_held.last
+
+      # The refusal of records this copy cannot rewrite, the newest at this format, worded as which names them.
+      #: (String, several: bool) -> OutdatedCopyError
+      def refusal_of(which, several:)
+        OutdatedCopyError.new("newer_audit_record", "A later copy of principles wrote #{which}",
+                              "A later copy of principles wrote #{which}. #{update_either_way}. Leave each such " \
+                              "record as it is: it is not broken.",
+                              OutdatedCopyError::Undone.new("rewrite #{which}", several:, release: first_release))
+      end
 
       # How to update to read the record, whatever copy runs: what a read without the running version says.
       #: () -> String
@@ -112,10 +129,14 @@ module Principles
         holds?(value[first], rest)
       end
 
-      #: (String, String, String) -> bot
-      def refuse(file, format_stated, update)
+      #: (String, String, String, too_old_to: String) -> bot
+      def refuse(file, format_stated, update, too_old_to:)
         raise NewerFormatError.new("newer_audit_record", "#{file} is format #{format_stated}",
-                                   "#{update} Leave the record as it is: it is not broken.", file)
+                                   "#{update} Leave the record as it is: it is not broken.",
+                                   OutdatedCopyError::Undone.new(
+                                     too_old_to, release: (first_release unless first_release.empty?)
+                                   ))
+                              .including("path" => file)
       end
 
       # The highest format the record holds, with the release that first wrote it.
@@ -134,7 +155,8 @@ module Principles
         running = Gem::Version.new(version)
         unpublished = Gem::Version.correct?(release) && Gem::Version.new(release) > running.release
         how = if running.prerelease?
-                "Update this checkout or archive of principles to a later commit, then run the command again."
+                "Ask the user whether to update this checkout or archive of principles to a later commit, which " \
+                  "changes its files. Once it is updated, run the command again."
               else
                 "Update the principles plugin or gem to #{release} or later, then run the command again."
               end

@@ -11,7 +11,6 @@ require_relative "correction_request"
 require_relative "invocation"
 require_relative "prior_finding_decisions_result"
 require_relative "prompts"
-require_relative "report_hooks_offer"
 require_relative "shell_word"
 require_relative "trimmed_instructions_note"
 require_relative "../prose_list"
@@ -120,23 +119,6 @@ module Principles
         next_action = CompletedAuditNextStep.new(@invocation).to_s(changes, commit)
         decisions.added_to(output).merge("next_action" => next_action,
                                          "full_record" => @invocation.in_project("show-audit", principle_id))
-      end
-
-      # completed, a completed audit's result, as it is while nothing in the project has every session check the
-      # principles: with set_up_offer, the question the agent puts to its user and the command a yes runs, in a field
-      # of its own, since a line among next_action's went unasked (019 F6), and with hooks, the hook entries that
-      # report between audits after its next_action. The offer holds no state, so each later audit asks the same
-      # (019 F7).
-      #: (Hash[String, untyped], hooks: bool) -> Hash[String, untyped]
-      def offering_set_up(completed, hooks:)
-        why = Prompts.text("set-principles-up/why-set-principles-up")
-        offer = { "ask_the_user" => Prompts.text("set-principles-up/ask-to-set-principles-up-after-an-audit", why:),
-                  "on_yes" => @invocation.in_project("show-meta-principle-passage") }
-        offered = completed.merge("set_up_offer" => offer)
-        return offered unless hooks
-
-        hooks_offer = ReportHooksOffer.new(@invocation).to_s
-        offered.merge("next_action" => [completed.fetch("next_action"), hooks_offer].join("\n"))
       end
 
       # completed, a completed first full audit's result, with the line after its next_action that names the command

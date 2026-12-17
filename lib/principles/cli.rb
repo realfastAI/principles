@@ -80,8 +80,8 @@ module Principles
 
       return printed(help_topic(line)) if line.help_words?
 
-      command = line.command or return printed(help.overview)
-      return printed(help_for(command)) if line.option("help")
+      command = line.command or return printed(help_topic(line))
+      return printed(help_for(command, line)) if line.option("help")
 
       line.check
       printed_result(result(command, line))
@@ -133,7 +133,9 @@ module Principles
       return printed(visible(result.text)) if result.is_a?(Views::JsonWithEntriesOnLines)
       return printed(visible(Views::PrintedJson.text(result))) unless result.is_a?(Views::Lines)
 
+      # Flushed, or a shell merging the two would show stdout's rows after the command stderr ends with.
       @stdout.print(result.stdout)
+      @stdout.flush
       @stderr.print(result.stderr)
       result.status
     end
@@ -144,9 +146,9 @@ module Principles
       0
     end
 
-    #: () -> Controllers::Help
-    def help
-      Controllers::Help.new(tool: running_tool)
+    #: (?project_lookup: (^() -> Models::Project)?) -> Controllers::Help
+    def help(project_lookup: nil)
+      Controllers::Help.new(tool: running_tool, project_lookup:)
     end
 
     # This run of the tool, as its entry point launched it.
@@ -161,13 +163,14 @@ module Principles
     #: (CommandLine) -> String
     def help_topic(line)
       topic = line.help_topic
-      topic ? help_for(topic) : help.overview
+      topic ? help_for(topic, line) : help(project_lookup: -> { selected_project(line) }).overview
     end
 
     # A command's --help, from the steps command-steps.json lists for it.
-    #: (String) -> String
-    def help_for(command)
-      help.command(command) || raise(OptionParser::InvalidArgument, "#{command} has no help")
+    #: (String, CommandLine) -> String
+    def help_for(command, line)
+      help(project_lookup: -> { selected_project(line) }).command(command) ||
+        raise(OptionParser::InvalidArgument, "#{command} has no help")
     end
   end
 end

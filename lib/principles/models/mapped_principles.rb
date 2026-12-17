@@ -26,13 +26,14 @@ module Principles
         @files.ids
       end
 
-      # The mapped rules a survey compares with its candidate principles, without audit or freshness reads.
-      #: () -> Array[Hash[String, untyped]]
-      def descriptions
+      # The mapped rules a survey compares with its candidate principles, without audit or freshness reads; each map it
+      # cannot read with its refusal, as the block words it for the copy running.
+      #: () { (Error) -> Error } -> Array[Hash[String, untyped]]
+      def descriptions(&)
         ids.map do |id|
           find(id).description_with_id
         rescue Error => e
-          { "id" => id, "refusal" => e.payload }
+          { "id" => id, "refusal" => yield(e).payload }
         end
       end
 

@@ -114,6 +114,17 @@ module Principles
         @files.values.select { |file| file.name.end_with?(".request.json") }.map(&:modified_at).max
       end
 
+      # The name of each request file written after time.
+      #: (Time) -> Array[String]
+      def requests_written_after(time) = request_files(time).map(&:name)
+
+      # The request files written after time, or every one when nil, counted, and their bytes.
+      #: (?Time?) -> Tally
+      def requests_tally(written_after = nil)
+        files = request_files(written_after)
+        Tally.new(files: files.size, bytes: files.sum(&:bytes))
+      end
+
       # Whether the host captured no request yet, as before a session is launched with capture on.
       #: () -> bool
       def none? = newest_request_written_at.nil?
@@ -136,6 +147,12 @@ module Principles
       end
 
       private
+
+      # Each request file written after time, or every one when nil.
+      #: (Time?) -> Array[Data::CapturedRequests::CapturedFile]
+      def request_files(time)
+        @files.values.select { |file| file.name.end_with?(".request.json") && (time.nil? || file.modified_at > time) }
+      end
 
       # The session session_id names, from its index lines: their count, the files they name and when each was sent.
       #: (String, Array[Data::CapturedRequests::IndexLine]) -> Session

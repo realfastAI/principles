@@ -2,10 +2,11 @@
 
 This tool maps and audits the guidance that reinforces one principle in a project, such as the CLAUDE.md sections, rules
 and skills that together say how to name things. It calls no model and edits none of the project's guidance. Results are
-JSON on stdout, and every write lists the files it wrote under `wrote`. A refusal prints one JSON object on stderr, with
-stdout empty, and exits 1, or 2 for a usage error, so capture both streams, as with `2>&1`, to keep it. A result whose
-`status` is `agent_judgement_required` holds everything you judge under `context`, its `question` included; one whose
-`status` is `question` keeps `question` at its top level, beside `answer_with`. `--version` prints the version.
+JSON on stdout, except that `show-carrier-practices` prints its page as Markdown, and `--short` and `--lines` print
+lines. Every write lists the files it wrote under `wrote`. A refusal prints one JSON object on stderr, with stdout
+empty, and exits 1, or 2 for a usage error, so capture both streams, as with `2>&1`, to keep it. A result whose `status`
+is `agent_judgement_required` holds everything you judge under `context`, its `question` included; one whose `status` is
+`question` keeps `question` at its top level, beside `answer_with`. `--version` prints the version.
 
 Usage: %{executable} [--project PATH] COMMAND [ARGUMENTS]
 %{project_selection}

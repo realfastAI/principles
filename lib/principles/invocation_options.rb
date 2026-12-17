@@ -10,7 +10,7 @@ module Principles
     # The options that take a value; --help, -h and --version take none.
     VALUE_OPTIONS = %w[project file description path section starting-at ending-at query role name
                        reason check plugin session-start commits-after hook-event as instruction
-                       keep-sessions session].freeze #: Array[String]
+                       keep-sessions session logged-requests].freeze #: Array[String]
     # The options that take no value, as list-member-problems --short.
     FLAG_OPTIONS = %w[short lines when-invoked always write-ups confirm open-findings history
                       loads findings places for-user raise-format keep-format].freeze #: Array[String]

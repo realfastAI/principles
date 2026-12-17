@@ -4,6 +4,7 @@
 require_relative "command"
 require_relative "../models/audit"
 require_relative "../models/instruction_named"
+require_relative "../models/logged_requests_window"
 require_relative "../models/member_texts"
 require_relative "../models/meta_principle"
 require_relative "../models/part_named"
@@ -85,10 +86,11 @@ module Principles
       # id, each member's in one members list, so the agent need not read the whole request for them, the index with
       # how to answer it, and one it leaves out for listing nothing as empty; the answer to fill bare, given alone, to
       # save as it stands; refused when the request has no part by one of the names. to_judge names, where it stands,
-      # every part the agent judges from.
-      #: (Array[String]) -> Hash[String, untyped]
-      def part(names)
-        request = asked(scanned: names.intersect?(SCANNED))
+      # every part the agent judges from. window is --logged-requests as given, choosing which logged requests the
+      # logged_requests part reads.
+      #: (Array[String], ?window: String?) -> Hash[String, untyped]
+      def part(names, window: nil)
+        request = asked(scanned: names.intersect?(SCANNED), window:)
         parts = request_parts(request)
         named = PartsOfARequest.new(parts, request, principle_id: @id).named(names)
         return answer_to_fill(parts) if named == [Views::ContextParts::TEMPLATE]
@@ -147,14 +149,15 @@ module Principles
       # digests them and the revision of that audit's record, but not the findings other principles leave
       # open on members sharing these lines. Unless scanned, which only a read of that part asks, its logged_requests
       # part names the command that reads it, since scanning the captured requests is slow.
-      #: (?scanned: bool) -> Views::AssessmentRequest
-      def asked(scanned: false)
+      # window, --logged-requests as given, chooses which logged requests that part reads.
+      #: (?scanned: bool, ?window: String?) -> Views::AssessmentRequest
+      def asked(scanned: false, window: nil)
         record = @audit_records.find(@id)
+        chosen = Models::LoggedRequestsWindow.new(window, record&.last_completed)
         prior = @audit.prior_findings(record)
         loads = loads_to_check(@audit).listed
-        request_to_assess(answer_head(record, prior, loads),
-                          handed(PartsToRead, audit: @audit, listing: @listing,
-                                              audited_files: audited_files(@audit.map)).listed(prior, loads, scanned:))
+        parts = handed(PartsToRead, audit: @audit, listing: @listing, audited_files: audited_files(@audit.map))
+        request_to_assess(answer_head(record, prior, loads), parts.listed(prior, loads, scanned:, window: chosen))
       end
 
       # The head of the answer: the request's id, digesting prior, the findings the last completed audit left to

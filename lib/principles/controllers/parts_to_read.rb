@@ -55,24 +55,26 @@ module Principles
       # check against the activation; each when it lists any; on the meta-principle's audit, the release
       # since its last audit, the other principles with members no audit has judged and the bytes every session
       # loads; and what the logged requests show of the members, unless scanned is false, for a read that prints none
-      # of it; in git, first, the commits that changed the map or members since the last full audit, to find a recent
-      # decision in.
-      #: (Models::PriorFindings, Hash[String, untyped]?, scanned: bool) -> Array[Views::RequestPart]
-      def listed(prior, loads, scanned:)
+      # of it; in git, first, the commits that changed the map or a member's file since the last full audit, to find
+      # a recent decision in.
+      # window is the logged requests the agent chose that part reads, or that it chose none yet.
+      #: (Models::PriorFindings, Hash[String, untyped]?, scanned: bool, window: Models::LoggedRequestsWindow)
+      #|   -> Array[Views::RequestPart]
+      def listed(prior, loads, scanned:, window:)
         map = @audit.map
         [recent_decision_commits(prior), outside_the_map, prior_findings_part(prior), fixed_at_last_and_earlier_audits,
          Views::OpenFindingsElsewhereResult.new(@listing.open_findings_elsewhere).part,
          loads_part(loads), package_since_last_audit(map),
-         other_principles_unjudged(map), always_loaded_bytes(map, prior), logged_requests_part(scanned)].compact
+         other_principles_unjudged(map), always_loaded_bytes(map, prior), logged_requests_part(scanned, window)].compact
       end
 
       private
 
       # The part saying how far the listed members' text reached the logged requests, or why nothing shows it; unless
       # scanned, the scan itself does not run.
-      #: (bool) -> Views::RequestPart
-      def logged_requests_part(scanned)
-        handed(LoggedRequestsPart, audit: @audit, listing: @listing).part(scanned:)
+      #: (bool, Models::LoggedRequestsWindow) -> Views::RequestPart
+      def logged_requests_part(scanned, window)
+        handed(LoggedRequestsPart, audit: @audit, listing: @listing).part(scanned:, window:)
       end
 
       # The part listing the members to check against the activation, each decision's template printing the
@@ -104,7 +106,8 @@ module Principles
         Views::PackageSinceLastAuditResult.new(invocation, at_last_audit: last&.version, now: now.version,
                                                            passage_changed: last && now.passage_changed_since?(last),
                                                            mapped: package_parts_mapped(map))
-                                          .part
+                                          .part(wired_without_recurring_costs:
+                                                  @project.harness.wired_without_recurring_costs?(@tool.runs_from))
       end
 
       # The part stating the bytes the project loads into every session, beside the total at the commit the last
@@ -169,8 +172,8 @@ module Principles
                                                             earlier_left_out: earlier.left_out).part
       end
 
-      # The part listing the commits a recent decision may be in; nil when no commit changed the map or members since
-      # the last full audit, outside git too.
+      # The part listing the commits a recent decision may be in; nil when no commit changed the map or a member's file
+      # since the last full audit, outside git too.
       #: (Models::PriorFindings) -> Views::RequestPart?
       def recent_decision_commits(prior)
         commits = Models::RecentDecisionCommits.of(@history, @audited_files, since: prior.last_audited_commit)

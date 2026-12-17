@@ -3,6 +3,7 @@
 
 require_relative "invocation"
 require_relative "meta_principle_passage"
+require_relative "pi_passage_placement"
 require_relative "printed_principle"
 require_relative "first_audit"
 require_relative "report_hooks_offer"
@@ -36,12 +37,14 @@ module Principles
       end
 
       # mapping is how the printed commands map the passage; in_git says whether a commit can be the member's
-      # baseline.
-      #: (Invocation, PassageMapping, in_git: bool) -> void
-      def initialize(invocation, mapping, in_git:)
+      # baseline; pi_extension says the Pi extension runs this session's reports, so the question names the package
+      # line that loads it in place of the plugin's setting.
+      #: (Invocation, PassageMapping, in_git: bool, ?pi_extension: bool) -> void
+      def initialize(invocation, mapping, in_git:, pi_extension: false)
         @invocation = invocation
         @mapping = mapping
         @in_git = in_git
+        @pi_extension = pi_extension
         freeze
       end
 
@@ -49,10 +52,16 @@ module Principles
       #: () -> String
       def passage = MetaPrinciplePassage.new(heading: @mapping.heading).text
 
-      # What the passage presumes of a teammate without principles, given its estimated size.
+      # What the passage presumes of a teammate without principles, given its estimated size: that the Pi extension
+      # reports in a Pi session, else the plugin's session-start hook.
       #: (Integer) -> String
       def presumes(estimated_tokens)
-        Prompts.text("set-principles-up/what-the-passage-presumes", estimated_tokens: estimated_tokens.to_s)
+        tokens = estimated_tokens.to_s
+        if @pi_extension
+          Prompts.text("set-principles-up/what-the-passage-presumes-in-pi", estimated_tokens: tokens)
+        else
+          Prompts.text("set-principles-up/what-the-passage-presumes", estimated_tokens: tokens)
+        end
       end
 
       # The passage as the agent pastes it: its text, its size in bytes and estimated tokens, which loads in every
@@ -132,14 +141,14 @@ module Principles
 
       # existing_principles lists the project's other principles as list-principles lists them. Outside the plugin,
       # it offers the hook entries that report changed members between audits, as a completed audit does.
-      #: (PrintedPrinciple, Placement, MapInProject, existing_principles: Array[Hash[String, untyped]])
-      #|  -> Hash[String, untyped]
-      def proposal(principle, placement, map_in_project, existing_principles:)
+      #: (PrintedPrinciple, Placement, MapInProject, existing_principles: Array[Hash[String, untyped]],
+      #|  ?pi_placement: PiPassagePlacement?) -> Hash[String, untyped]
+      def proposal(principle, placement, map_in_project, existing_principles:, pi_placement: nil)
         { "status" => "question", "principle_id" => principle.id, "map_file" => principle.file,
-          "map" => principle.map, **map_in_project.to_h, **placement.to_h,
+          "map" => principle.map, **map_in_project.to_h, **placement.to_h, **pi_placement.to_h,
           **hook_setup(placement, mapped: map_in_project.already_mapped || existing_principles.any?),
           "existing_principles" => existing_principles,
-          "question" => map_in_project.set_up ? steps_lacking(principle, placement) : question(principle.id, placement),
+          "question" => placement_question(principle, placement, map_in_project, pi_placement&.note.to_s),
           "answer_with" => add_member(principle.id), "next_action" => next_action(principle.id, existing_principles) }
       end
 
@@ -154,17 +163,41 @@ module Principles
         { "hook_setup" => ReportHooksOffer.new(@invocation).to_s }
       end
 
+      #: (PrintedPrinciple, Placement, MapInProject, String) -> String
+      def placement_question(principle, placement, map_in_project, note)
+        map_in_project.set_up ? steps_lacking(principle, placement, note) : question(principle.id, placement, note)
+      end
+
       # What to agree with the user and place, with the command that maps a passage the project has in a step's
-      # place, and the one that maps the passage once it is placed.
-      #: (String, Placement) -> String
-      def question(id, placement)
+      # place, and the one that maps the passage once it is placed. Claude Code's enabling line is offered as the
+      # first member only outside Pi, where it makes no session report.
+      #: (String, Placement, String) -> String
+      def question(id, placement, pi_placement)
+        why, enabling_line, enabled_for_the_user_alone = setting_that_keeps_them_held
         place = Prompts.text("set-principles-up/place-the-passage-with-the-user",
                              command: add_member(id), existing: add_existing(id), any_place: add_place(id),
-                             why: Prompts.text("set-principles-up/why-set-principles-up"))
+                             why:, enabling_line:, enabled_for_the_user_alone:, pi_placement:)
+        return place if @pi_extension
+
         line = placement.enabling_line or return place
 
         "#{Prompts.text("set-principles-up/map-the-enabling-line-at-no-edit",
                         path: line.fetch("path"), command: add_enabling_line(id, line))}\n\n#{place}"
+      end
+
+      # Why setting principles up matters, the committed setting that runs the reports for the team, and what to say
+      # when only the owner has it: the package line that loads the Pi extension in a Pi session, else the plugin's.
+      #: () -> [String, String, String]
+      def setting_that_keeps_them_held
+        if @pi_extension
+          return [Prompts.text("set-principles-up/why-set-principles-up-in-pi"),
+                  Prompts.text("set-principles-up/name-the-pi-package-line"),
+                  Prompts.text("set-principles-up/say-the-pi-package-is-for-the-user-alone")]
+        end
+
+        [Prompts.text("set-principles-up/why-set-principles-up"),
+         Prompts.text("set-principles-up/name-the-plugins-enabling-line"),
+         Prompts.text("set-principles-up/say-the-plugin-is-enabled-for-the-user-alone")]
       end
 
       # The add-member that maps the project settings line enabling the plugin, located by its literal opening.
@@ -177,12 +210,12 @@ module Principles
 
       # Each mapped member's place and role, and which keeping step each lacks, with the passage as one way to add a
       # missing step, at its size, and the command that maps another place.
-      #: (PrintedPrinciple, Placement) -> String
-      def steps_lacking(principle, placement)
+      #: (PrintedPrinciple, Placement, String) -> String
+      def steps_lacking(principle, placement, pi_placement)
         members = principle.members.map { |member| "- #{member.fetch("id")}: #{member.fetch("role")}" }.join("\n")
         Prompts.text("set-principles-up/name-the-step-each-member-lacks",
                      members: members, command: add_member(principle.id), any_place: add_place(principle.id),
-                     estimated_tokens: placement.estimated_tokens.to_s)
+                     estimated_tokens: placement.estimated_tokens.to_s, pi_placement:)
       end
 
       # The add-member that maps any other place that has the principles checked, by its path and a role naming the

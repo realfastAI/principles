@@ -24,8 +24,10 @@ module Principles
       attr_reader :context
 
       # text is the hook's input; project is the session's project, which places the file the call names.
-      #: (String, Project) -> void
-      def initialize(text, project)
+      #: (String, Project, ?running_in_pi: bool) -> void
+      def initialize(text, project, running_in_pi: false)
+        @project = project
+        @running_in_pi = running_in_pi
         given = parsed(text)
         given = {} unless given.is_a?(Hash)
         @context = context_of(given) #: String?
@@ -40,9 +42,10 @@ module Principles
       # is no session, no file in the project, or no kind a host loads by itself.
       #: () -> Array[String]
       def kinds
-        return [] unless @context
+        return [] unless @context && @paths.any?
 
-        @paths.map { CarrierKind.new(it).name }.uniq - [CarrierKind::NONE]
+        pi = @project.pi.resources(running_in_pi: @running_in_pi)
+        @paths.map { |path| pi&.practice_for(path) || CarrierKind.new(path).name }.uniq - [CarrierKind::NONE]
       end
 
       # The entry point of the checkout of this tool's source the call runs in, by the folder the hook names, or nil.

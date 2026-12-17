@@ -6,9 +6,8 @@ require_relative "members_a_commit_changed"
 require_relative "../models/member_problems"
 require_relative "../models/members_in_logged_requests"
 require_relative "../models/problem_report"
-require_relative "../views/record_waiting_on_an_upgrade"
+require_relative "../views/records_waiting_on_an_upgrade"
 require_relative "../views/problem_result"
-require_relative "../views/members_too_short_to_scan"
 require_relative "../views/problem_lines"
 require_relative "../views/first_audit_line"
 
@@ -26,14 +25,15 @@ module Principles
         end
       end
 
-      # What report-at-session-start prints of every map's members, a line each, refused as list-member-problems
-      # refuses: the lines --short --session-start SOURCE prints on stdout, then, in git, what gives each principle's
-      # members with no baseline one, then each principle whose audits wait on an upgrade, whose members are not
-      # counted. Outside git only an audit gives a baseline, so that line would repeat at every session.
-      #: (String) -> Array[String]
-      def session_start_lines(source)
+      # What report-at-session-start prints of the members of problems' maps, a line each, refused while one is broken:
+      # the lines --short --session-start SOURCE prints on stdout, then, in git, what gives each principle's
+      # members with no baseline one. A principle whose audits wait on an upgrade has none of its members counted;
+      # SessionStartReport says it waits. Outside git only an audit gives a baseline, so that line would repeat at every
+      # session.
+      #: (Models::ProblemReport, String) -> Array[String]
+      def session_start_lines(problems, source)
         printing = invocation.without_project
-        problems, (report,) = checked(nil, printing)
+        report, = member_problems(problems, waiting(nil), printing)
         lines = Views::ProblemLines.new(printing).session_start_lines(changed: problems.assessed_changes)
         lines + not_checked_lines(problems, report, printing, source)
       end
@@ -41,12 +41,13 @@ module Principles
       private
 
       # The session-start lines on members this check cannot judge yet, after those counting the changed ones: what
-      # gives members with no baseline one, then each principle whose audits wait on an upgrade, then, worded for the
-      # session's source, the line asking for one subagent to run a first full audit while any principle awaits one.
+      # gives members with no baseline one, then, worded for the session's source, the line asking for one subagent, or
+      # under Pi its extension's tool, to run a first full audit while any principle awaits one.
       #: (Models::ProblemReport, Hash[String, untyped], Views::Invocation, String) -> Array[String]
       def not_checked_lines(problems, report, printing, source)
-        no_baseline_lines(problems, report, printing) + waiting(nil).map(&:to_s) +
-          Views::FirstAuditLine.new(printing).lines(problems.awaiting_first_audit.length, source)
+        no_baseline_lines(problems, report, printing) +
+          Views::FirstAuditLine.new(printing, pi_tool: @tool.runs_from.reports_run_by_pi_extension?)
+                               .lines(problems.awaiting_first_audit.length, source)
       end
 
       # list-member-problems' JSON result, or with --short its lines for a trigger, or with --hook-event the
@@ -99,8 +100,8 @@ module Principles
       end
 
       # Each principle, map id's or every map's, whose record a later copy wrote, so its audits wait on an upgrade.
-      #: (String?) -> Array[Views::RecordWaitingOnAnUpgrade]
-      def waiting(id) = (id ? [id] : @principles.ids).filter_map { older_copies.waiting_on_an_upgrade(it) }
+      #: (String?) -> Views::RecordsWaitingOnAnUpgrade
+      def waiting(id) = older_copies.all_waiting_on_an_upgrade(id ? [id] : @principles.ids)
 
       # In git, what gives each principle's members with no baseline one, from problems and report, its result; none
       # outside git.
@@ -114,7 +115,7 @@ module Principles
 
       # The result for problems, every member of map id or of every map that is broken or whose own text changed,
       # and each principle waiting on an upgrade.
-      #: (Models::ProblemReport, Array[Views::RecordWaitingOnAnUpgrade], Views::Invocation)
+      #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade, Views::Invocation)
       #|  -> [Hash[String, untyped], bool]
       def member_problems(problems, waiting, printing)
         report = problems.checked do |map_id, member, baseline, now, mapping|
@@ -124,9 +125,7 @@ module Principles
                                         no_baseline_files: problems.files_to_commit(@principles),
                                         audit_files: problems.audit_files_to_commit(@principles),
                                         acknowledgeable: offered(problems, waiting), waiting:)
-        result, names_a_command = Views::ProblemResult.new(printing).checked_naming_commands(report, facts)
-        nothing_changed = Views::ProblemResult::NOTHING_CHANGED
-        Views::MembersTooShortToScan.new(printing, too_short).added_to(result, names_a_command, nothing_changed:)
+        Views::ProblemResult.new(printing).checked_naming_commands(report, facts, too_short:)
       end
 
       # While requests are logged here, each member of the project's own files too short to find in one, by its
@@ -141,9 +140,9 @@ module Principles
       end
 
       # The one-member audits problems offers, but for the principles waiting on an upgrade, whose audits wait.
-      #: (Models::ProblemReport, Array[Views::RecordWaitingOnAnUpgrade]) -> Views::AcknowledgementsOffered
+      #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade) -> Views::AcknowledgementsOffered
       def offered(problems, waiting)
-        offer = problems.acknowledgements(except: waiting.map(&:principle))
+        offer = problems.acknowledgements(except: waiting.principles)
         Views::AcknowledgementsOffered.new(offer.together, last: offer.last)
       end
     end

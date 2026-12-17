@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../models/command_steps"
+require_relative "../models/project"
 require_relative "command"
 require_relative "../views/help"
 
@@ -11,36 +12,67 @@ module Principles
   module Controllers
     # --help: reads every command's steps through the model and hands the help view the plain values it prints.
     class Help
-      # tool is the running tool. Only the overview reads its version, which the command line reads from the build
-      # or the checkout; its executable heads each command's page and starts the command it says to run next.
-      #: (tool: RunningTool, ?steps: Models::CommandSteps) -> void
-      def initialize(tool:, steps: Models::CommandSteps.load)
+      PI_SECTIONS = {
+        "show-meta-principle-passage" => "learn-what-a-command-does/place-the-passage-for-pi",
+        "list-candidate-files" => "learn-what-a-command-does/survey-local-pi-resources",
+        "show-principle" => "learn-what-a-command-does/read-local-pi-load-estimates",
+        "show-carrier-practices" => "learn-what-a-command-does/read-pi-edit-practices"
+      }.freeze #: Hash[String, String]
+
+      # project_lookup is lazy: only a page with a Pi section needs a project, and only for a non-Pi caller.
+      #: (tool: RunningTool, ?steps: Models::CommandSteps, ?project_lookup: (^() -> Models::Project)?) -> void
+      def initialize(tool:, steps: Models::CommandSteps.load, project_lookup: nil)
         @tool = tool
         @steps = steps
+        @project_lookup = project_lookup
       end
 
       #: () -> String
       def overview
+        pi_help = pi_help_applies?
         groups = @steps.groups.map do |group|
-          entries = @steps.commands.select { |command| command.group == group.id }
-                          .map { |command| [command.usage, command.summary] }
+          entries = @steps.in_group(group.id, pi_help:).map { |command| [command.usage, command.summary] }
           [group.heading, entries]
         end
-        Views::Help::Overview.new(version: @tool.version, groups: groups, executable: @tool.executable).to_s
+        Views::Help::Overview.new(version: @tool.version, groups: groups, executable: @tool.executable)
+                             .to_s(pi_placement: pi_help)
       end
 
       # The page for the named command, or nil when there is no such command.
-      #: (String) -> String?
-      def command(name)
+      #: (String, ?pi_placement: bool?) -> String?
+      def command(name, pi_placement: nil)
         command = @steps.command(name)
         return unless command
 
         Views::Help::CommandPage.new(usage: command.usage, prompt: command.help, writes: @steps.writes(command),
                                      steps: command.steps.map { |step| page_step(command, step) },
-                                     executable: @tool.executable).to_s
+                                     executable: @tool.executable).to_s(pi_section: pi_section(name, pi_placement))
       end
 
       private
+
+      #: (String, bool?) -> String?
+      def pi_section(name, include_pi)
+        section = PI_SECTIONS[name] or return
+
+        section if include_pi.nil? ? pi_help_applies? : include_pi
+      end
+
+      # Help still works without a readable project; a Pi caller does not need a project to ask for Pi help.
+      #: () -> bool
+      def pi_help_applies?
+        @tool.runs_from.reports_run_by_pi_extension? || pi_folder_in_project?
+      rescue Error, SystemCallError
+        false
+      end
+
+      # Whether the project help is asked in has its own root .pi folder; false without a readable project.
+      #: () -> bool
+      def pi_folder_in_project?
+        project = @project_lookup&.call or return false
+
+        project.pi.local?
+      end
 
       #: (Models::CommandSteps::Command, Models::CommandSteps::Step) -> Views::Help::Step
       def page_step(command, step)

@@ -73,11 +73,12 @@ module Principles
           freeze
         end
 
-        #: () -> String
-        def to_s
+        #: (?pi_placement: bool) -> String
+        def to_s(pi_placement: false)
           commands = @groups.map do |heading, entries|
             "## #{heading}\n\n#{entries.map { |usage, summary| "- `#{usage}`: #{summary}" }.join("\n")}"
           end
+          commands.unshift(Prompts.text("learn-what-a-command-does/find-shared-guidance-placement")) if pi_placement
           Prompts.markdown("learn-what-a-command-does/every-command-and-how-they-chain",
                            version: @version, commands: commands.join("\n\n"), executable: @executable,
                            project_selection: Prompts.text("learn-what-a-command-does/select-the-project-root"))
@@ -97,15 +98,21 @@ module Principles
           freeze
         end
 
-        #: () -> String
-        def to_s
+        #: (?pi_section: String?) -> String
+        def to_s(pi_section: nil)
           numbered = @steps.each_with_index.map { |step, index| "#{index + 1}. #{step_text(step)}" }
-          ["# #{@executable} #{@usage}", Prompts.markdown(@prompt, executable: @executable), @writes, "## Steps",
+          ["# #{@executable} #{@usage}", command_prompt(pi_section), @writes, "## Steps",
            numbered.join("\n"), "A step that fails prints a refusal with its code and a repair.",
            Prompts.text("learn-what-a-command-does/select-the-project-root")].join("\n\n")
         end
 
         private
+
+        #: (String?) -> String
+        def command_prompt(pi_section)
+          note = "#{Prompts.markdown(pi_section)}\n\n" if pi_section
+          Prompts.markdown(@prompt, executable: @executable, pi_section: note.to_s)
+        end
 
         #: (Step) -> String
         def step_text(step)

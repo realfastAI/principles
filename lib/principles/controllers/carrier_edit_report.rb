@@ -19,7 +19,8 @@ module Principles
         naming_the_executable do
           unknown(command) unless command == "report-before-carrier-edit"
 
-          reported(Models::CarrierEditInput.new(options["stdin"].to_s, @project))
+          reported(Models::CarrierEditInput.new(options["stdin"].to_s, @project,
+                                                running_in_pi: @tool.runs_from.reports_run_by_pi_extension?))
         end
       end
 

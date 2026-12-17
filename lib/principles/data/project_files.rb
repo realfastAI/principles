@@ -9,6 +9,7 @@ require_relative "bounded_file"
 require_relative "candidate_files_found"
 require_relative "linked_path"
 require_relative "requested_candidate_files"
+require_relative "project_resource_files"
 require_relative "unignored_by_git"
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -77,6 +78,37 @@ module Principles
       def folder?(path)
         absolute = File.expand_path(path, @root)
         absolute.start_with?("#{@root}/") && File.directory?(absolute)
+      end
+
+      # Existing root names, with their actual spellings on this filesystem.
+      #: () -> Array[String]?
+      def root_entries
+        Dir.children(@root)
+      rescue SystemCallError
+        nil
+      end
+
+      # Whether a directory's resolved path stays inside the project.
+      #: (String) -> bool
+      def local_folder?(path)
+        absolute = File.join(@root, path)
+        File.directory?(absolute) && File.realpath(absolute).start_with?("#{@root}/")
+      rescue SystemCallError
+        false
+      end
+
+      # A literal local resource, or its tree below the root without following directory links.
+      #: (String) -> Array[String]
+      def resource_files(path)
+        if file?(path)
+          resolve(path)
+          return [path]
+        end
+        return [] unless local_folder?(path)
+
+        ProjectResourceFiles.new(@root).below(path)
+      rescue Error, SystemCallError
+        []
       end
 
       #: (String) -> String

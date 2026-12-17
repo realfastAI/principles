@@ -6,6 +6,7 @@ require_relative "plugin_registry"
 require_relative "known_marketplaces"
 require_relative "plugin_folder"
 require_relative "settings_env_keys"
+require_relative "claude_code_transcripts"
 
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -58,9 +59,22 @@ module Principles
         nil
       end
 
+      # The transcripts the host keeps for the project at root.
+      #: (String) -> ClaudeCodeTranscripts
+      def transcripts(root) = ClaudeCodeTranscripts.of(@directory, root)
+
       # The folder the host installed a plugin's copy in, at the path its registry gives.
       #: (String) -> PluginFolder
       def plugin_folder(path) = PluginFolder.new(path)
+
+      # The real path of a folder the host's records name, which may be written through a symbolic link, or path as
+      # written when the folder is gone.
+      #: (String) -> String
+      def real_path(path)
+        File.realpath(path)
+      rescue SystemCallError
+        path
+      end
 
       private
 

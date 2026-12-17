@@ -1,0 +1,47 @@
+Use it to see which costs keep recurring in this project's recent work, so you can pick one harness change that
+would stop one, without waiting for your person to complain about it. It reads this project's Claude Code
+transcripts from the last 7 days and prints only kinds of cost, counts, times and program names, never text, arguments
+or paths from a transcript. It writes nothing.
+
+A transcript holds your person's words and the session's whole work, so it refuses with `transcript_reading_off`
+until your person has said yes. Ask them as `%{executable} turn-on-transcript-reading --help` says, then run that
+command on a yes.
+
+`window` says how many days it read, how many transcripts and tool calls they held, how many of those calls
+subagents made, and whether it read them all. A session start waits on it, so it stops after 5 seconds, even inside
+a transcript, and `window` says what was left unread: `the oldest` are transcripts, since it reads the last written
+first; `the newest part of one transcript` is the latest work in the last it read, since it reads each from its
+start, so a cost that seems to have stopped may have come back there.
+
+`rows` lists each cost that came back at least twice in the window, the most frequent first. A row leads with its
+count, split between the main session and subagents, which load different context, so you can put a fix where the
+cost happens. Then come the time it last happened, in UTC, its shape, and the programs that made it, up to three,
+the most first. The latest time tells you whether a cost has stopped: a cost your last change removed stops coming
+back, and its count falls as it leaves the window.
+
+The shapes:
+
+- `tool error, CLASS`, its class told from the error's text by a fixed table, or `other` when none matches.
+- `principles refused, code CODE`. A refusal may be a command working as it should: judge whether it was rework.
+- `retried an identical call after an error`.
+- `stopped again by a principles hook on the same call`, made again without doing what the hook asked.
+- `script written over principles output`: a `principles` command piped into ruby, python, jq or node, however
+  short. It may be a command `principles` is missing.
+- `waited over 120 s for a result`. The transcript does not show a permission prompt, so some of these may be your
+  person deciding on a call.
+- `the person refused a call or opened a message as a correction`, told from the words a message opens with, such
+  as "no" or "wait". It counts openings, not what your person meant.
+
+One call can count in two rows, as a failed script does. Left out, as working by design: a `principles` hook's first
+stop and the same call made again after it, a refusal by the host, an exit that answers a question, such as `grep`
+finding nothing or `list-member-problems` finding problems, and waits on a sleep or shell loop, Monitor, TaskOutput,
+a subagent or your person's answer.
+
+`question` asks you to pick at most one harness change from the rows, file it as meta work, finish it beside your
+task and tell your person in one line, or say why none earns one.
+
+With `--short` it prints, for a session start, one line saying how many kinds of cost recurred and how often the
+largest did, the command that lists them, and the question, with `(reading stopped early)` when the 5 seconds left
+something unread; nothing until your person has said yes, or when none recurred in what it read.
+
+It lists no file under `wrote`, as a read.

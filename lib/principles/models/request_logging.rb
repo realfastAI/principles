@@ -149,7 +149,7 @@ module Principles
       # and completeness says how many requests and strings the scan read, and whether it read every request through.
       #: (MembersInLoggedRequests)
       #|   -> report
-      def members_seen(members) = scanned(members).first
+      def members_seen(members) = scanned(members, nil).first
 
       # The report members_seen gives, but each member's reach in place of its places, as MemberReach lists it, so
       # the report is bounded by the members mapped rather than growing with every request that holds them.
@@ -161,10 +161,11 @@ module Principles
       end
 
       # How far each of members' text reached the captured requests, compactly, from one scan, once the folder is
-      # guarded; carried names the members an audit carries forward.
-      #: (MembersInLoggedRequests, ?carried: Array[String]) -> LoggedRequestReach
-      def reach(members, carried: [])
-        seen, read_whole = scanned(members)
+      # guarded; carried names the members an audit carries forward. Given written_after, only the requests written
+      # after it are read.
+      #: (MembersInLoggedRequests, ?carried: Array[String], ?written_after: Time?) -> LoggedRequestReach
+      def reach(members, carried: [], written_after: nil)
+        seen, read_whole = scanned(members, written_after)
         turns = { model_turns_by_position: seen[:model_turns_by_position],
                   model_turns_by_query_source: seen[:model_turns_by_query_source] }
         LoggedRequestReach.new(seen[:members], scanned: read_whole, unreadable: seen[:unreadable].size, carried:,
@@ -175,6 +176,10 @@ module Principles
       # them, from one read, once the folder is guarded.
       #: () -> [Array[String], String?]
       def capture_times = captured.then { [it.sessions_began, it.newest_request_sent] }
+
+      # Whether no captured request file was written after time, from the files' details alone.
+      #: (Time) -> bool
+      def none_written_after?(time) = captured.requests_written_after(time).empty?
 
       # Each captured turn opening, by session, as TurnOpening gives them, with the bytes of members' text each sent,
       # from one scan, once the folder is guarded.
@@ -192,13 +197,12 @@ module Principles
 
       private
 
-      # The scan of the requests read, those of the kept sessions alone when the folder holds other sessions', once
-      # the guard passes.
-      #: () -> Data::LoggedRequestScan
-      def captured_scan
+      # The scan of the requests read, as LoggedRequestsHere chooses them, given written_after those written after
+      # it alone, once the guard passes.
+      #: (?Time?) -> Data::LoggedRequestScan
+      def captured_scan(written_after = nil)
         refuse_while_unguarded
-        requests, kept = read
-        kept ? requests.scan(only: @here.captured.file_names) : requests.scan
+        @here.scan(written_after:)
       end
 
       # Where each of members' text was seen in the turn openings among requests, as members_seen gives it, and each
@@ -218,10 +222,10 @@ module Principles
       def read = @here.read
 
       # Where each of members' text was seen, as members_seen gives it, and how many requests the scan read whole.
-      #: (MembersInLoggedRequests)
+      #: (MembersInLoggedRequests, Time?)
       #|   -> [report, Integer]
-      def scanned(members)
-        scan = captured_scan
+      def scanned(members, written_after)
+        scan = captured_scan(written_after)
         requests = RequestKind.labelled(scan)
         matched = scan.matches(members.patterns)
         read = LoggedRequestScanCompleteness.of(scan, matched)

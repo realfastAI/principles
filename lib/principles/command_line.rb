@@ -11,6 +11,7 @@ require_relative "show_members_in_logged_requests_options"
 require_relative "list_principles_options"
 require_relative "show_principle_options"
 require_relative "start_audit_options"
+require_relative "logged_requests_window_options"
 require_relative "models/command_steps"
 require_relative "prose_list"
 require_relative "positional_arguments"
@@ -180,7 +181,8 @@ module Principles
       principles = (ListPrinciplesOptions.new(@options) if name == ListPrinciplesOptions::COMMAND)
       principle = (ShowPrincipleOptions.new(@options) if name == ShowPrincipleOptions::COMMAND)
       start_audit = StartAuditOptions.new(@options, several_ids: several_ids?(name))
-      [SessionStartOptions.new(@options), hook, start_audit, ListOpenFindingsOptions.new(@options),
+      [SessionStartOptions.new(@options), hook, start_audit, LoggedRequestsWindowOptions.new(@options),
+       ListOpenFindingsOptions.new(@options),
        ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options), principles,
        principle].compact
     end

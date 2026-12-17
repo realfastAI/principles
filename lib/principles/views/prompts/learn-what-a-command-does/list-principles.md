@@ -13,6 +13,7 @@ would raise a map older copies read, it first states the raise and the release t
 When the `sticking-to-your-principles` map has no members, its row adds `no_members`: setup no longer writes
 that map before its first member, so an earlier setup, or removing its last member, left it. It names the map's
 file to remove, and the command whose printed add-member adds its first member.
-When a later release of principles wrote a principle's audit record, its row adds `record_waiting_on_an_upgrade`,
-the record's `format` and `format_first_release`. Leave its record as it is. `next_action` names those principles,
-says once how to update, and offers `start-audit` only while one is left that does not wait.
+When a later release of principles wrote a principle's map, its row has `state` `newer_map` in place of its members.
+When it wrote the audit record, the row adds `record_waiting_on_an_upgrade`, the record's `format` and
+`format_first_release`. Leave both files as they are. `next_action` says once how to update, and offers
+`show-principle` and `start-audit` only while this copy can run each on one of the principles.

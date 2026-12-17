@@ -31,8 +31,7 @@ module Principles
       #|  ?mapped: Array[String]) -> CandidateInventory
       def self.read(files, history, search_paths:, after: nil, mapped: [])
         changed = after ? history.changed_after(after) : []
-        inventory = files.inventory(also: changed.grep(CandidateFiles::MARKDOWN) | (changed & mapped),
-                                    matching: search_paths.globs, conventional: search_paths.conventional?)
+        inventory = search_paths.inventory(files, extra: changed.grep(CandidateFiles::MARKDOWN) | (changed & mapped))
         inventory = inventory.merge(search_paths.recorded_listing)
         inventory = inventory.merge("uncommitted" => uncommitted_markdown(history)) if after
         found(inventory, history, changed:, conventional: search_paths.conventional?) { |path| files.read_text(path) }
@@ -56,21 +55,29 @@ module Principles
       #: (Hash[String, untyped], ProjectHistory, ?changed: Array[String], ?conventional: bool) { (String) -> String }
       #|  -> CandidateInventory
       def self.found(inventory, history, changed: [], conventional: true, &text_of)
-        texts = {} #: Hash[String, String]
-        files = CandidateFiles.new(inventory.fetch("files"), selected: inventory.fetch("selected_files", []),
-                                                             text_of: ->(path) { texts[path] ||= text_of.call(path) })
+        files = candidate_files(inventory, &text_of)
         hints = inventory.fetch("possibly_test_data")
         listed = listed(inventory, files.listing(hints, changed:))
         new(listed, untracked: history.untracked_excluding_ignored(listed.fetch("files").map { it.fetch("path") }),
                     outlines: files.outlines(hints), conventional:)
       end
 
+      #: (Hash[String, untyped]) { (String) -> String } -> CandidateFiles
+      def self.candidate_files(inventory, &text_of)
+        texts = {} #: Hash[String, String]
+        CandidateFiles.new(inventory.fetch("files"), selected: inventory.fetch("selected_files", []),
+                                                     folded: inventory.fetch("folded_files", []),
+                                                     text_of: ->(path) { texts[path] ||= text_of.call(path) })
+      end
+      private_class_method :candidate_files
+
       # The inventory as list-candidate-files lists it: the instruction files agent hosts load by convention, the other
       # files counted by directory, the listed files that look like test data, and in git the ignored ones, unread, each
       # folder git ignores counted once.
       #: (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
       def self.listed(inventory, files_listing)
-        listed = inventory.except("ignored", "ignored_ancestor_folders", "selected_files").merge(files_listing)
+        listed = inventory.except("ignored", "ignored_ancestor_folders", "selected_files", "folded_files")
+                          .merge(files_listing)
         return listed unless inventory.key?("ignored")
 
         listed.merge(IgnoredCandidates.new(paths: inventory.fetch("ignored"),

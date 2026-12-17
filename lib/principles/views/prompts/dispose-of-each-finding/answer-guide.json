@@ -17,7 +17,7 @@
       "evidence": [],
       "recorded_at": { "path": "where the project keeps the write-up, or set recorded_at null if none", "starting_at": "the line that states the problem" },
       "waits_on": "Whom it waits on, to decide what, in one line, or null",
-      "check_to_add": "With waits_on null: the check nothing runs yet, where it goes and how it is verified, in one line, or null. A check_to_add raises a record below format 6 to format 6: then submit with --raise-format."
+      "check_to_add": "With waits_on null: the check nothing runs yet, where it goes and how it is verified, in one line, or null. One may raise the record's format: show-answer-check says if the submit needs an option."
     },
     "accepted": {
       "action": "accepted",

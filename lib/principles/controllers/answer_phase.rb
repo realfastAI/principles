@@ -40,6 +40,11 @@ module Principles
       #: (Array[Models::AuditRecord]) -> Array[String]
       def deferred_written_up_nowhere(_changes) = []
 
+      # The prior findings, by id, whose check_to_add was accepted before this answer, so it cannot set one to null,
+      # which only a correction's basis carries, from its assessment.
+      #: (Models::SubmittedAnswer) -> Array[String]
+      def accepted_checks(_submitted) = []
+
       # The refusals an answer to the request request_id names meets before its shape, in order; any phase's is a
       # placeholder its template did not print.
       #: (Models::RequestId) -> Array[Models::RefusalBeforeShape]

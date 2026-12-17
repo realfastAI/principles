@@ -53,6 +53,13 @@ module Principles
         Models::FindingWriteUps.of(@project, changes).deferred_written_up_nowhere
       end
 
+      # Each prior finding its assessment kept with a check_to_add, as its basis carries them.
+      # @override
+      #: (Models::SubmittedAnswer) -> Array[String]
+      def accepted_checks(submitted)
+        Models::CorrectionBasis.new(submitted.response.fetch("basis")).prior_decided.ids_with_a_check
+      end
+
       private
 
       # The placeholders a correction's template printed, its dispositions'.

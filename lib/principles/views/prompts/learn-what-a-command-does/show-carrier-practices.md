@@ -7,7 +7,8 @@ KIND is one of `instructions` (`CLAUDE.md`, `AGENTS.md` and their kin), `rule` (
 `subagent`, `hook_configuration` (a settings or hooks file), `hook_script` (a file a hook command runs) and `none`,
 the page for any other text an agent reads, such as a docs page or text a program prints into context.
 
-It prints `carrier`, `practices`, the page as Markdown, and an empty `wrote`.
+%{pi_section}It prints the page as Markdown, with no JSON around it, so read it as printed.
 Each point on a page says which host it holds for when it holds for only one.
 
-It refuses with `unknown_carrier_kind` a kind it has no page for, and its repair names each kind it has.
+A refusal is still JSON, on stderr: `unknown_carrier_kind`, for a kind it has no page for, with a repair naming each
+kind it has.

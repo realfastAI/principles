@@ -82,10 +82,16 @@ module Principles
       def naming_the_executable(rerun: nil, &)
         yield
       rescue Error => e
-        refusal = (rerun ? e.rerun_with_near_miss(&rerun) : e).printing_commands do |command|
+        refusal = printing_its_commands(rerun ? e.rerun_with_near_miss(&rerun) : e)
+        raise broken_member_repairs.beside(older_copies.saying_how_to_update(refusal)).naming(invocation.prefix)
+      end
+
+      # refusal with each command its repair names printed for this project.
+      #: (Error) -> Error
+      def printing_its_commands(refusal)
+        refusal.printing_commands do |command|
           invocation.listed_in_project(command.command, command.values, options: command.options, usage: command.usage)
         end
-        raise broken_member_repairs.beside(refusal).naming(invocation.prefix)
       end
 
       # The repairs this tool prints for members it cannot find, in this project's maps.
@@ -122,7 +128,7 @@ module Principles
       # What the commands print about copies of principles older than the one that wrote the project's records.
       #: () -> OlderCopies
       def older_copies
-        OlderCopies.new(@audit_records, project: @project, runs_from: @tool.runs_from)
+        OlderCopies.new(@audit_records, project: @project, tool: @tool)
       end
 
       #: () -> Views::AuditResult

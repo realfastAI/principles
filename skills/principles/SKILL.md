@@ -60,6 +60,18 @@ preserves member files and audit history; retained findings remain unresolved. A
 is still available through `principles show-audit ID`. Reusing the removed ID reattaches its retained record;
 use a distinct ID for a distinct principle.
 
+## Own the harness's recurring costs
+
+You own improving this project's harness from how work goes, not only from your person's complaints. After a resume
+or a compaction, `principles` may print one line pointing to the costs that recurred in recent sessions: run the
+command it names, pick at most one harness change that would stop one, file it as meta work, finish it beside your
+task and tell your person in one line.
+
+It reads this project's Claude Code transcripts only once your person has said yes. When you set up a project, or
+when it refuses with `transcript_reading_off`, ask them once, on its own, as
+`principles turn-on-transcript-reading --help` says. On a yes, run `principles turn-on-transcript-reading`;
+`principles turn-off-transcript-reading` withdraws it.
+
 ## What stays yours
 
 `principles` records state and checks evidence, but it never judges. You assess each member, run any check a

@@ -5,7 +5,10 @@ require_relative "../data/project_files"
 require_relative "hook_commands"
 require_relative "loaded_files"
 require_relative "member_loads"
+require_relative "pi_member_loads"
 require_relative "plugin_enabled_in_project_settings"
+require_relative "report_hooks"
+require_relative "runs_from"
 require_relative "shipped_skill_descriptions"
 
 module Principles
@@ -32,6 +35,9 @@ module Principles
       #: (PrincipleMembers, HookCommands) -> LoadedFiles
       def loaded_files(members, hooks) = LoadedFiles.read(@files, members, hooks: hooks)
 
+      #: (PiProjectResources) -> PiMemberLoads
+      def pi_member_loads(resources) = PiMemberLoads.read(@files, resources:)
+
       # The files the project loads into every session, from the instruction files hosts load by convention. Which
       # hooks name a file changes no count, so none are read, as at a commit.
       #: () -> LoadedFiles
@@ -51,6 +57,16 @@ module Principles
       #: (?Array[String]) -> HookCommands
       def hook_commands(paths = HookCommands::SETTINGS) = HookCommands.read(@files, paths)
 
+      # Whether the project wired this tool's hooks for Claude Code by hand before one pointed to the costs that
+      # recurred, so nothing brings that hook here: neither the plugin or Pi extension this run comes from, nor a
+      # plugin the project's settings enable and the local settings leave on.
+      #: (RunsFrom) -> bool
+      def wired_without_recurring_costs?(runs_from)
+        return false if runs_from.session_start_hook_in_this_session? || plugin_on_for_the_project?
+
+        hook_commands.wired_without?(ReportHooks::RECURRING_COSTS)
+      end
+
       # The project settings line that enables the principles plugin for the team, or nil.
       #: () -> PluginEnabledInProjectSettings?
       def plugin_enabled_in_project_settings = PluginEnabledInProjectSettings.read(@files)
@@ -61,6 +77,13 @@ module Principles
       def path_in_project(absolute) = @files.path_in_project(absolute)
 
       private
+
+      # Whether the project's settings enable the plugin and the local settings do not turn it off.
+      #: () -> bool
+      def plugin_on_for_the_project?
+        line = plugin_enabled_in_project_settings or return false
+        !line.turned_off_locally?(@files)
+      end
 
       # path's text, or nil when it cannot be read.
       #: (String) -> String?

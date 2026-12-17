@@ -22,6 +22,8 @@ require_relative "controllers/members_in_logged_requests"
 require_relative "controllers/context_budget"
 require_relative "controllers/carrier_practices"
 require_relative "controllers/principle_id_change"
+require_relative "controllers/recurring_costs"
+require_relative "controllers/transcript_reading_switch"
 
 module Principles
   # Every command this tool runs, each with its route: the positional words it takes, which CommandLine parses, and
@@ -51,6 +53,7 @@ module Principles
     ROUTES = {
       "list-candidate-files" => Route.new(Controllers::Survey, []),
       "show-candidate-outlines" => Route.new(Controllers::Survey, ["path..."]),
+      "show-root-entries" => Route.new(Controllers::RootEntries, []),
       "add-guidance-search-path" => Route.new(Controllers::GuidanceSearchPaths, %w[glob]),
       "remove-guidance-search-path" => Route.new(Controllers::GuidanceSearchPaths, %w[glob]),
       "list-principles" => Route.new(Controllers::PrincipleListing, []),
@@ -84,6 +87,9 @@ module Principles
       "turn-off-request-logging" => Route.new(Controllers::RequestLogging, []),
       "show-logged-requests" => Route.new(Controllers::RequestLogging, []),
       "remove-logged-requests" => Route.new(Controllers::RequestLogging, []),
+      "list-recurring-costs" => Route.new(Controllers::RecurringCosts, []),
+      "turn-on-transcript-reading" => Route.new(Controllers::TranscriptReadingSwitch, []),
+      "turn-off-transcript-reading" => Route.new(Controllers::TranscriptReadingSwitch, []),
       "show-carrier-practices" => Route.new(Controllers::CarrierPractices, %w[kind]),
       "report-at-session-start" => Route.new(Controllers::SessionStartReport, [], reads_hook_input: true),
       "report-after-commit" => Route.new(Controllers::AfterCommitReport, [], reads_hook_input: true),

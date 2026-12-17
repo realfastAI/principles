@@ -5,9 +5,10 @@ require_relative "../prose_list"
 require_relative "invocation"
 require_relative "members_with_no_baseline"
 require_relative "maps_needing_members_or_audit"
+require_relative "members_too_short_to_scan"
 require_relative "principles_with_no_completed_audit"
 require_relative "problem_facts"
-require_relative "record_waiting_on_an_upgrade"
+require_relative "records_waiting_on_an_upgrade"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -37,15 +38,18 @@ module Principles
       end
 
       # The same result, and whether its next_action names a command, before which --short names the project once,
-      # so no view reads the action's text to find one.
-      #: (Hash[String, untyped], ?ProblemFacts) -> [Hash[String, untyped], bool]
-      def checked_naming_commands(report, facts = ProblemFacts.new)
+      # so no view reads the action's text to find one. too_short are the members to widen, as MembersTooShortToScan
+      # takes them.
+      #: (Hash[String, untyped], ?ProblemFacts, ?too_short: Array[Hash[String, String]])
+      #|  -> [Hash[String, untyped], bool]
+      def checked_naming_commands(report, facts = ProblemFacts.new, too_short: [])
         unless facts.not_read.empty?
           report = report.merge("not_read" => facts.not_read.map { { "file" => it, "because" => OLDER_STATE } })
         end
-        report = report.merge("records_waiting_on_an_upgrade" => facts.waiting.map(&:to_h)) unless facts.waiting.empty?
-        action, commands = next_action(report, facts)
-        [report.merge("next_action" => action), commands]
+        report = report.merge("records_waiting_on_an_upgrade" => facts.waiting.to_a) unless facts.waiting.empty?
+        widening = MembersTooShortToScan.new(@invocation, too_short)
+        action, commands = next_action(report, facts, widening.lines)
+        [report.merge(widening.field, "next_action" => action), commands]
       end
 
       # report, with each member's history leaving out its commits unless history, which an agent asks for with
@@ -72,18 +76,19 @@ module Principles
 
       private
 
-      # What to do next for report, given facts, each kind of action on lines of its own, or NOTHING_CHANGED when
-      # none applies, and whether it names a command: every changed, unaudited and mapping action does, a no-baseline
-      # one as it says, and neither the mapping notice nor a waiting principle's update sentence does.
-      #: (Hash[String, untyped], ProblemFacts) -> [String, bool]
-      def next_action(report, facts)
+      # What to do next for report, given facts and the lines widening members, each kind of action on lines of its
+      # own, or NOTHING_CHANGED when none applies, and whether it names a command: every changed, unaudited, mapping
+      # and widening action does, a no-baseline one as it says, and neither the mapping notice nor a waiting
+      # principle's update sentence does.
+      #: (Hash[String, untyped], ProblemFacts, Array[String]) -> [String, bool]
+      def next_action(report, facts, widening)
         mapping = MapsNeedingMembersOrAudit.new(@invocation, report: report, files_to_commit: facts.no_baseline_files,
                                                              waiting: facts.waits)
         commanding = commanding_actions(report, facts)
         no_baseline = no_baseline_actions(report, facts.no_baseline_files)
         action = [*commanding, mapping.notice, *no_baseline.map(&:to_s), *mapping.actions,
-                  *facts.waiting.map(&:to_s)].compact.join("\n")
-        [action.empty? ? NOTHING_CHANGED : action, names_a_command?(commanding, no_baseline, mapping)]
+                  *widening, *facts.waiting.lines].compact.join("\n")
+        [action.empty? ? NOTHING_CHANGED : action, names_a_command?(commanding + widening, no_baseline, mapping)]
       end
 
       # The actions for report that name a command each, given facts: the audits of changed members, after the

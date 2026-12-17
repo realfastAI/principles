@@ -3,15 +3,17 @@
 
 require_relative "../models/audit_records"
 require_relative "../models/project"
-require_relative "../models/plugin_enabled_in_project_settings"
-require_relative "../models/plugin_upgrade"
-require_relative "../models/runs_from"
 require_relative "../models/record_format"
+require_relative "../models/running_install"
 require_relative "../error"
 require_relative "../models/map_format_raise"
 require_relative "../views/map_format_raised"
 require_relative "../views/record_waiting_on_an_upgrade"
+require_relative "../views/records_waiting_on_an_upgrade"
+require_relative "../views/files_too_new"
+require_relative "../views/update_this_copy"
 require_relative "../views/upgrade_steps"
+require_relative "running_tool"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -22,13 +24,13 @@ module Principles
     # a write would lock it out. It is not a command: Command hands it what the commands print about older copies,
     # which keeps Command within RuboCop's class-length limit.
     class OlderCopies
-      # project gives the plugins Claude Code installed for it, read only when a refusal needs them; runs_from says
-      # where this run comes from, since only a run from the plugin is one of those copies.
-      #: (Models::AuditRecords, project: Models::Project, runs_from: Models::RunsFrom) -> void
-      def initialize(audit_records, project:, runs_from:)
+      # project gives the install the running copy belongs to, read only when a refusal needs it; tool says which copy
+      # that is and where this run comes from, since only a run from the plugin is one of those installs.
+      #: (Models::AuditRecords, project: Models::Project, tool: RunningTool) -> void
+      def initialize(audit_records, project:, tool:)
         @audit_records = audit_records
         @project = project
-        @runs_from = runs_from
+        @tool = tool
         freeze
       end
 
@@ -37,12 +39,24 @@ module Principles
       def waiting_on_an_upgrade(id)
         format = @audit_records.newer_format(id) or return
         Views::RecordWaitingOnAnUpgrade.new(principle: id, format: format.number, first_release: format.first_release,
-                                            newest: Models::RecordFormat::NEWEST, update: format.update_either_way)
+                                            newest: Models::RecordFormat::NEWEST)
+      end
+
+      # Each of ids whose record a later copy wrote, with how to update this copy to the release the newest needs.
+      #: (Array[String]) -> Views::RecordsWaitingOnAnUpgrade
+      def all_waiting_on_an_upgrade(ids)
+        formats = ids.filter_map { @audit_records.newer_format(it) }
+        newest = formats.max_by(&:number)
+        return Views::RecordsWaitingOnAnUpgrade::NONE unless newest
+
+        waiting = Views::FilesTooNew.new("rewrite them", several: formats.size > 1, release: newest.first_release)
+        update = under_pi? ? "#{newest.update_either_way}." : update_this_copy.steps(waiting)
+        Views::RecordsWaitingOnAnUpgrade.new(ids.filter_map { waiting_on_an_upgrade(it) }, update:)
       end
 
       # The line saying principle id's audits wait on an upgrade, as a field to print beside it, or none.
       #: (String) -> Hash[String, String]
-      def waiting_beside(id) = waiting_on_an_upgrade(id)&.beside || {}
+      def waiting_beside(id) = all_waiting_on_an_upgrade([id]).beside
 
       # Runs a format raise's refuse_unless, which refuses only a write locking older copies out of what they read,
       # giving its refusal the steps that upgrade a teammate's copy older than release, for the agent to relay.
@@ -71,18 +85,61 @@ module Principles
       #: (Hash[String, String], String) -> Hash[String, String]
       def beside(line, release) = line.empty? ? line : line.merge(upgrade_steps(release).to_h)
 
+      # refusal saying how to update the copy running, where only that clears it or what it is beside; any other refusal
+      # as it is. Under Pi it keeps the model's words, since no record of an install names the extension's copy.
+      #: (Error) -> Error
+      def saying_how_to_update(refusal)
+        refusal.saying_the_update do |outdated|
+          under_pi? ? outdated.payload.fetch("repair") : update_this_copy.for(files(outdated.undone))
+        end
+      end
+
+      # As a session starts, what the copy running is too old for of newer_maps and the records of ids, then how to
+      # update it, once for both, or the command that says how where the conversation goes on from one already told;
+      # nothing where a later copy wrote none. Under Pi, the line for each record, since the refusal of those maps is
+      # printed apart.
+      #: (Models::NewerMaps, Array[String], told: String?) -> Array[String]
+      def at_session_start(newer_maps, ids, told:)
+        waiting = all_waiting_on_an_upgrade(ids)
+        return waiting.lines if under_pi?
+
+        maps = newer_maps.refusal&.then { files(it.undone) }
+        too_new = [maps, waiting.too_new].compact.reduce(:and)
+        return [] unless too_new
+
+        [told ? update_this_copy.still(too_new, told) : update_this_copy.at_session_start(too_new)]
+      end
+
       private
 
-      # The steps naming each copy of the plugin installed here, by its id and scopes, on a run from the plugin; a
-      # run from the command line is not one of those copies, so its steps name none.
+      # Whether the copy running is the Pi extension's, which no record of an install names.
+      #: () -> bool
+      def under_pi? = @tool.runs_from.reports_run_by_pi_extension?
+
+      #: (OutdatedCopyError::Undone) -> Views::FilesTooNew
+      def files(undone) = Views::FilesTooNew.new(undone.deed, several: undone.several, release: undone.release)
+
+      # How to update the copy running.
+      #: () -> Views::UpdateThisCopy
+      def update_this_copy
+        install = running_install
+        Views::UpdateThisCopy.new(version: @tool.version, state: install.state, install: install.names,
+                                  updated_to: install.updated_to)
+      end
+
+      # The install the copy running belongs to.
+      #: () -> Models::RunningInstall
+      def running_install
+        return Models::RunningInstall.from_command_line(@tool.version) unless @tool.runs_from.plugin?
+
+        @project.installed_plugins.running(@tool.copy)
+      end
+
+      # The steps naming the install this run comes from, by its id and scope, when a record names it: another install
+      # recorded here may be a cached copy no session loads.
       #: (String) -> Views::UpgradeSteps
       def upgrade_steps(release)
-        return Views::UpgradeSteps.new(release) unless @runs_from.plugin?
-
-        upgrades = Models::PluginUpgrade.installed(@project.installed_plugins,
-                                                   Models::PluginEnabledInProjectSettings::PLUGIN)
-        copies = upgrades.map { { name: it.name, marketplace: it.marketplace, scopes: it.scopes } }
-        Views::UpgradeSteps.new(release, copies)
+        Views::UpgradeSteps.new(release, running_install.names)
       end
     end
   end

@@ -43,7 +43,7 @@ module Principles
       # wrote, which says why their audits wait.
       #: (String, Array[Hash[String, untyped]], others: Views::MembersACommitChanged::StillListed) -> Views::Lines
       def changed_lines(event, changed, others:)
-        waits = changed.map { it.fetch("principle") }.uniq.filter_map { older_copies.waiting_on_an_upgrade(it) }
+        waits = older_copies.all_waiting_on_an_upgrade(changed.map { it.fetch("principle") }.uniq)
         view.changed(event, changed, others:, waits:)
       end
 

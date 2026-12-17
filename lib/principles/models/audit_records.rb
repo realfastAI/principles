@@ -80,6 +80,17 @@ module Principles
         nil
       end
 
+      # The refusal of the records of ids a later copy wrote, naming the one principle or counting several, for a
+      # refusal no update clears to stand beside; nil when there are none.
+      #: (Array[String]) -> OutdatedCopyError?
+      def newer_refusal(ids)
+        newer = ids.to_h { [it, newer_format(it)] }.compact
+        newest = newer.values.max_by(&:number) or return
+
+        one = newer.one?
+        newest.refusal_of(one ? "#{newer.keys.first}'s audit record" : "#{newer.size} audit records", several: !one)
+      end
+
       # The member hashes id's record holds, which its members are compared with: the record's own when this copy can
       # read it, and as written when its schema refuses one a later copy wrote, marked waiting when a later copy wrote
       # it, so the comparison is read-only; none when it has no record.

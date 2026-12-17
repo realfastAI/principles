@@ -10,7 +10,8 @@ module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
   module Views
     # A completed audit's next step, from what it changed and how to commit it: commit and report, and re-audit each
-    # other principle its fixes changed. Its own members' changes need no second audit: its record judged them.
+    # other principle with members changed in those files. Its own members' changes need no second audit, since its
+    # record judged them.
     class CompletedAuditNextStep
       #: (Invocation) -> void
       def initialize(invocation)
@@ -27,14 +28,15 @@ module Principles
 
       private
 
-      # The other principles whose members this audit's fixes changed, each to re-audit, or one member's edit
-      # to acknowledge; the agent judges which. Nothing when there are none.
+      # The other principles with members changed in the files this audit changed, each to re-audit, or one member's
+      # edit to acknowledge; the agent judges which. Nothing when there are none.
       #: (Array[PrincipleWithChangedMembers]) -> String
       def others_changed(others)
         return "" if others.empty?
 
         commands = others.map { |each| "#{@invocation.full_audit(each.principle_id)}\n" }
-        "This audit's fixes also changed or broke members of other principles, listed under " \
+        "The files this audit changed hold changed or broken members of other principles, from its fixes or from " \
+          "edits before them, listed under " \
           "other_principles_with_changed_members. Repair a broken one from show-principle's repair_with. To " \
           "acknowledge one member's edit instead, add --member MEMBER to its audit. Re-audit each:\n#{commands.join}"
       end

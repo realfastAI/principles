@@ -5,6 +5,7 @@ require_relative "../models/feature"
 require_relative "../models/meta_principle"
 require_relative "../models/principles_package"
 require_relative "../models/principles_on_path"
+require_relative "../models/running_install"
 require_relative "../models/runs_from"
 require_relative "../views/invocation"
 require_relative "../views/shell_word"
@@ -23,16 +24,19 @@ module Principles
 
       # Where this run was started, as Launch reads it: cwd, the folder it was started in, by its real
       # path, or nil when it is gone; temp_directory, its temporary folder, where a printed next step saves an answer;
-      # host_ancestry, the command lines of the processes it descends from, read only when a command needs them.
+      # host_ancestry, the command lines of the processes it descends from, read only when a command needs them;
+      # copy_folder, the real path of the root folder of the copy running, or nil when it is not known.
       class Started
         #: String?
-        attr_reader :cwd
+        attr_reader :cwd, :copy_folder
         #: String
         attr_reader :temp_directory
 
-        #: (temp_directory: String, ?cwd: String?, ?host_ancestry: ^() -> Array[String]?) -> void
-        def initialize(temp_directory:, cwd: nil, host_ancestry: -> {})
+        #: (temp_directory: String, ?cwd: String?, ?host_ancestry: ^() -> Array[String]?, ?copy_folder: String?)
+        #|  -> void
+        def initialize(temp_directory:, cwd: nil, host_ancestry: -> {}, copy_folder: nil)
           @cwd = cwd
+          @copy_folder = copy_folder
           @temp_directory = temp_directory
           @host_ancestry = host_ancestry
           freeze
@@ -100,6 +104,12 @@ module Principles
       #: () -> String
       def version = @version.call
 
+      # The copy running, whose folder tells which install it belongs to.
+      #: () -> Models::RunningInstall::Copy
+      def copy
+        Models::RunningInstall::Copy.new(folder: @started.copy_folder.to_s, version:, started_in: @started.cwd)
+      end
+
       # Whether this run was launched as the first principles on PATH, so a bare principles runs this same copy.
       #: () -> bool
       def launched_on_path? = @on_path.launched?
@@ -156,6 +166,24 @@ module Principles
       # are printed as the bare principles.
       #: () -> bool
       def bare_from_path? = @executable != ON_PATH && launched_on_path?
+
+      # This run as Launch builds it, with the host its environment names, which says where it comes from beside its
+      # entry point: pi when the Pi extension started it. The host is part of how this run was launched, with the
+      # executable and the Gemfile, which belong in one value; this subclass carries it while the specs that build a
+      # RunningTool must stay unchanged, so that no Claude Code or Codex output can change with the Pi work.
+      class UnderHost < RunningTool
+        # host is the host PRINCIPLES_HOST names, or nil when it names none; launched is what RunningTool takes,
+        # which Sorbet cannot check through a splat; Ruby still refuses a keyword it lacks or does not take.
+        #: (String?, **untyped) -> void
+        def initialize(host, **launched)
+          @host = host
+          arguments = launched #: as untyped
+          super(**arguments)
+        end
+
+        #: () -> Models::RunsFrom
+        def runs_from = Models::RunsFrom.new(@executable, host: @host)
+      end
     end
   end
 end

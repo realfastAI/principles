@@ -9,6 +9,7 @@ require_relative "principle_history"
 require_relative "principle_mapping_history"
 require_relative "principle_predecessor"
 require_relative "member_state"
+require_relative "newer_maps"
 require_relative "locate_refusal"
 require_relative "mapped_baseline"
 require_relative "member_entry"
@@ -160,7 +161,7 @@ module Principles
         raise unless listing_all
 
         none = PrincipleMembers.new(id, [])
-        new(members: none, now: {}, baselines: Baselines.of(project, none), unreadable: e.payload)
+        new(members: none, now: {}, baselines: Baselines.of(project, none), unreadable: NewerMaps.entry_of(e))
       end
 
       # Where each plugin member found now comes from, by key, at the version installed now.
@@ -178,7 +179,8 @@ module Principles
       private_class_method :plugin_sources
 
       # now holds, for each member by key, its hash now or the refusal that says why it cannot be found.
-      # unreadable is the refusal for a map this tool could not read, which is listed as one broken entry.
+      # unreadable is the refusal for a map this tool could not read, which is listed as one entry: broken, or whole
+      # and in a newer format.
       # sources holds where each plugin member found now comes from, by key.
       #: (members: PrincipleMembers, now: Hash[String, untyped], baselines: Baselines,
       #|  ?unreadable: Hash[String, untyped]?, ?sources: Hash[String, Hash[String, untyped]]) -> void

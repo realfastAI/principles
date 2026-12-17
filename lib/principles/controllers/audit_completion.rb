@@ -9,6 +9,7 @@ require_relative "../models/other_principles"
 require_relative "../views/completed_audit_findings"
 require_relative "../views/members_changed_during_audit"
 require_relative "../views/prior_finding_decisions_result"
+require_relative "../views/set_up_offer"
 
 require_relative "../views/answered_request"
 
@@ -93,12 +94,13 @@ module Principles
       def offering_set_up(completed)
         return completed if @principles.set_up?
 
-        hooks = !@tool.runs_from.session_start_hook_in_this_session?
-        audit_result.offering_set_up(completed, hooks: hooks)
+        runs_from = @tool.runs_from
+        Views::SetUpOffer.new(invocation, pi_extension: runs_from.reports_run_by_pi_extension?)
+                         .added_to(completed, hooks: !runs_from.session_start_hook_in_this_session?)
       end
 
       # What the audit changed in the project: the files to commit, in git the commits since the base, the
-      # other principles whose members its fixes changed, and the members its correction added (T69).
+      # other principles with changed members in the files it changed, and the members its correction added (T69).
       #: (Models::AuditStart, Models::Audit, Array[Models::Disposition], Models::AuditRecord) -> Views::AuditChanges
       def changes(start, audit, dispositions, written)
         changed = audit.changed_files(dispositions)
@@ -120,9 +122,8 @@ module Principles
       end
 
       # Each other principle with a member in paths, the files this audit's fixes changed, whose own text now
-      # differs from what this tool last knew of it or whose reference broke, as list-member-problems reports it.
-      # A map this tool
-      # cannot read names none here; list-member-problems reports it.
+      # differs from what this tool last knew of it or whose reference broke, as list-member-problems reports it. A map
+      # this tool cannot read names none here; list-member-problems reports it.
       #: (Models::Audit, Array[String]) -> Array[Views::PrincipleWithChangedMembers]
       def other_changed(audit, paths)
         Models::OtherPrinciples.of(@project, but: audit.id).changed_or_broken_in(paths).map do |id, changed|

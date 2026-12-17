@@ -50,6 +50,14 @@ From a terminal, or for another harness, install the gem instead. In Claude Code
 
 Then ask your agent to map your project's principles. It runs `principles list-principles` and follows what each result tells it, so you never need to learn the commands. `principles` needs Ruby 3.4, and finds one installed by rbenv when the Ruby on your `PATH` is another version.
 
+**To update**, paste this into a terminal, from the project if you installed it for one, then restart Claude Code:
+
+```
+claude plugin marketplace update realfastai && claude plugin update principles@realfastai --scope user
+```
+
+`claude plugin list` shows the scope you installed at, if it is not `user`. The gem updates with `gem update principles`. When your copy is too old to read what a teammate's copy wrote, `principles` tells your agent the line that updates it; a copy at 0.1.7 or earlier cannot, so update it this way.
+
 ## The problem: harness drift
 
 Your agent works the way its harness tells it to: `CLAUDE.md` files, rules, skills, subagents, hooks and the scripts they call. A team's operating principles, such as test first or never commit on a red build, each end up written in several of those files.
@@ -126,7 +134,7 @@ principles show-meta-principle-passage    # a passage for CLAUDE.md that keeps t
 principles show-hook-setup                # hook entries that report changes as a session starts and after a commit
 ```
 
-The hook entries run `principles report-at-session-start` and `principles report-after-commit`, which a hook runs, not the agent.
+The hook entries run `principles report-at-session-start` and `principles report-after-commit`, which a hook runs, not the agent. In Claude Code, one more points your agent to `list-recurring-costs` after a resume or a compaction, once you let it read your transcripts.
 
 `principles --help` lists every command, and `principles COMMAND --help` shows its steps. Each project keeps one `.principles/` at its root; `--project PATH` picks one, so projects in a monorepo stay independent.
 

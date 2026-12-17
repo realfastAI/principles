@@ -24,8 +24,10 @@ module Principles
       # The entry file's name as the skill format spells it.
       SKILL_NAME = "SKILL.md"
 
-      #: (Array[Hash[String, untyped]], text_of: ^(String) -> String, ?selected: Array[String]) -> void
-      def initialize(files, text_of:, selected: [])
+      #: (Array[Hash[String, untyped]], text_of: ^(String) -> String, ?selected: Array[String],
+      #|  ?folded: Array[String]) -> void
+      def initialize(files, text_of:, selected: [], folded: [])
+        @folded = folded
         @files = files #: Array[Hash[String, untyped]]
         @text_of = text_of
         @selected = selected
@@ -119,6 +121,7 @@ module Principles
       #: (String) -> bool
       def named?(path)
         return true if @selected.include?(path)
+        return false if @folded.include?(path)
         return path.match?(SKILL_ENTRY) if path.match?(IN_SKILL)
 
         path.match?(MARKDOWN) || path.match?(SETTINGS)

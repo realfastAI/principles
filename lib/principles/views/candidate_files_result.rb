@@ -3,6 +3,7 @@
 
 require_relative "invocation"
 require_relative "prompts"
+require_relative "root_entries"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -61,9 +62,10 @@ module Principles
       # The placeholders the printed create-principle command leaves for the agent to fill.
       CREATE_PRINCIPLE_USAGE = "ID --description \"What the principle is and why it matters\""
 
-      #: (Invocation) -> void
-      def initialize(invocation)
+      #: (Invocation, ?root_entries: RootEntries?) -> void
+      def initialize(invocation, root_entries: nil)
         @invocation = invocation
+        @root_entries = root_entries
         freeze
       end
 
@@ -73,7 +75,8 @@ module Principles
       #|  mapped_principles: Array[Hash[String, untyped]]) -> Hash[String, untyped]
       def question(found, existing_maps:, map_file:, mapped_principles:)
         survey, choice = survey_questions(existing_maps)
-        result = { "status" => "question", "inventory" => found.listed, "existing_maps" => existing_maps,
+        result = { "status" => "question", **(@root_entries ? { "root_entries" => @root_entries.to_h } : {}),
+                   "inventory" => found.listed, "existing_maps" => existing_maps,
                    "writes" => Prompts.text("find-a-principle-to-map/what-each-command-writes", map_file: map_file),
                    "question" => principle_question(found, survey: survey, choice: choice),
                    "answer_with" => mapping_answer(existing_maps),
@@ -120,7 +123,7 @@ module Principles
         owner = Prompts.text("find-a-principle-to-map/ask-the-owner")
         asks = [choice, Prompts.text("find-a-principle-to-map/ask-about-other-guidance-search-paths"),
                 *owner_asks.map { |key, paths| "#{owner} #{owner_ask(key, named: inline(paths))}" }]
-        [survey, Prompts.text("find-a-principle-to-map/group-rules-into-principles"),
+        [survey, *@root_entries&.question, Prompts.text("find-a-principle-to-map/group-rules-into-principles"),
          *left_out_of_the_survey(owner_asks), *budget_notes(found), in_order(asks)].join("\n\n")
       end
 

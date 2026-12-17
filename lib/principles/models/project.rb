@@ -9,6 +9,7 @@ require_relative "../data/claude_code_home"
 require_relative "../data/user_request_logging_folder"
 require_relative "candidate_inventory"
 require_relative "entry_files"
+require_relative "pi_use"
 require_relative "member"
 require_relative "member_file"
 require_relative "located_text"
@@ -23,6 +24,7 @@ require_relative "principles_folder_move"
 require_relative "sent_answer"
 require_relative "guidance_search_paths"
 require_relative "request_logging"
+require_relative "transcript_reading"
 require_relative "session_registry"
 require_relative "user_settings_entries"
 require_relative "survey_search_paths"
@@ -95,6 +97,12 @@ module Principles
       def request_logging
         RequestLogging.new(@request_logging, @files, registry: SessionRegistry.new(@user_request_logging, @repository),
                                                      user_folder: @user_request_logging)
+      end
+
+      # Whether the person agreed that this tool may read the project's Claude Code transcripts.
+      #: () -> TranscriptReading
+      def transcript_reading
+        TranscriptReading.new(@repository.transcript_reading_marker, @claude_code.transcripts(root))
       end
 
       # The entries in the user's own settings that turn request logging on for every session they start.
@@ -216,6 +224,10 @@ module Principles
       #: () -> EntryFiles
       def entry_files = EntryFiles.read(@files, history)
 
+      # Whether Pi is in use in the project, and what it reads there.
+      #: () -> PiUse
+      def pi = PiUse.new(@files)
+
       # An answer to the request given, or to the one it names when none is, from file, where - means it was
       # read from stdin, its head checked against that request's phase's answer schema and the rest left to
       # check once its request is known.
@@ -223,11 +235,11 @@ module Principles
       def answer(file, stdin:, given:) = SentAnswer.read(@files, file, stdin:, given:)
 
       # What list-candidate-files found, as CandidateInventory reads it from the project, after a commit when given.
-      #: (?after: String?, ?also: Array[String], ?only: Array[String]) -> CandidateInventory
-      def candidate_files(after: nil, also: [], only: [])
-        mapped = after ? principles.readable_paths : []
-        search_paths = SurveySearchPaths.new(recorded: guidance_search_paths.globs, also:, only:)
-        CandidateInventory.read(@files, history, search_paths:, after:, mapped:)
+      #: (?after: String?, ?also: Array[String], ?only: Array[String], ?running_in_pi: bool) -> CandidateInventory
+      def candidate_files(after: nil, also: [], only: [], running_in_pi: false)
+        search_paths = SurveySearchPaths.new(recorded: guidance_search_paths.globs, also:, only:,
+                                             pi_resources: (pi.resources(running_in_pi:) if only.empty?))
+        CandidateInventory.read(@files, history, search_paths:, after:, mapped: after ? principles.readable_paths : [])
       end
 
       #: (Array[String]) -> CandidateInventory

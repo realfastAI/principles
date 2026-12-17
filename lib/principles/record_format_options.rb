@@ -17,7 +17,7 @@ module Principles
     # What is wrong with the options as given, or nil when they fit.
     #: () -> String?
     def fault
-      "--raise-format raises the audit record's format and --keep-format keeps it; give one" if @raise && @keep
+      "--raise-format raises the audit record's format and --keep-format avoids that; give one" if @raise && @keep
     end
   end
 end

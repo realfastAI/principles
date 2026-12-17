@@ -13,7 +13,7 @@ When a deferral waits on someone, set its `waits_on` to one line saying whom it 
 particular. Only a deferral may give one, and this tool records when it was asked.
 When a deferral waits on no one because nothing yet checks the rule its finding names, give `check_to_add`, printed
 null, as that check by name, where it goes and how it is verified. `list-open-findings` then offers adding it as the
-finding's next move. It raises the audit record to format 6, which releases before 0.1.7 cannot rewrite or start an audit on.
+finding's next move.
 If a fix settles only part of a finding, keep it fixed and give the rest as its `unfixed_part`, rather than deferring
 the whole finding:
 `{"id": NEW_ID, "problem": ..., "action": "deferred", "reason": ..., "recorded_at": ..., "waits_on": ...}`, or

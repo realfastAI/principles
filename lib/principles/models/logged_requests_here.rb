@@ -39,6 +39,16 @@ module Principles
         kept ? everything.of(kept) : everything
       end
 
+      # The scan of the requests read, those of the kept sessions alone when the folder holds other sessions', and
+      # given written_after, those written after it alone.
+      #: (?written_after: Time?) -> Data::LoggedRequestScan
+      def scan(written_after: nil)
+        requests, kept = read
+        return requests.scan(only: captured.requests_written_after(written_after)) if written_after
+
+        kept ? requests.scan(only: captured.file_names) : requests.scan
+      end
+
       # Whether a request is captured among those read, of the kept sessions alone when the folder holds others',
       # reading one request's file details at most, so it costs the same however many are logged.
       #: () -> bool

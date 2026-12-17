@@ -6,7 +6,8 @@ require_relative "invocation"
 require_relative "printed_principle"
 require_relative "member_repairs"
 require_relative "prompts"
-require_relative "record_waiting_on_an_upgrade"
+require_relative "listed_principles"
+require_relative "records_waiting_on_an_upgrade"
 require_relative "../prose_list"
 
 module Principles
@@ -78,13 +79,10 @@ module Principles
                                      "size: #{asked}")
       end
 
-      # list-principles: each entry is { "id", "description", "members_by_freshness" }. waiting is each principle whose
-      # audits wait on an upgrade, which it names, with how to update said once, and an audit is offered only when one
-      # is left to audit.
-      #: (Array[Hash[String, untyped]], ?waiting: Array[RecordWaitingOnAnUpgrade], ?one_to_audit: bool)
-      #|  -> Hash[String, untyped]
-      def listing(entries, waiting: [], one_to_audit: true)
-        { "principles" => entries, "next_action" => listed_next_action(entries, waiting, one_to_audit).join("\n") }
+      # list-principles: entries, what waits on an upgrade and how to update, as ListedPrinciples prints them.
+      #: (Array[Hash[String, untyped]], ?waiting: RecordsWaitingOnAnUpgrade, ?update: String?) -> Hash[String, untyped]
+      def listing(entries, waiting: RecordsWaitingOnAnUpgrade::NONE, update: nil)
+        ListedPrinciples.new(@invocation, entries, waiting:, update:).to_h
       end
 
       # list-principles --lines: each mapped principle's id on a line of its own, for a shell loop; nothing when none
@@ -129,27 +127,6 @@ module Principles
       end
 
       private
-
-      # What list-principles' next_action offers: mapping one when none is listed, else showing one,
-      # auditing one when one is left to audit, and the principles whose audits wait on an upgrade.
-      #: (Array[Hash[String, untyped]], Array[RecordWaitingOnAnUpgrade], bool) -> Array[String]
-      def listed_next_action(entries, waiting, one_to_audit)
-        return ["To map one, start with: #{@invocation.in_project("list-candidate-files")}"] if entries.empty?
-
-        audit = "To audit it: #{@invocation.in_project("start-audit", usage: "ID --as read-to-judge")}" if one_to_audit
-        waits = waited_on(waiting) unless waiting.empty?
-        ["To see a principle's members: #{@invocation.in_project("show-principle", usage: "ID")}", audit,
-         "To survey this project: #{@invocation.in_project("list-candidate-files")}",
-         "To survey the principles a change carries: " \
-         "#{@invocation.in_project("list-candidate-files", usage: "--commits-after REV")}", waits].compact
-      end
-
-      # The principles whose audits wait on an upgrade, and how to update, once for each way the records name.
-      #: (Array[RecordWaitingOnAnUpgrade]) -> String
-      def waited_on(waiting)
-        ["The audits of #{ProseList.new(waiting.map(&:principle))} wait on an upgrade.", *waiting.map(&:update).uniq]
-          .join(" ")
-      end
 
       # member, with its repairs when repairs names it.
       #: (String, Hash[String, untyped], Hash[String, Array[MemberRepairs::Move]]) -> Hash[String, untyped]

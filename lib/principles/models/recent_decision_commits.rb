@@ -7,8 +7,9 @@ module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
     # The commits a full audit's recent decision may be in: those on HEAD's first-parent line that changed the
-    # principle's map or members since its last full audit, or all of them when none is completed, newest first, read
-    # from git no further than one past those it lists, so a long history is not walked to count the rest.
+    # principle's map or any part of a member's file since its last full audit, or all of them when none is completed,
+    # newest first, read from git no further than one past those it lists, so a long history is not walked to count
+    # the rest.
     class RecentDecisionCommits
       # How many it lists at most: a recent decision is among the newest commits, and the index that prints them is
       # read first, so it stays small.

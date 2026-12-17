@@ -8,7 +8,7 @@ compaction and after each commit that edits a mapped file, and acting on what it
 members_in_entry_files are the ones in an entry file. This tool writes none of the project's guidance.
 
 Where a step is missing, the passage is one way to add it, at %{estimated_tokens} estimated tokens in every session
-that loads the entry file it goes in.
+that loads the entry file it goes in.%{pi_placement}
 
 Place the passage exactly as printed, adding nothing to it and changing none of its words.
 

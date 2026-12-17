@@ -6,7 +6,7 @@ require_relative "invocation"
 require_relative "member_row"
 require_relative "problem_lines"
 require_relative "prompts"
-require_relative "record_waiting_on_an_upgrade"
+require_relative "records_waiting_on_an_upgrade"
 require_relative "visible_text"
 
 module Principles
@@ -53,8 +53,8 @@ module Principles
       # members it still lists. Those it marks waiting_on_an_upgrade are named apart, with the waits that say why, and
       # no audit to run; the others still listed are counted beside them too, since this copy may
       # audit those.
-      #: (String, Array[Hash[String, untyped]], others: StillListed, ?waits: Array[RecordWaitingOnAnUpgrade]) -> Lines
-      def changed(event, changed, others:, waits: [])
+      #: (String, Array[Hash[String, untyped]], others: StillListed, ?waits: RecordsWaitingOnAnUpgrade) -> Lines
+      def changed(event, changed, others:, waits: RecordsWaitingOnAnUpgrade::NONE)
         waiting, auditable = changed.partition { |member| member["waiting_on_an_upgrade"] }
         reported(event, [*(to_audit(auditable, others) unless auditable.empty?),
                          *(waiting_lines(waiting, waits) unless waiting.empty?),
@@ -92,11 +92,11 @@ module Principles
                      command: @invocation.in_project("list-member-problems", options: ["--short"]))
       end
 
-      # The members whose audits wait on an upgrade, as rows, then each wait's line, which says how to update.
-      #: (Array[Hash[String, untyped]], Array[RecordWaitingOnAnUpgrade]) -> Array[String]
+      # The members whose audits wait on an upgrade, as rows, then the waits' lines, which say how to update.
+      #: (Array[Hash[String, untyped]], RecordsWaitingOnAnUpgrade) -> Array[String]
       def waiting_lines(waiting, waits)
         [Prompts.text("report-after-a-commit/the-commits-changed-these-members-waiting-on-an-upgrade"),
-         *rows(waiting), *waits.map(&:to_s)]
+         *rows(waiting), *waits.lines]
       end
 
       #: (Array[Hash[String, untyped]]) -> Array[String]

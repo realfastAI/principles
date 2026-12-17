@@ -9,6 +9,7 @@ require_relative "changes_since"
 require_relative "branches_bringing_in"
 require_relative "committed_texts"
 require_relative "followed_versions"
+require_relative "transcript_reading_marker"
 
 module Principles
   # Every file and process this tool reads or writes. data/CLAUDE.md owns the boundary.
@@ -46,6 +47,14 @@ module Principles
       def inside?
         output, ok = git(["rev-parse", "--is-inside-work-tree"])
         ok && output.strip == "true"
+      end
+
+      # The marker saying the person agreed to transcripts being read, in the repository's common git folder;
+      # nil outside git, where there is no folder every worktree shares.
+      #: () -> TranscriptReadingMarker?
+      def transcript_reading_marker
+        common, ok = git(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        TranscriptReadingMarker.new(common.strip) if ok && !common.strip.empty?
       end
 
       # The project's root at its place in the repository's main checkout, which a worktree shares its history with;

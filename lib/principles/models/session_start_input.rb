@@ -31,6 +31,11 @@ module Principles
         freeze
       end
 
+      # Whether the conversation goes on from one that had the lines a startup prints, though a compaction may have
+      # dropped them.
+      #: () -> bool
+      def goes_on? = %w[resume compact].include?(@source)
+
       private
 
       #: (untyped) -> String?

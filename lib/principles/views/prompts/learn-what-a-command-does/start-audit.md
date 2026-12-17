@@ -24,7 +24,7 @@ principles' members on its lines, judged by `mapped_elsewhere_instruction`, with
 changed or untracked files, `not_named` the rest. A meta-principle audit adds `package_since_last_audit`,
 `passage_changed`, `other_principles_with_unjudged_changes` and `always_loaded_bytes`, its `total` in `bytes`; a project
 that ships skills under `plugin/skills/` gets `shipped_skill_descriptions` there too, outside `total`: they cost the
-plugin's users every session, not this project's. `logged_requests` shows what captured requests hold.
+plugin's users every session, not this project's. `logged_requests` bare lists `windows`, read by `--logged-requests`.
 After a full audit, a member carries `carried_forward`, its `assessed_at`, an observed one's `observed_at` (or
 `observed_at_from_assessed_at`), `evidence_changed` and, in git, `file_changed_outside_member`, or `judge_because` with
 `read_the_change`, a whole file's text change `changed_lines`, a moved one `moved_from`; a carried one prints whole if a

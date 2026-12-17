@@ -3,6 +3,7 @@
 
 require_relative "command"
 require_relative "../models/map_format_raise"
+require_relative "../models/newer_maps"
 require_relative "../views/principle_read_result"
 
 module Principles
@@ -43,13 +44,22 @@ module Principles
       end
 
       # Its next_action offers an audit while one principle's audits do not wait on an upgrade; a map listed with its
-      # refusal counts, since repairing it leaves it to audit. With open_findings, each row lists its open findings.
+      # refusal counts, since repairing it leaves it to audit, unless a later copy wrote it. With open_findings, each
+      # row lists its open findings.
       #: (open_findings: bool?) -> untyped
       def listing(open_findings:)
         ids = @principles.ids
-        waiting = ids.filter_map { older_copies.waiting_on_an_upgrade(it) }
-        listed = open_findings ? read_result.with_open_findings(rows(ids), open_by_principle(ids)) : rows(ids)
-        read_result.listing(listed, waiting: waiting, one_to_audit: waiting.size < ids.size)
+        listed = rows(ids)
+        newer = Models::NewerMaps.among_rows(listed)
+        listed = read_result.with_open_findings(listed, open_by_principle(ids)) if open_findings
+        read_result.listing(listed, waiting: older_copies.all_waiting_on_an_upgrade(ids), update: update_for(newer))
+      end
+
+      # How to update this copy so it can read newer, or nil when there is none.
+      #: (Models::NewerMaps) -> String?
+      def update_for(newer)
+        outdated = newer.refusal
+        outdated && older_copies.saying_how_to_update(outdated).payload.fetch("repair")
       end
 
       # Each principle's open findings, from every record this copy can read, as list-open-findings reads them,
@@ -70,7 +80,15 @@ module Principles
         row = row.merge(read_result.no_members(@principles.file(id))) if map.unstarted?
         row.merge(older_copies.waiting_on_an_upgrade(id)&.marker || {})
       rescue Error => e
-        { "id" => id, "refusal" => e.payload }
+        unread(id, e)
+      end
+
+      # The row of map id where this tool cannot read it: the refusal, marked where a later copy wrote the map
+      # and then saying how to update the copy running.
+      #: (String, Error) -> Hash[String, untyped]
+      def unread(id, refusal)
+        { "id" => id, **Models::NewerMaps.marker(refusal),
+          "refusal" => older_copies.saying_how_to_update(refusal).payload }
       end
 
       # How many of map's members state no name and how many no reason, and the command naming the first unnamed one.

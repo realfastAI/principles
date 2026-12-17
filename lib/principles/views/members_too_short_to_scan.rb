@@ -6,7 +6,8 @@ module Principles
   module Views
     # What list-member-problems adds, while requests are logged, for each member too short to find in a logged
     # request: it lists each under too_short_to_scan, and its next_action asks for the move that widens each, after
-    # every other action, since the member's own text is as fresh as before.
+    # every other action here, since the member's own text is as fresh as before, and before how to update an outdated
+    # copy, whose last line a person pastes.
     class MembersTooShortToScan
       # members is each such member by its principle, id and the move-member options that widen it, placeholders
       # left to fill; invocation names the commands.
@@ -17,17 +18,13 @@ module Principles
         freeze
       end
 
-      # report, list-member-problems' result whose next_action names a command as names_a_command says, with these
-      # members added, and whether its next_action names a command now.
-      #: (Hash[String, untyped], bool, nothing_changed: String) -> [Hash[String, untyped], bool]
-      def added_to(report, names_a_command, nothing_changed:)
-        return [report, names_a_command] if @members.empty?
+      # The field listing them, beside list-member-problems' others; nothing when there are none.
+      #: () -> Hash[String, untyped]
+      def field = @members.empty? ? {} : { "too_short_to_scan" => @members.map { it.slice("principle", "id") } }
 
-        action = report.fetch("next_action")
-        earlier = action == nothing_changed ? [] : [action]
-        [report.merge("too_short_to_scan" => @members.map { it.slice("principle", "id") },
-                      "next_action" => [*earlier, *@members.map { widen(it) }].join("\n")), true]
-      end
+      # A line asking to widen each, with the move that does it.
+      #: () -> Array[String]
+      def lines = @members.map { widen(it) }
 
       private
 

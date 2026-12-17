@@ -34,6 +34,10 @@ module Principles
       #: () -> Array[String]
       def kept_ids = kept_findings.map(&:id)
 
+      # The ids of those kept with a check_to_add.
+      #: () -> Array[String]
+      def ids_with_a_check = kept.select { it.key?("check_to_add") }.map { it.fetch("id") }
+
       # Refuses a new finding that reuses the id of a prior finding that still holds, since the record would then hold
       # two findings under one id.
       #: (Array[String]) -> void

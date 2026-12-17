@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "../views/candidate_files_result"
 require_relative "../views/candidate_outlines_result"
 require_relative "../views/json_with_entries_on_lines"
+require_relative "root_entries"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -38,22 +39,29 @@ module Principles
       #: (Hash[String, untyped]) -> untyped
       def list_candidate_files(options)
         after = options["commits_after"]
-        mapped = @principles.descriptions
+        mapped = mapped_principles
         commit = @history.commit_named(after) if after
+        entries = handed(RootEntries).entries
         selected = { also: options.fetch("also", []), only: options.fetch("only", []) }
-        found = @project.candidate_files(after: commit, **selected)
-                        .within_budget { |inventory| candidate_files_result(inventory, mapped).text.bytesize }
-        candidate_files_result(found, mapped)
+        found = @project.candidate_files(after: commit, running_in_pi: @tool.runs_from.reports_run_by_pi_extension?,
+                                         **selected)
+                        .within_budget { |inventory| candidate_files_result(inventory, mapped, entries).text.bytesize }
+        candidate_files_result(found, mapped, entries)
       end
 
+      # The principles the project maps already, which the survey compares with its candidates; a newer map's refusal
+      # says how to update the copy running.
+      #: () -> Array[Hash[String, untyped]]
+      def mapped_principles = @principles.descriptions { older_copies.saying_how_to_update(it) }
+
       # list-candidate-files' result for one inventory, as it prints.
-      #: (Models::CandidateInventory, Array[Hash[String, untyped]]) -> Views::JsonWithEntriesOnLines
-      def candidate_files_result(found, mapped)
+      #: (Models::CandidateInventory, Array[Hash[String, untyped]], Views::RootEntries?) -> Views::JsonWithEntriesOnLines
+      def candidate_files_result(found, mapped, entries)
         listed = Views::CandidateFilesResult::Found.new(inventory: found.to_h, untracked: found.untracked,
                                                         owner_asks: found.owner_asks, conventional: found.conventional?)
-        question = Views::CandidateFilesResult.new(invocation).question(listed, existing_maps: @principles.ids,
-                                                                                map_file: @principles.file("ID"),
-                                                                                mapped_principles: mapped)
+        view = Views::CandidateFilesResult.new(invocation, root_entries: entries)
+        question = view.question(listed, existing_maps: @principles.ids, map_file: @principles.file("ID"),
+                                         mapped_principles: mapped)
         Views::JsonWithEntriesOnLines.new(question.merge("wrote" => []), under: "inventory", key: "files")
       end
     end
