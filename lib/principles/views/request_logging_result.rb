@@ -1,9 +1,9 @@
 # typed: strict
 # frozen_string_literal: true
 
-require "time"
 require_relative "invocation"
 require_relative "prompts"
+require_relative "request_log_size"
 require_relative "shell_word"
 
 module Principles
@@ -13,6 +13,8 @@ module Principles
     class RequestLoggingResult
       RELAUNCH = "A host started with the launch file keeps capturing until you relaunch it; the logged requests " \
                  "already captured stay in .principles/request-logging/requests/, which git ignores."
+      LIMIT_OFF = "The log's size limit was taken off; turning request logging on again sets none while the log " \
+                  "holds requests, unless you give --max-gb."
       NEVER_ON = "Request logging was never turned on here, so there is nothing to stop."
 
       #: (Invocation) -> void
@@ -24,19 +26,17 @@ module Principles
       # launch_line starts the host with the launch file for that launch only: a printed line, never an alias, since
       # an alias would capture in every project the user starts the host in; resume_line is the same line resuming a
       # conversation, since a fresh launch starts a new one. explain_to_user is what the agent tells
-      # the user before that relaunch: what is logged, who can read it, its cost and how to stop it.
-      #: (wrote: Array[String], launch_file: String) -> Hash[String, untyped]
-      def turned_on(wrote:, launch_file:)
+      # the user before that relaunch: what is logged, who can read it, its cost and how to stop it. size is the
+      # log's size and its limit.
+      # relaunch says whether the launch file was written, so a host must be relaunched with it.
+      #: (wrote: Array[String], launch_file: String, size: Hash[Symbol, untyped], ?relaunch: bool)
+      #|   -> Hash[String, untyped]
+      def turned_on(wrote:, launch_file:, size:, relaunch: true)
         launch = "claude --settings #{ShellWord.new(launch_file)}"
         { "status" => "request_logging_on", "wrote" => wrote, "launch_line" => launch,
-          "resume_line" => "#{launch} --resume",
+          "resume_line" => "#{launch} --resume", "size_limit" => size_limit(size),
           "explain_to_user" => Prompts.text("read-what-reached-the-context/explain-request-logging-to-the-user"),
-          "next_action" => "Give the user launch_line to start Claude Code with; capture starts only on that " \
-                           "launch, so relaunch the host with it. Each logged request holds the session's whole " \
-                           "working context, the files read and every tool result, in a folder git ignores. The " \
-                           "launch file sets every telemetry exporter to none for that launch, overriding an " \
-                           "exporter the user set up. Turning request logging off deletes no logged request: " \
-                           "#{@invocation.in_project("turn-off-request-logging")}" }
+          "next_action" => relaunch_with_the_line(relaunch) }
       end
 
       # to_add is the env entries for the user to add to settings_file; explain_to_user is what the agent tells the
@@ -66,15 +66,11 @@ module Principles
           "they set one there, and skip that entry if so."
       end
 
-      # newest names facts for the agent to judge whether capture is running; it never says a session is capturing.
-      #: (sessions: Array[Hash[String, untyped]], orphan_requests: Hash[String, Integer],
-      #|  newest_request_written_at: Time?, newest_session_id: String?, folders: Hash[String, untyped])
-      #|   -> Hash[String, untyped]
-      def shown(sessions:, orphan_requests:, newest_request_written_at:, newest_session_id:, folders:)
-        { "status" => "logged_requests_shown", "folders" => folders, "sessions" => sessions,
-          "orphan_requests" => orphan_requests,
-          "newest" => { "request_written_at" => newest_request_written_at&.utc&.iso8601,
-                        "session_id" => newest_session_id },
+      # captured is what the host captured, as CapturedSessions gives it; it never says a session is capturing. size
+      # is the project's own log's size and its limit.
+      #: (Hash[String, untyped], folders: Hash[String, untyped], size: Hash[Symbol, untyped]) -> Hash[String, untyped]
+      def shown(captured, folders:, size:)
+        { "status" => "logged_requests_shown", "folders" => folders, "size_limit" => size_limit(size), **captured,
           "wrote" => [] }
       end
 
@@ -100,10 +96,43 @@ module Principles
                            "remove-logged-requests removes them." }
       end
 
-      #: (wrote: Array[String]) -> Hash[String, untyped]
-      def turned_off(wrote:)
-        { "status" => "request_logging_off", "wrote" => wrote,
-          "next_action" => wrote.empty? ? NEVER_ON : RELAUNCH }
+      # removed is the size limit's file, when the log had a limit.
+      #: (wrote: Array[String], removed: Array[String]) -> Hash[String, untyped]
+      def turned_off(wrote:, removed:)
+        { "status" => "request_logging_off", "wrote" => wrote, "removed" => removed,
+          "next_action" => [wrote.empty? ? NEVER_ON : RELAUNCH, *(LIMIT_OFF if removed.any?)].join(" ") }
+      end
+
+      private
+
+      # What turning request logging on asks the agent to do next: have the user relaunch with the launch line, unless
+      # relaunch is false, the launch file holding already what it would have been given.
+      #: (bool) -> String
+      def relaunch_with_the_line(relaunch)
+        return unchanged unless relaunch
+
+        "Give the user launch_line to start Claude Code with; capture starts only on that launch, so " \
+          "relaunch the host with it. Each logged request holds the session's whole working context, the files " \
+          "read and every tool result, in a folder git ignores. The launch file sets every telemetry exporter to " \
+          "none for that launch, overriding an exporter the user set up. Turning request logging off " \
+          "deletes no logged request: " \
+          "#{@invocation.in_project("turn-off-request-logging")}"
+      end
+
+      # What to do when the launch file is left as it was: relaunch only a host started without launch_line, which the
+      # person checks with the --short line, since whether this host was started with it is not known here.
+      #: () -> String
+      def unchanged
+        "The launch file is unchanged. If this host was started with launch_line, it logs already; if not, relaunch " \
+          "it with launch_line. #{@invocation.in_project("show-logged-requests", options: ["--short"])} says which. " \
+          "Tell the user the log's size and limit, and what a session start will remove, as size_limit says."
+      end
+
+      #: (Hash[Symbol, untyped]) -> Hash[String, untyped]
+      def size_limit(size)
+        limiting = @invocation.in_project("turn-on-request-logging", usage: "--max-gb N")
+        RequestLogSize.new(max_bytes: size.fetch(:max_bytes), log_bytes: size.fetch(:log_bytes),
+                           excess_bytes: size.fetch(:excess_bytes), unreadable: size.fetch(:unreadable), limiting:).to_h
       end
     end
   end

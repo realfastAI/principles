@@ -4,6 +4,7 @@
 require_relative "logged_request_status_meanings"
 require_relative "problem_lines"
 require_relative "prompts"
+require_relative "requests_gone"
 require_relative "../prose_list"
 
 module Principles
@@ -33,6 +34,13 @@ module Principles
         Prompts.text("read-what-reached-the-context/what-a-thread-continuation-holds")
       end
 
+      # gone is what the read says of the requests removed from the log.
+      #: (?gone: RequestsGone) -> void
+      def initialize(gone: RequestsGone::NONE)
+        @gone = gone
+        freeze
+      end
+
       # The result from seen, the scan's report, as the request logging gives it, saying how a request's kind was
       # told from side_call_sources, the query_sources whose requests that continue no thread are side calls.
       #: (seen, side_call_sources: Array[String]) -> Hash[String, untyped]
@@ -46,18 +54,19 @@ module Principles
           "position_heuristic" => POSITION_HEURISTIC,
           "what_a_continuation_holds" => self.class.what_a_continuation_holds,
           "quoting_requests" => seen[:quoting_requests], "unreadable" => seen[:unreadable],
-          "completeness" => seen[:completeness], "wrote" => [] }
+          "completeness" => seen[:completeness], **@gone.to_h, "wrote" => [] }
       end
 
-      # --short: the count of members with each status, with how many requests the scan read, whether it read every
-      # one through, since an absence holds only then, how many it could not read, and how many quote a logged
-      # request, where a presence may be a quote; then what a continuation holds; then what each member line says; then
-      # one tab-separated line a member: its status, principle, member key, with its id where it is now once moved, the
-      # segments it was seen in, and its requests by channel, each or - for none.
+      # --short: the count of members with each status, with how many requests the scan read, whether it read every one
+      # through, since an absence holds only then, how many it could not read, and how many quote a logged request,
+      # where a presence may be a quote; then how many requests are gone, while any is; then what a continuation holds;
+      # then what each member line says; then one tab-separated line a member: its status, principle, member key, with
+      # its id where it is now once moved, the segments it was seen in, and its requests by channel, each or - for none.
       #: (seen) -> Lines
       def short(seen)
         legend = Prompts.text("read-what-reached-the-context/what-each-member-line-says")
-        lines = [counts(seen), self.class.what_a_continuation_holds, legend, *seen[:members].map { member_line(it) }]
+        lines = [counts(seen), *@gone.lines, self.class.what_a_continuation_holds, legend,
+                 *seen[:members].map { member_line(it) }]
         Lines.new(stdout: lines.map { "#{it}\n" }.join, stderr: "", status: 0)
       end
 

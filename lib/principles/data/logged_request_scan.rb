@@ -66,21 +66,27 @@ module Principles
 
       # Each request file, by name, with the session_id, query_source, timestamp and response file its index line
       # gives, each nil when the response failed and the host wrote it no line; such a request also gives written_at,
-      # when its file was last written, in UTC, its only time.
+      # when its file was last written, in UTC, its only time. One deleted since it was listed is left out.
       #: () -> Array[Hash[String, String?]]
       def requests
         lines = index_lines
-        request_files.map do |name|
+        request_files.filter_map do |name|
           line = lines[name]
           next { "file" => name, **line } if line
 
           { "file" => name, **INDEXED.to_h { [it, nil] }, "written_at" => written_at(name) }
+        rescue Errno::ENOENT
+          nil
         end
       end
 
-      # The request file name here, parsed, as the host sent it.
+      # The request file name here, parsed, as the host sent it, or nil once it is deleted, as a prune deletes it.
       #: (String) -> untyped
-      def body(name) = JSON.parse(File.read(File.join(@requests, name)))
+      def body(name)
+        JSON.parse(File.read(File.join(@requests, name)))
+      rescue Errno::ENOENT
+        nil
+      end
 
       # The response file name here, parsed, or nil where the host wrote none by that name.
       #: (String) -> untyped
@@ -90,14 +96,16 @@ module Principles
       end
 
       # Each decoded line holding one of patterns, and each request's count of strings. Each pattern is one line; an
-      # empty one is left out, since rg would match every line by it.
+      # empty one is left out, since rg would match every line by it. A file deleted while they run stops them short, so
+      # they run again over the files still there, rather than report the scan not whole for a request that is gone.
       #: (Array[String]) -> LoggedRequestMatches
       def matches(patterns)
         patterns = patterns.reject(&:empty?)
         files = readable_files
         return LoggedRequestMatches.new(found: [], leaves: {}, whole: true) if files.empty? || patterns.empty?
 
-        LoggedRequestMatches.run(@requests, files, patterns)
+        matched = LoggedRequestMatches.run(@requests, files, patterns)
+        matched.whole || (files - request_files).empty? ? matched : matches(patterns)
       end
 
       # Each request file the scan cannot read through, by its request and its reason: not_whole_json for one that is

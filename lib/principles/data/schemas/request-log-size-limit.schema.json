@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request-log-size-limit.schema.json",
+  "title": "The request log's size limit",
+  "description": "How many bytes the project's logged requests may take, as turn-on-request-logging --max-gb sets it, in the git-ignored .principles/request-logging/size-cap.json. RequestLogSizeLimit also asks that it be above 0.",
+  "type": "object",
+  "required": ["max_bytes"],
+  "additionalProperties": false,
+  "properties": { "max_bytes": { "type": "integer" } }
+}

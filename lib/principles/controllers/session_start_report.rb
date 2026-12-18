@@ -27,6 +27,7 @@ module Principles
           printed(input).tap do
             register(input)
             forget_pages(input)
+            keep_request_log_to_its_size
           end
         end
       end
@@ -41,6 +42,16 @@ module Principles
         logging.register_session(session_id: input.session_id, cwd: input.cwd) unless @principles.ids.empty?
         logging.prune_unregistered
       rescue Error
+        nil
+      end
+
+      # Removes the oldest logged requests over the size limit a person set, printing nothing of it. Whatever goes wrong
+      # there must not cost the session the report already made, so it rescues every error, and the next start tries
+      # again.
+      #: () -> void
+      def keep_request_log_to_its_size
+        @project.request_logging.remove_oldest_over_limit
+      rescue StandardError
         nil
       end
 

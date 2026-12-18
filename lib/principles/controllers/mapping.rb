@@ -3,6 +3,7 @@
 
 require_relative "command"
 require_relative "../models/activation"
+require_relative "../views/map_removed"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -33,7 +34,7 @@ module Principles
         map = @principles.find(id)
         @audit_records.refuse_map_removal(id, confirmed: options["confirm"] == true)
         file = @principles.remove(map)
-        map_result.removed(id, file: file)
+        Views::MapRemoved.new(invocation, in_git: @history.inside_git?).removed(id, file: file)
       end
 
       #: (String, Hash[String, untyped]) -> untyped
@@ -45,7 +46,8 @@ module Principles
       #: (String, Hash[String, untyped]) -> untyped
       def change_description(id, options)
         map = @principles.find(id).describing(text(options["description"], "--description"))
-        write_map(map) { |printed| map_result.description_changed(printed) }
+        correcting = !@audit_records.find(id)&.correction.nil?
+        write_map(map) { |printed| map_result.description_changed(printed, correcting:) }
       end
 
       # Records when the principle's work is in hand, as the agent judged it.

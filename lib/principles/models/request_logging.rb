@@ -3,6 +3,9 @@
 
 require_relative "../error"
 require_relative "request_logging_guard"
+require_relative "request_log_prune"
+require_relative "request_log_size"
+require_relative "request_logging_switch"
 require_relative "user_logged_requests"
 require_relative "../data/request_logging_folder"
 require_relative "../data/project_files"
@@ -34,9 +37,6 @@ module Principles
       #|                 model_turns_by_query_source: Hash[String, Hash[String, Integer]],
       #|                 unreadable: Array[Hash[String, String]], completeness: Hash[String, untyped] }
 
-      FOLDER = Data::RequestLoggingFolder
-      IGNORE_EVERYTHING = "*\n"
-
       # registry is the sessions registered here while request logging is on in the user's own settings, which have
       # the host write every project's requests to user_folder.
       #: (Data::RequestLoggingFolder, Data::ProjectFiles, ?registry: SessionRegistry?,
@@ -44,43 +44,46 @@ module Principles
       def initialize(folder, files, registry: nil, user_folder: nil)
         @folder = folder
         @guard = RequestLoggingGuard.new(folder, files) #: RequestLoggingGuard
+        @size = RequestLogSize.new(folder) #: RequestLogSize
+        @switch = RequestLoggingSwitch.new(folder, @guard, @size) #: RequestLoggingSwitch
         @registry = registry
         @user_folder = user_folder
         @here = LoggedRequestsHere.new(folder, registry:, user_folder:) #: LoggedRequestsHere
         freeze
       end
 
-      # Writes the .gitignore that has git ignore the folder, and once git confirms it does, the launch file that
-      # switches capture on, and gives the paths it wrote; when git does not ignore it, removes what it wrote and
-      # refuses.
-      #: () -> Array[String]
-      def turn_on
-        created = !@folder.exist?
-        written = @folder.files.include?(FOLDER::IGNORE) ? [] : [FOLDER::IGNORE]
-        written.each { |name| @folder.write(name, IGNORE_EVERYTHING) }
-        @guard.refuse_unignored(written, created)
-        @folder.write_settings("env" => capturing)
-        [*written, FOLDER::SETTINGS].map { |name| @folder.relative(name) }
-      end
+      # The size of the project's own log, and its limit.
+      #: RequestLogSize
+      attr_reader :size
+
+      # Turns request logging on here, with the log's size limited as max_gb asks, as RequestLoggingSwitch says, and
+      # gives the paths it wrote.
+      #: (?max_gb: String?) -> Array[String]
+      def turn_on(max_gb: nil) = @switch.turn_on(RequestedSizeLimit.new(max_gb))
+
+      # Turns it off, as RequestLoggingSwitch says, and gives the paths it wrote and removed.
+      #: () -> { wrote: Array[String], removed: Array[String] }
+      def turn_off = @switch.turn_off
+
+      # Whether wrote, the paths turning on gives, holds the launch file, which it leaves as it is when it logs already.
+      #: (Array[String]) -> bool
+      def launch_file_written?(wrote) = wrote.include?(@folder.relative(Data::RequestLoggingFolder::SETTINGS))
 
       # The launch file, by its absolute path, as the host is started with it.
       #: () -> String
-      def launch_file = @folder.absolute(FOLDER::SETTINGS)
+      def launch_file = @switch.launch_file
+
+      # What is read of this session's logging, as SessionLaunch says, or :user_settings where it reads :off or
+      # :unlogged but the user's own settings name request logging's entry, so every session they start is logged.
+      #: (cwd: String?, user_settings: bool) { () -> Array[String]? } -> Symbol
+      def session_state(cwd:, user_settings:, &ancestry)
+        state = session_launch.state(cwd:, &ancestry)
+        user_settings && %i[off unlogged].include?(state) ? :user_settings : state
+      end
 
       # How the host running this session was launched, against the launch file.
       #: () -> SessionLaunch
       def session_launch = SessionLaunch.new(@folder)
-
-      # Empties the launch file's env, so a launch with it captures nothing, and gives the paths it wrote: none where
-      # request logging was never turned on. Every logged request stays.
-      #: () -> Array[String]
-      def turn_off
-        refuse_while_unguarded
-        return [] unless @folder.files.include?(FOLDER::SETTINGS)
-
-        @folder.write_settings("env" => {})
-        [@folder.relative(FOLDER::SETTINGS)]
-      end
 
       # Whether no request is captured, so nothing shows which members reach the context: the folder is not there, or
       # holds no request yet. Refuses while the folder is unguarded.
@@ -120,6 +123,12 @@ module Principles
       def make_user_folder
         user = @user_folder or return []
         user.create ? [user.path] : []
+      end
+
+      # Removes the project's own oldest logged requests over the log's size limit, as RequestLogPrune says.
+      #: (?clock: ^() -> (Float | Integer)) -> void
+      def remove_oldest_over_limit(clock: TimeBudget::MONOTONIC)
+        RequestLogPrune.new(@folder, @guard, @size, clock:).run
       end
 
       # Registers session_id, started in cwd, to the project while request logging is on in the user's own settings,
@@ -221,24 +230,17 @@ module Principles
       #: () -> [Data::CapturedRequests, Array[String]?]
       def read = @here.read
 
-      # Where each of members' text was seen, as members_seen gives it, and how many requests the scan read whole.
+      # Where each of members' text was seen, as members_seen gives it, and how many requests the scan read whole,
+      # listed once the match has run, so one deleted while it ran is not counted as read.
       #: (MembersInLoggedRequests, Time?)
       #|   -> [report, Integer]
       def scanned(members, written_after)
         scan = captured_scan(written_after)
-        requests = RequestKind.labelled(scan)
         matched = scan.matches(members.patterns)
+        requests = RequestKind.labelled(scan)
         read = LoggedRequestScanCompleteness.of(scan, matched)
         report = members.report(requests, matched.found, scan.deferred_tools)
         [{ **report, unreadable: read.unreadable, completeness: read.to_h }, requests.size - read.unreadable.size]
-      end
-
-      # What has the host write each request's body to the folder: telemetry on, so it logs request bodies, with no
-      # exporter, so nothing leaves the machine.
-      #: () -> Hash[String, String]
-      def capturing
-        { "CLAUDE_CODE_ENABLE_TELEMETRY" => "1", "OTEL_METRICS_EXPORTER" => "none", "OTEL_LOGS_EXPORTER" => "none",
-          "OTEL_TRACES_EXPORTER" => "none", "OTEL_LOG_RAW_API_BODIES" => "file:#{@folder.absolute(FOLDER::REQUESTS)}" }
       end
     end
   end

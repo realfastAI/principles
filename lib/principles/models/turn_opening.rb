@@ -19,25 +19,27 @@ module Principles
       INPUT_TOKENS = %w[input_tokens cache_read_input_tokens cache_creation_input_tokens].freeze #: Array[String]
 
       # The turn openings among scan's requests, as RequestKind labels them, grouped by session in the order their
-      # first was sent, each session's in the order they were sent.
+      # first was sent, each session's in the order they were sent, leaving out one whose request was deleted meanwhile.
       # members gives, by request file, the mapped members each sent.
       #: (Array[Hash[String, String?]], Data::LoggedRequestScan, ?Hash[String, MembersByPart])
       #|   -> Array[[String?, Array[TurnOpening]]]
       def self.by_session(requests, scan, members = {})
-        openings = requests.select { it["turn_position"] == "turn_opening" }
-                           .map { new(it, scan, members.fetch(it.fetch("file").to_s) { MembersByPart.new([]) }) }
+        openings = requests.select { it["turn_position"] == "turn_opening" }.filter_map do |request|
+          file = request.fetch("file").to_s
+          body = scan.body(file) or next
+          new(request, body, scan, members.fetch(file) { MembersByPart.new([]) })
+        end
         openings.sort_by { RequestTime.new(it.request_at) }.group_by(&:session_id).to_a
       end
 
-      # request is its row as the scan lists it; its body and response are read from scan; members are the mapped
-      # members it sent.
-      #: (Hash[String, String?], Data::LoggedRequestScan, MembersByPart) -> void
-      def initialize(request, scan, members)
+      # request is its row as the scan lists it, and sent its body; its response is read from scan; members are the
+      # mapped members it sent.
+      #: (Hash[String, String?], untyped, Data::LoggedRequestScan, MembersByPart) -> void
+      def initialize(request, sent, scan, members)
         @request = request
         @members = members
         response = request["response_file"]
         @response = response && scan.response(response) #: untyped
-        sent = scan.body(request.fetch("file").to_s)
         @body = DroppedThinking.new(@response).from(sent) #: untyped
         @dropped_bytes = ContextParts.new(sent).bytes - parts.bytes #: Integer
         freeze

@@ -59,13 +59,15 @@ module Principles
       end
 
       # Which folder the requests are read from, and the files and bytes the project's own folder holds that were not
-      # read: none while that folder is the one read.
+      # read, with how many of its requests were removed: none while that folder is the one read.
       #: () -> Hash[String, untyped]
       def folders
         user_read = !read.last.nil?
-        unread = user_read ? @folder.requests.captured_files : []
-        tally = CapturedSessions::Tally.new(files: unread.size, bytes: unread.sum(&:bytes))
-        { "read" => user_read ? "user_folder" : "project_folder", "unread_in_project_folder" => tally.to_h }
+        files = user_read ? @folder.captured_files : []
+        tally = CapturedSessions::Tally.new(files: files.size, bytes: files.sum(&:bytes))
+        removed = CapturedSessions.new(files, user_read ? @folder.index_lines : []).removed_requests
+        { "read" => user_read ? "user_folder" : "project_folder",
+          "unread_in_project_folder" => { **tally.to_h, "removed_requests" => removed } }
       end
 
       private

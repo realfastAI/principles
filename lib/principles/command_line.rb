@@ -7,6 +7,7 @@ require_relative "after_commit_hook_options"
 require_relative "session_start_options"
 require_relative "list_open_findings_options"
 require_relative "record_format_options"
+require_relative "turn_on_request_logging_options"
 require_relative "show_members_in_logged_requests_options"
 require_relative "list_principles_options"
 require_relative "show_principle_options"
@@ -183,8 +184,8 @@ module Principles
       start_audit = StartAuditOptions.new(@options, several_ids: several_ids?(name))
       [SessionStartOptions.new(@options), hook, start_audit, LoggedRequestsWindowOptions.new(@options),
        ListOpenFindingsOptions.new(@options),
-       ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options), principles,
-       principle].compact
+       ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options),
+       TurnOnRequestLoggingOptions.new(@options), principles, principle].compact
     end
 
     # Whether command name is start-audit given more than one principle id.

@@ -26,8 +26,8 @@ module Principles
         { "submit_raises_format" => "Submitting this answer as it is would raise #{@id}'s audit record from format " \
                                     "#{@from} to #{@to}; principles before #{@release} could no longer " \
                                     "#{AuditRecordFormatRaised::OLDER_RELEASES}.",
-          "next_action" => "submit-answer would refuse this answer as it is, for the raise submit_raises_format " \
-                           "names. #{@routes}" }
+          "next_action" => "This answer is sound, but submit-answer takes it only once you choose whether to make " \
+                           "the raise submit_raises_format names. #{@routes}" }
       end
     end
   end

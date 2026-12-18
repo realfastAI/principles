@@ -14,10 +14,10 @@ first; `the newest part of one transcript` is the latest work in the last it rea
 start, so a cost that seems to have stopped may have come back there.
 
 `rows` lists each cost that came back at least twice in the window, the most frequent first. A row leads with its
-count, split between the main session and subagents, which load different context, so you can put a fix where the
-cost happens. Then come the time it last happened, in UTC, its shape, and the programs that made it, up to three,
-the most first. The latest time tells you whether a cost has stopped: a cost your last change removed stops coming
-back, and its count falls as it leaves the window.
+count, split between the main session and subagents, which load different context, so you can put a fix where the cost
+happens. Then come the time it last happened, in UTC, its shape, and the program each command ran first, up to three,
+the most frequent first; a later part of the command may have made the cost. The latest time tells you whether a cost
+has stopped: a cost your last change removed stops coming back, and its count falls as it leaves the window.
 
 The shapes:
 
@@ -33,9 +33,10 @@ The shapes:
   as "no" or "wait". It counts openings, not what your person meant.
 
 One call can count in two rows, as a failed script does. Left out, as working by design: a `principles` hook's first
-stop and the same call made again after it, a refusal by the host, an exit that answers a question, such as `grep`
-finding nothing or `list-member-problems` finding problems, and waits on a sleep or shell loop, Monitor, TaskOutput,
-a subagent or your person's answer.
+stop and the same call made again after it, a call the host held back to deliver a message and the same call made
+again as it asks, a refusal by the host, an exit that answers a question, such as `grep` finding nothing or
+`list-member-problems` finding problems, and waits on a sleep or an `until` or `while` loop, Monitor, TaskOutput, a
+subagent or your person's answer.
 
 `question` asks you to pick at most one harness change from the rows, file it as meta work, finish it beside your
 task and tell your person in one line, or say why none earns one.

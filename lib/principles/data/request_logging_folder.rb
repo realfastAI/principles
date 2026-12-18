@@ -3,6 +3,7 @@
 
 require_relative "principles_directory"
 require_relative "captured_requests"
+require_relative "request_log_size_limit"
 require_relative "settings_env_keys"
 require "fileutils"
 require "json"
@@ -22,6 +23,8 @@ module Principles
       # The sessions this project's session-start hook registered while request logging is on in the user's own
       # settings, one JSON object a line.
       REGISTRY = "sessions.jsonl"
+      # How many bytes the logged requests here may take.
+      SIZE_LIMIT = "size-cap.json"
       REQUESTS = "requests"
       # The host's one line per response it received, naming the request and response files and the session.
       INDEX = "#{REQUESTS}/#{CapturedRequests::INDEX}".freeze #: String
@@ -108,7 +111,34 @@ module Principles
 
       # Writes the launch file, its fields as JSON.
       #: (Hash[String, untyped]) -> void
-      def write_settings(fields) = write(SETTINGS, "#{JSON.pretty_generate(fields)}\n")
+      def write_settings(fields) = write(SETTINGS, self.class.settings_text(fields))
+
+      # The launch file's text for fields.
+      #: (Hash[String, untyped]) -> String
+      def self.settings_text(fields) = "#{JSON.pretty_generate(fields)}\n"
+
+      # Whether the file name holds exactly text; never one absent or unreadable.
+      #: (String, String) -> bool
+      def holds_text?(name, text)
+        path = File.join(@directory.path, name)
+        File.file?(path) && File.read(path) == text
+      rescue SystemCallError
+        false
+      end
+
+      # How many bytes the logged requests here may take, as its file says; a link or a folder there is unreadable.
+      #: () -> RequestLogSizeLimit
+      def size_limit
+        path = File.join(@directory.path, SIZE_LIMIT)
+        File.lstat(path).file? ? RequestLogSizeLimit.in(File.read(path)) : RequestLogSizeLimit::UNREADABLE
+      rescue Errno::ENOENT
+        RequestLogSizeLimit::NONE
+      rescue SystemCallError
+        RequestLogSizeLimit::UNREADABLE
+      end
+
+      #: (Integer) -> void
+      def write_size_limit(bytes) = write(SIZE_LIMIT, RequestLogSizeLimit.text(bytes))
 
       #: (String) -> void
       def remove(name) = File.delete(File.join(@directory.path, name))

@@ -32,6 +32,10 @@ module Principles
       # What the person's refusal of a call opens with.
       PERSON_REFUSAL = /\AThe user doesn't want to (?:take this action|proceed with this tool use)/ #: Regexp
 
+      # What the host's hold of a call opens with, in the host's own wrapping: it delivered a message first, and asks
+      # for the call again if it still fits.
+      HOST_HOLD = /\A(?:<tool_use_error>)?This call has not run, because a message for you came first/ #: Regexp
+
       # A line printing a principles refusal, as Error and FailureRefusal write it: its status, then its code.
       PRINCIPLES_REFUSAL = /^\{"status":"(?:refused|usage_error)","code":"([a-z_]+)"/ #: Regexp
 
@@ -90,8 +94,8 @@ module Principles
       end
 
       # The class of this error of call, "other" when it matches none, or nil for a result that is not an error or
-      # that is a designed flow: a principles hook's stop, a refusal by the host or the person, or an exit that
-      # answers (047 R5).
+      # that is a designed flow: a principles hook's stop, a refusal by the host or the person, the host's hold to
+      # deliver a message, or an exit that answers (047 R5).
       #: (ToolCall) -> String?
       def error_class(call)
         return if !@error || designed?(call)
@@ -104,7 +108,7 @@ module Principles
       #: (ToolCall) -> bool
       def designed?(call)
         code = @text[/\AExit code (\d+)/, 1]
-        return true if hook_stop? || refused_by_person? || HOST_REFUSAL.match?(@text)
+        return true if hook_stop? || refused_by_person? || HOST_REFUSAL.match?(@text) || HOST_HOLD.match?(@text)
 
         !code.nil? && call.answering_exit?(code.to_i)
       end

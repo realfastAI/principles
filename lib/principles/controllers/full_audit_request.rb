@@ -93,7 +93,7 @@ module Principles
         request = asked(scanned: names.intersect?(SCANNED), window:)
         parts = request_parts(request)
         named = PartsOfARequest.new(parts, request, principle_id: @id).named(names)
-        return answer_to_fill(parts) if named == [Views::ContextParts::TEMPLATE]
+        return parts.shown(Views::ContextParts::TEMPLATE) if named == [Views::ContextParts::TEMPLATE]
 
         shown = { "request_id" => request.request_id }.merge(parts.shown_together(named))
         answering(request, shown, named).merge("wrote" => [])
@@ -110,16 +110,6 @@ module Principles
       end
 
       private
-
-      # The answer the response_template part prints bare, to save as it stands: while this audit's correction is open,
-      # that correction's answer, as show-open-correction prints it, since the assessment's is answered already;
-      # otherwise the assessment's.
-      #: (Views::ContextParts) -> Hash[String, untyped]
-      def answer_to_fill(parts)
-        return handed(OpenCorrection).correction_to_fill(@id) if @audit_records.find(@id)&.correction
-
-        parts.shown(Views::ContextParts::TEMPLATE)
-      end
 
       # The parts of request that --part prints, each member's with its text now, or with that text in a part of its
       # own where MemberTexts says.

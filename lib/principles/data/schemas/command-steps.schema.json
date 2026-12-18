@@ -72,7 +72,7 @@
           "usage": { "$ref": "#/$defs/prose" },
           "group": { "$ref": "#/$defs/slug" },
           "options": { "type": "array", "uniqueItems": true,
-                       "items": { "enum": ["description", "path", "section", "starting-at", "ending-at", "query", "plugin", "role", "name", "reason", "check", "file", "short", "session-start", "commits-after", "hook-event", "member", "when-files", "when-invoked", "always", "write-ups", "as", "instruction", "part", "also", "only", "confirm", "lines", "open-findings", "history", "loads", "keep-sessions", "findings", "places", "for-user", "session", "raise-format", "keep-format", "logged-requests"] } },
+                       "items": { "enum": ["description", "path", "section", "starting-at", "ending-at", "query", "plugin", "role", "name", "reason", "check", "file", "short", "session-start", "commits-after", "hook-event", "member", "when-files", "when-invoked", "always", "write-ups", "as", "instruction", "part", "also", "only", "confirm", "lines", "open-findings", "history", "loads", "keep-sessions", "findings", "places", "for-user", "session", "raise-format", "keep-format", "logged-requests", "max-gb"] } },
           "requires": { "type": "array", "uniqueItems": true, "items": { "enum": ["file"] } },
           "pi_only": { "const": true },
           "summary": { "$ref": "#/$defs/prose" },

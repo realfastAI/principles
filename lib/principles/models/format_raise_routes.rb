@@ -28,7 +28,7 @@ module Principles
           "user says everyone is on #{@read_from} or later, #{raising}. If others use it and your user can " \
           "answer, ask them first, recommending the raise. If nobody can answer now, or you are a subagent, " \
           "#{keeping_the_format(other)} Then open your report with what that left out, and ask there whether to " \
-          "raise this record's format."
+          "raise this record's format, so that later audits can keep what this one leaves out."
       end
 
       private

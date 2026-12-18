@@ -36,12 +36,28 @@ module Principles
         evidence = Views::LoggedRequestsEvidence.new(invocation)
         refusal = logging.unguarded_refusal
         return evidence.unread(refusal.payload) if refusal
-        return evidence.none_captured if logging.none_captured?
+        return none_kept(logging, evidence, window) if logging.none_captured?
 
         scanned_part(logging, evidence, scanned, window)
       end
 
       private
+
+      # The part where no request is kept: how to capture them, or, where some were and are gone, how many, since the
+      # last completed audit or, where none of those was, ever.
+      #: (Models::RequestLogging, Views::LoggedRequestsEvidence, Models::LoggedRequestsWindow) -> Views::RequestPart
+      def none_kept(logging, evidence, window)
+        captured = logging.captured
+        gone = [window.counts_removed_after, nil].map { gone(captured, it) }.find { !it.to_h.empty? }
+        gone ? evidence.none_kept(gone) : evidence.none_captured
+      end
+
+      # How many of captured's requests sent after time, or ever when nil, were removed.
+      #: (Models::CapturedSessions, Time?) -> Views::RequestsGone
+      def gone(captured, time)
+        since = Views::LoggedRequestsEvidence.last_audit(@id, time.iso8601) if time
+        Views::RequestsGone.new(**captured.gone(time), since:)
+      end
 
       # The part from the scan of the captured requests for the listed members, or why the scan cannot run; unless
       # scanned, the part holding nothing.
@@ -56,20 +72,35 @@ module Principles
       end
 
       # The part from the requests window reads: unless the agent chose one, each window offered, sized, scanning
-      # none; none since the last completed audit when none was written since; else how far the members reached them.
+      # none; none since the last completed audit when none kept was written since; else how far the members reached
+      # them. Those gone are counted once the scan ends, since a session start may delete some while it reads.
       #: (Models::RequestLogging, Views::LoggedRequestsEvidence, Models::LoggedRequestsWindow) -> Views::RequestPart
       def windowed_part(logging, evidence, window)
-        unless window.chosen?
-          return evidence.windows(@id, window.offered(logging.captured),
-                                  seconds_before_size: Models::LoggedRequestsWindow::SECONDS_BEFORE_SIZE,
-                                  seconds_per_gb: Models::LoggedRequestsWindow::SECONDS_PER_GB)
-        end
+        return windows_offered(logging, evidence, window) unless window.chosen?
 
         after = written_after(window)
-        return evidence.none_since_audit(@id, after.iso8601) if after && logging.none_written_after?(after)
+        if after && logging.none_written_after?(after)
+          return evidence.none_since_audit(@id, after.iso8601, gone_from(logging, window))
+        end
 
-        evidence.reached(logging.reach(measured_members, carried: carried_ids, written_after: after).to_h,
-                         changes: changed_since_capture(*logging.capture_times))
+        reach = logging.reach(measured_members, carried: carried_ids, written_after: after).to_h
+        changes = changed_since_capture(*logging.capture_times)
+        evidence.reached(reach, changes:, gone: gone_from(logging, window))
+      end
+
+      # The requests logging captured that are gone now, of those the window counts: sent since the last completed
+      # audit, or ever.
+      #: (Models::RequestLogging, Models::LoggedRequestsWindow) -> Views::RequestsGone
+      def gone_from(logging, window) = gone(logging.captured, window.counts_removed_after)
+
+      # The part offering each window window sizes, with what the estimates rest on, scanning none.
+      #: (Models::RequestLogging, Views::LoggedRequestsEvidence, Models::LoggedRequestsWindow) -> Views::RequestPart
+      def windows_offered(logging, evidence, window)
+        captured = logging.captured
+        evidence.windows(@id, window.offered(captured),
+                         seconds_before_size: Models::LoggedRequestsWindow::SECONDS_BEFORE_SIZE,
+                         seconds_per_gb: Models::LoggedRequestsWindow::SECONDS_PER_GB,
+                         gone: gone(captured, window.counts_removed_after))
       end
 
       # When the requests window reads were written after, or nil for every request; refused when it asks for those

@@ -22,8 +22,8 @@ answer guide give the full declaration contract, including repeated claims and e
 When the answer would write a record that keeps findings open with a write-up, `open_findings_will_print`
 names each by `finding_id` with what `list-open-findings` will print for it as its `write_up_opening`, its first
 sentence with hard-wrapped lines joined, or null with the reason. If that line is a bare heading rather than the finding, move the write-up or the
-pointer before you submit. Nothing is shown until an answer writes a record, so in git a full audit's
-first appears at the answer that completes it.
+pointer before you submit. A prior finding the answer resolves, withdraws or raises again is left out:
+`list-open-findings` stops printing it under that id once the audit completes.
 
 When a full audit's assessment carries a member forward whose kept assessment names a finding the answer decides
 other than still_holds, `carried_assessment_cites_decided_finding` refuses it, naming the member and finding: give

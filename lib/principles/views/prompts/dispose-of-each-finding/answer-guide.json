@@ -4,7 +4,7 @@
       "action": "fixed",
       "reason": "What you changed, where it escaped and its countermeasure, in a line or two",
       "changed_members": ["the id of each member the fix changed"],
-      "changed_map_entries": ["the id of each member whose role, check, name or reason the fix changed"],
+      "changed_map_entries": ["the id of each member whose role, check, name or reason the fix changed, or description when it changed the principle's description"],
       "removed_members": ["the id of each member the fix removed from the map"],
       "evidence": [{ "path": "a project file", "starting_at": "text that occurs once in the fixed passage" }],
       "reassessment": "How the changed member reads now, and any check you ran on it",

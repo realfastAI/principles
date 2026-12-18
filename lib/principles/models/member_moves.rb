@@ -15,6 +15,14 @@ module Principles
       # Where an answer declares its moves, which a repair names, as an agent once put them inside a disposition.
       PLACE = "`/moved_members`, at the answer's top level beside `/dispositions`, not inside a disposition"
 
+      # How a correction refused because its map changed still finishes, ending that refusal's repair: the assessment
+      # answered in its place, raising each of its findings again, since a bare start-audit points back at it.
+      #: (String) -> String
+      def self.assessment_in_its_place(principle_id)
+        "Otherwise, answer the assessment in this correction's place, giving each of its findings again in its " \
+          "`/findings`, with the same id and problem: #{Error::EXECUTABLE} start-audit #{principle_id} --as request"
+      end
+
       #: (untyped) -> void
       def initialize(moves)
         @moves = parsed(moves) #: Hash[String, String]
@@ -49,8 +57,8 @@ module Principles
       #: (String, String) -> Error
       def undeclared(principle_id, map_file)
         Error.new("undeclared_move", "The map of #{principle_id} changed during this audit beyond the moves declared",
-                  "Declare each member you moved in #{PLACE}, or start a fresh audit: " \
-                  "#{Error::EXECUTABLE} start-audit #{principle_id}", map_file)
+                  "Declare each member you moved in #{PLACE}.\n#{MemberMoves.assessment_in_its_place(principle_id)}",
+                  map_file)
       end
 
       # The member's id after the declared moves.

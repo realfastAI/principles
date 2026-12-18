@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require "time"
 require_relative "../data/request_logging_folder"
 require_relative "request_time"
 
@@ -26,21 +27,23 @@ module Principles
         def to_h = { "files" => @files, "bytes" => @bytes }
       end
 
-      # One session's tally: its requests, the files they and their responses fill, and those files' bytes, and when
-      # its first and last requests were sent, in UTC, from those of its index lines' timestamps that are times.
+      # One session's tally: its requests, those kept, the files they and their responses fill and those files' bytes,
+      # and when its first and last requests were sent, in UTC, from its index lines' timestamps that are times.
       class Session
         #: String
         attr_reader :session_id
         #: Integer
-        attr_reader :requests
+        attr_reader :requests, :kept
         #: Tally
         attr_reader :tally
 
-        # sent_at is when each of its requests was sent, as its index lines give it.
-        #: (String, Integer, Tally, Array[RequestTime]) -> void
+        # requests is how many its index lines name, and how many of those have their request file still there;
+        # sent_at is when each was sent, as its index lines give it.
+        #: (String, [Integer, Integer], Tally, Array[RequestTime]) -> void
         def initialize(session_id, requests, tally, sent_at)
           @session_id = session_id
-          @requests = requests
+          @requests = requests.first #: Integer
+          @kept = requests.last #: Integer
           @tally = tally
           @sent_at = sent_at.select(&:utc).sort.freeze #: Array[RequestTime]
           freeze
@@ -52,7 +55,7 @@ module Principles
 
         #: () -> Hash[String, untyped]
         def to_h
-          { "session_id" => @session_id, "requests" => @requests, **@tally.to_h,
+          { "session_id" => @session_id, "requests" => @requests, "requests_kept" => @kept, **@tally.to_h,
             "first_request_at" => @sent_at.first&.utc, "last_request_at" => @sent_at.last&.utc }
         end
       end
@@ -92,9 +95,13 @@ module Principles
         named.each_with_index.sort_by { |session, first| [session.first_sent, first] }.map(&:first)
       end
 
-      # When each session whose lines give a time sent its first request, in UTC.
+      # When each session that still holds a request sent its first, in UTC, where its lines give a time. The index
+      # keeps the line of each request removed, so a session may be named with none left to show what it loaded.
       #: () -> Array[String]
-      def sessions_began = sessions.filter_map { it.first_sent.utc }
+      def sessions_began
+        holding = @index_lines.select { |line| @files.key?(base_name(line.request_file)) }.map(&:session_id).uniq
+        sessions.select { |session| holding.include?(session.session_id) }.filter_map { it.first_sent.utc }
+      end
 
       # When the newest captured request was sent, in UTC, among the index lines that give a time; nil when none does.
       # No captured request can hold text committed after it, whichever session sent it.
@@ -108,11 +115,30 @@ module Principles
         Tally.new(files: unnamed.size, bytes: unnamed.sum(&:bytes))
       end
 
+      # How many requests the index names whose files are gone, each once: those sent after time, as their lines give
+      # it, or every one when nil. No line is ever removed, so this counts every one since deleted but a request that
+      # got no successful response, which never had a line.
+      #: (?Time?) -> Integer
+      def removed_requests(sent_after = nil)
+        gone = @index_lines.reject { |line| @files.key?(base_name(line.request_file)) }
+        gone = gone.select { |line| RequestTime.new(line.timestamp).after?(sent_after) } if sent_after
+        gone.map { |line| base_name(line.request_file) }.uniq.count { |name| name.end_with?(".request.json") }
+      end
+
+      # What a read says of the requests removed, those sent after time or every one when nil: how many, and when the
+      # oldest kept was written.
+      #: (?Time?) -> { count: Integer, oldest_kept: Time? }
+      def gone(sent_after = nil)
+        { count: removed_requests(sent_after), oldest_kept: oldest_request_written_at }
+      end
+
+      # When the oldest request file kept was written, or nil while there is none.
+      #: () -> Time?
+      def oldest_request_written_at = request_files(nil).map(&:modified_at).min
+
       # When the newest request file was written, which says whether requests still arrive, or nil before any.
       #: () -> Time?
-      def newest_request_written_at
-        @files.values.select { |file| file.name.end_with?(".request.json") }.map(&:modified_at).max
-      end
+      def newest_request_written_at = request_files(nil).map(&:modified_at).max
 
       # The name of each request file written after time.
       #: (Time) -> Array[String]
@@ -124,6 +150,19 @@ module Principles
         files = request_files(written_after)
         Tally.new(files: files.size, bytes: files.sum(&:bytes))
       end
+
+      # When the oldest and the newest request kept were written, or nil while none is kept.
+      #: () -> [Time, Time]?
+      def written_span
+        oldest = oldest_request_written_at
+        newest = newest_request_written_at
+        [oldest, newest] if oldest && newest
+      end
+
+      # How many requests are gone, as removed_requests counts them, or nil while the host's index names none, since
+      # without it they cannot be counted.
+      #: () -> Integer?
+      def countable_removed = (removed_requests if @index_lines.any?)
 
       # Whether the host captured no request yet, as before a session is launched with capture on.
       #: () -> bool
@@ -146,6 +185,18 @@ module Principles
         names(ranked.flatten - kept) - names(kept) + orphans_written_before(kept)
       end
 
+      # What show-logged-requests prints of them: each session, the request files no index line names, how many requests
+      # were removed and when the oldest kept was written, and the newest request file's time and index line's session,
+      # facts for the agent to judge whether capture is running and what the sessions no longer show.
+      #: () -> Hash[String, untyped]
+      def to_h
+        { "sessions" => sessions.map(&:to_h), "orphan_requests" => orphans.to_h,
+          "removed_requests" => removed_requests,
+          "oldest" => { "request_written_at" => oldest_request_written_at&.utc&.iso8601 },
+          "newest" => { "request_written_at" => newest_request_written_at&.utc&.iso8601,
+                        "session_id" => newest_session_id } }
+      end
+
       private
 
       # Each request file written after time, or every one when nil.
@@ -158,7 +209,8 @@ module Principles
       #: (String, Array[Data::CapturedRequests::IndexLine]) -> Session
       def session(session_id, lines)
         files = lines.flat_map { |line| named_files(line) }.uniq
-        Session.new(session_id, lines.size, Tally.new(files: files.size, bytes: files.sum(&:bytes)),
+        kept = lines.count { |line| @files.key?(base_name(line.request_file)) }
+        Session.new(session_id, [lines.size, kept], Tally.new(files: files.size, bytes: files.sum(&:bytes)),
                     lines.map { |line| RequestTime.new(line.timestamp) })
       end
 

@@ -147,7 +147,7 @@
       "help": "learn-what-a-command-does/report-at-session-start",
       "steps": [
         { "id": "report-at-session-start", "actor": "cli",
-          "does": "Reads the SessionStart hook's JSON on stdin and always exits 0, since the host adds a SessionStart hook's output to the context only then. Prints nothing in a project with no maps. Otherwise prints, each line marked principles:, for one principle whose members an audit assessed changed since, a line with its count, that its audit no longer covers them, and the list-member-problems ID command to run before the user's task, which offers acknowledging them or auditing again, or for several, one line counting them with the list-member-problems --short command that lists them, then, in git, what gives each principle's members with no baseline one, then each principle whose audit record a later release wrote, whose audits wait on an upgrade, then, while any principle awaits its first full audit, one line counting them that asks the agent to start one background subagent to follow show-first-audit-brief, tell the user, and relay its result, and at resume and compact only the count, asking for no second subagent, then, while any audit finding is left open, the one line list-open-findings --short prints, worded for the session's start, then, while request logging is set up here but the host was launched without its launch file, as the command lines of the processes it runs under show, one line saying this session is not logged, with the claude --settings line to relaunch with, and nothing where those command lines cannot be read. When list-member-problems refuses, prints instead its code and the command that shows its repair; input it cannot read is read as a startup." }
+          "does": "Reads the SessionStart hook's JSON on stdin and always exits 0, since the host adds a SessionStart hook's output to the context only then. Prints nothing in a project with no maps. Otherwise prints, each line marked principles:, for one principle whose members an audit assessed changed since, a line with its count, that its audit no longer covers them, and the list-member-problems ID command to run before the user's task, which offers acknowledging them or auditing again, or for several, one line counting them with the list-member-problems --short command that lists them, then, in git, what gives each principle's members with no baseline one, then each principle whose audit record a later release wrote, whose audits wait on an upgrade, then, while any principle awaits its first full audit, one line counting them that asks the agent to start one background subagent to follow show-first-audit-brief, tell the user, and relay its result, and at resume and compact only the count, asking for no second subagent, then, while any audit finding is left open, the one line list-open-findings --short prints, worded for the session's start, then, while request logging is set up here but the host was launched without its launch file, as the command lines of the processes it runs under show, one line saying this session is not logged, with the claude --settings line to relaunch with, and nothing where those command lines cannot be read. Once the report is made, where request logging is on here and turn-on-request-logging set a size limit the log is over, deletes the oldest request and response files under `.principles/request-logging/requests/`, for at most 2 seconds, until 90% of the limit is left, never the newest request or what was written after it, and prints nothing of it. When list-member-problems refuses, prints instead its code and the command that shows its repair; input it cannot read is read as a startup." }
       ]
     },
     {
@@ -218,12 +218,12 @@
       ]
     },
     {
-      "name": "show-logged-requests", "usage": "show-logged-requests", "group": "read", "options": [],
+      "name": "show-logged-requests", "usage": "show-logged-requests [--short]", "group": "read", "options": ["short"],
       "summary": "Show each session the host captured, with its requests, files and bytes.",
       "help": "learn-what-a-command-does/show-logged-requests",
       "steps": [
         { "id": "tally-captured-sessions", "actor": "cli",
-          "does": "Writes nothing. Refuses while the folder exists without its `.gitignore`, or git does not ignore every file there. Otherwise lists, from the host's `requests/index.jsonl`, each session's requests, the files they and their responses fill and those files' bytes, counts the request files no index line names, and names when the newest request file was written and the session of the index's newest line. Never says whether a session is capturing now.",
+          "does": "Writes nothing. Refuses while the folder exists without its `.gitignore`, or git does not ignore every file there. Otherwise lists, from the host's `requests/index.jsonl`, each session's requests, the files they and their responses fill and those files' bytes, counts the request files no index line names and the requests it names whose files are gone, and names when the oldest and the newest request files were written and the session of the index's newest line. Never says whether a session is capturing now.",
           "refuses": ["request_logging_unguarded", "request_logging_not_ignored"] },
         { "id": "judge-what-was-captured", "actor": "agent",
           "does": "Judge from the sessions and their sizes whether capture is running as the user meant, and tell the user how much the folder holds.",
@@ -244,15 +244,15 @@
       ]
     },
     {
-      "name": "turn-on-request-logging", "usage": "turn-on-request-logging [--for-user]", "group": "switch-session-reading", "options": ["for-user"],
-      "summary": "Set up the git-ignored folder where the host can write each request it sends.",
+      "name": "turn-on-request-logging", "usage": "turn-on-request-logging [--max-gb N | --for-user]", "group": "switch-session-reading", "options": ["max-gb", "for-user"],
+      "summary": "Have the host log each request it sends, in a folder git ignores.",
       "help": "learn-what-a-command-does/turn-on-request-logging",
       "steps": [
         { "id": "write-ignored-request-logging-folder", "actor": "cli",
-          "does": "Writes `.principles/request-logging/.gitignore`, holding `*`, unless it is there, then asks git whether it ignores the folder, its files and every file already in it. Refuses outside git, or when git tracks a file there, and removes what it wrote. Once git confirms it, writes the launch file `settings.json`, whose `env` asks the host to write each request's body under `requests/` with no telemetry exporter, and prints the launch line. With --for-user, writes nothing in the project: makes the user-level folder outside every repository, and its `requests/`, readable only by the user, prints the user's settings file and the `env` entries to add to it, which it never writes, and prunes that folder's sessions no project registered, by counts alone.",
-          "refuses": ["request_logging_not_ignored"] },
+          "does": "Writes `.principles/request-logging/.gitignore`, holding `*`, unless it is there, then asks git whether it ignores the folder, its files and every file already in it. Refuses outside git, or when git tracks a file there, and removes what it wrote. Once git confirms it, writes the launch file `settings.json`, whose `env` asks the host to write each request's body under `requests/` with no telemetry exporter, and prints the launch line. Keeps the log's size limit in `size-cap.json`: the GB --max-gb gives, none with --max-gb none, else the limit there is, or 2 GB where the log holds no request yet, and prints it with the log's size. With --for-user, writes nothing in the project: makes the user-level folder outside every repository, and its `requests/`, readable only by the user, prints the user's settings file and the `env` entries to add to it, which it never writes, and prunes that folder's sessions no project registered, by counts alone.",
+          "refuses": ["request_logging_not_ignored", "invalid_max_gb"] },
         { "id": "launch-with-the-line", "actor": "agent",
-          "does": "Give the user the launch line, and say that capture starts only when they relaunch the host with it and that each logged request holds the session's whole working context. With --for-user, give the user `explain_to_user` and get their agreement before they add the entries to their settings and relaunch.",
+          "does": "Give the user the launch line, and say that capture starts only when they relaunch the host with it and that each logged request holds the session's whole working context, and what `size_limit` says of the log's size. With --for-user, give the user `explain_to_user` and get their agreement before they add the entries to their settings and relaunch.",
           "cannot_check": "whether the user relaunched the host with the line, or whether the host wrote any request." }
       ]
     },
@@ -285,7 +285,7 @@
       "help": "learn-what-a-command-does/list-recurring-costs",
       "steps": [
         { "id": "count-recurring-costs", "actor": "cli",
-          "does": "Writes nothing. Refuses until the person has agreed that principles may read this project's Claude Code transcripts. Otherwise reads the transcripts of the last 7 days and lists each cost that recurred, by its shape, its count in the main session and subagents, its latest time and the programs that made it, never text from a transcript.",
+          "does": "Writes nothing. Refuses until the person has agreed that principles may read this project's Claude Code transcripts. Otherwise reads the transcripts of the last 7 days and lists each cost that recurred, by its shape, its count in the main session and subagents, its latest time and the program each command ran first, never text from a transcript.",
           "refuses": ["transcript_reading_off"] },
         { "id": "pick-one-harness-change", "actor": "agent",
           "does": "Judge the counts, pick at most one harness change that would stop a cost recurring, file it as meta work citing its row by shape, finish it beside your task and tell your person in one line; or say none earns one, and why.",
@@ -333,7 +333,7 @@
       "help": "learn-what-a-command-does/turn-off-request-logging",
       "steps": [
         { "id": "empty-launch-file", "actor": "cli",
-          "does": "Refuses while the folder exists without its `.gitignore`, or git does not ignore it. Otherwise empties the launch file's `env`, so a host started with it captures nothing, and writes nothing where request logging was never turned on. Deletes no logged request. With --for-user, writes nothing: prints the user's settings file, the entry to remove from its `env` and those to remove only if they were added for request logging, and prunes the user-level folder's sessions no project registered, by counts alone.",
+          "does": "Refuses while the folder exists without its `.gitignore`, or git does not ignore it. Otherwise empties the launch file's `env`, so a host started with it captures nothing, and writes nothing where request logging was never turned on. Takes the log's size limit off too, removing `size-cap.json`. Deletes no logged request. With --for-user, writes nothing: prints the user's settings file, the entry to remove from its `env` and those to remove only if they were added for request logging, and prunes the user-level folder's sessions no project registered, by counts alone.",
           "refuses": ["request_logging_unguarded", "request_logging_not_ignored"] },
         { "id": "relaunch-the-host", "actor": "agent",
           "does": "Tell the user the host they started with the launch file keeps capturing until they relaunch it. With --for-user, ask the user whether they set any of the telemetry entries for their own use, then have them remove the entries from their settings and relaunch every host they started since.",
@@ -555,7 +555,7 @@
                    { "to": "check-dispositions", "when": "the request was a correction" }] },
         { "id": "check-assessment", "actor": "cli",
           "does": "Refuses changed request inputs or, with a Git base, a committed gap in this ID's map on captured HEAD's first-parent line, even if recreated identically (other commits are allowed), or continuity it cannot verify: restore full history or start a new audit on this branch. Checks complete member, loading and prior-finding decisions and resolvable evidence. Prints a correction request for findings, writing the open record, in git too.",
-          "refuses": ["stale_request", "git_history_unavailable", "audit_completed_since_request", "incomplete_prior_findings", "invalid_decision", "carried_assessment_cites_decided_finding", "raised_in_not_found", "raised_in_unreadable", "raised_in_lacks_finding", "raised_in_time_differs", "first_raised_not_earlier", "incomplete_loading_decisions", "invalid_loading_decision", "incomplete_coverage", "invalid_delivery", "observation_repeats_last_audit", "invalid_check_result", "invalid_answer", "unknown_member", "duplicate_finding"],
+          "refuses": ["stale_request", "git_history_unavailable", "audit_completed_since_request", "undecided_findings_left_out", "incomplete_prior_findings", "invalid_decision", "carried_assessment_cites_decided_finding", "raised_in_not_found", "raised_in_unreadable", "raised_in_lacks_finding", "raised_in_time_differs", "first_raised_not_earlier", "incomplete_loading_decisions", "invalid_loading_decision", "incomplete_coverage", "invalid_delivery", "observation_repeats_last_audit", "invalid_check_result", "invalid_answer", "unknown_member", "duplicate_finding"],
           "refuses_like": ["locate-text"],
           "next": [{ "to": "complete-audit", "when": "there are no findings" },
                    { "to": "dispose-of-each-finding", "when": "there are findings" }] },

@@ -66,4 +66,7 @@ A null shows as null. With `--session`, it prints that session's line alone.
 
 A request that continues a thread, or follows a tool result, sends only what it adds, so it is not measured here.
 
+`requests_gone`, a line after the first in `--short`, says how many requests were removed from the log, while any was:
+no turn one of them opened is in any count here.
+
 It lists no file under `wrote`, as a read.

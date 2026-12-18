@@ -3,6 +3,7 @@
 
 require_relative "command"
 require_relative "../views/request_logging_result"
+require_relative "../views/logged_requests_line"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -29,7 +30,11 @@ module Principles
 
       #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped]) -> Hash[String, untyped]
       def turned_on(logging, result, options)
-        return result.turned_on(wrote: logging.turn_on, launch_file: logging.launch_file) unless options["for_user"]
+        unless options["for_user"]
+          wrote = logging.turn_on(max_gb: options["max_gb"])
+          return result.turned_on(wrote:, launch_file: logging.launch_file, size: logging.size.facts,
+                                  relaunch: logging.launch_file_written?(wrote))
+        end
 
         entries = @project.user_settings_entries
         result.turned_on_for_user(wrote: logging.make_user_folder, settings_file: entries.settings_file,
@@ -39,7 +44,7 @@ module Principles
 
       #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped]) -> Hash[String, untyped]
       def turned_off(logging, result, options)
-        return result.turned_off(wrote: logging.turn_off) unless options["for_user"]
+        return result.turned_off(**logging.turn_off) unless options["for_user"]
 
         entries = @project.user_settings_entries
         result.turned_off_for_user(settings_file: entries.settings_file, own: entries.own,
@@ -47,12 +52,31 @@ module Principles
                                    pruned: logging.prune_unregistered.to_h)
       end
 
-      #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped]) -> Hash[String, untyped]
-      def shown(logging, result, _options)
+      #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped])
+      #|   -> (Hash[String, untyped] | Views::Lines)
+      def shown(logging, result, options)
+        return short(logging).printed if options["short"]
+
+        result.shown(logging.captured.to_h, folders: logging.folders, size: logging.size.facts)
+      end
+
+      # The one line --short prints: what is read of this session's logging, read from the project's root, when the
+      # requests kept were written, how many are gone and the log's size, with no session listed.
+      #: (Models::RequestLogging) -> Views::LoggedRequestsLine
+      def short(logging)
         captured = logging.captured
-        result.shown(sessions: captured.sessions.map(&:to_h), orphan_requests: captured.orphans.to_h,
-                     newest_request_written_at: captured.newest_request_written_at,
-                     newest_session_id: captured.newest_session_id, folders: logging.folders)
+        state = logging.session_state(cwd: @project.root, user_settings: user_settings_log?) { @tool.host_ancestry }
+        written = captured.written_span
+        Views::LoggedRequestsLine.new(state:, written:, gone: captured.countable_removed, size: logging.size.facts,
+                                      newest_age: written && (Time.now - written.last).to_i)
+      end
+
+      # Whether the user's own settings name request logging's entry, so every session they start is logged; not so
+      # while they cannot be read, since then nothing is known.
+      #: () -> bool
+      def user_settings_log?
+        entries = @project.user_settings_entries
+        !entries.settings_unreadable? && entries.log_every_session?
       end
 
       #: (Models::RequestLogging, Views::RequestLoggingResult, Hash[String, untyped]) -> Hash[String, untyped]

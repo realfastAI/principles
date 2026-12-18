@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "../models/members_in_logged_requests"
 require_relative "../models/request_kind"
 require_relative "../views/members_in_logged_requests_result"
+require_relative "../views/requests_gone"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -21,8 +22,8 @@ module Principles
       def call(command, _id, options)
         naming_the_executable do
           @tool.feature(command).refuse_while_off
-          view = Views::MembersInLoggedRequestsResult.new
           report = report_for(options)
+          view = Views::MembersInLoggedRequestsResult.new(gone:)
           next view.short(report) if options["short"]
 
           view.result(report, side_call_sources: Models::RequestKind::SIDE_CALL_SOURCES)
@@ -30,6 +31,10 @@ module Principles
       end
 
       private
+
+      # How many requests were removed from the log, so that a member one of them held is not taken for absent.
+      #: () -> Views::RequestsGone
+      def gone = Views::RequestsGone.new(**logging.captured.gone)
 
       # The scan's report in the form options ask for: every place each member --member names was seen, or each
       # member's, or each member's reach.

@@ -9,14 +9,15 @@ all it holds, and lists it under `wrote`. Then it asks git whether it ignores th
 already in it. Outside git, or when git tracks a file there, it refuses with `request_logging_not_ignored` and
 removes what it wrote; its repair says how to make git ignore the folder.
 
-Once git confirms it, it writes `.principles/request-logging/settings.json`, the launch file, and lists it
-under `wrote`. Its `env` turns Claude Code's telemetry on with its metrics, logs and traces exporters set to `none`,
-and asks the host to write each request's body under the folder's `requests/`, by its absolute path. Claude Code
-documents reading these variables at launch, from a file passed with `claude --settings`, and ignoring them in a
-project's own settings. A real launch wrote the bodies with the exporters off, read from `--settings` as from
-variables exported in the shell. A logged request holds the user's account email as well as the working context. The
-host writes each file readable by other local users; this command makes the folder, when it is new, readable only by
-its owner.
+Once git confirms it, it writes `.principles/request-logging/settings.json`, the launch file, and lists it under
+`wrote`, unless it holds that already, when `next_action` asks for a relaunch only if the host was not started
+with the launch line, which `show-logged-requests --short` tells. Its `env` turns Claude Code's
+telemetry on with its metrics, logs and traces exporters set to `none`, and asks the host to write each request's body
+under the folder's `requests/`, by its absolute path. Claude Code documents reading these variables at launch, from a
+file passed with `claude --settings`, and ignoring them in a project's own settings. A real launch wrote the bodies with
+the exporters off, read from `--settings` as from variables exported in the shell. A logged request holds the user's
+account email as well as the working context. The host writes each file readable by other local users; this command
+makes the folder, when it is new, readable only by its owner.
 
 It prints `launch_line`, `claude --settings` and the launch file's path, for the user to start Claude Code with.
 Capture starts only on that launch, so the host must be relaunched with it. It is a line, never an alias, since an
@@ -26,6 +27,16 @@ shell; a host the Desktop app or an IDE starts is not given the file. `next_acti
 holds, that the launch file overrides a telemetry exporter the user set up, for that launch, and that
 `turn-off-request-logging` deletes no logged request. Git ignores the folder, but a backup or an archive of the
 project still holds it.
+
+It keeps the size limit of this project's log in `.principles/request-logging/size-cap.json`. `--max-gb N` sets it in
+GB, a number above 0 such as 2 or 0.5, and `--max-gb none` takes it off; any other value is refused with
+`invalid_max_gb`, before anything is written. With no number it keeps the limit there is, and sets 2 GB only where the
+log holds no request yet: a log that already holds requests gets no limit until you give one. Once the log takes more
+than its limit, each session start deletes its oldest requests, as `report-at-session-start` says: only then, so a
+long session can pass it until the next start. A session in a linked worktree keeps that worktree's log, not the main
+checkout's. `size_limit` gives the
+limit as `max_bytes`, null for none, what the logged requests and responses take as `log_bytes`, and under `says` what
+to tell the user. The user-level folder has no limit, so `--max-gb` is refused beside `--for-user`.
 
 `explain_to_user` is a paragraph for the agent to give the user before the relaunch: what a logged request holds and
 who can read it, that subagents' and side calls' requests are logged too, its disk use, `remove-logged-requests` and

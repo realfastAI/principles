@@ -33,6 +33,14 @@ for and says how to update it, ending with the line for the user to paste; none 
 resume and compact it says only that the copy is still too old, and the command that says how to update. Under the Pi
 extension each such record has a line of its own, and such a map is reported as a refusal.
 
+It also keeps this project's request log to the size limit `turn-on-request-logging` set. Once the report is made, while
+logging is on here and the log takes more than its limit, it deletes the oldest request and response files directly
+under `.principles/request-logging/requests/`, by when each was last written, until 90%% of the limit is left, the
+running session's old ones included. It keeps the newest request and whatever was written after it, the host's index,
+links and any other file; leaves a file it cannot delete; stops after 2 seconds, leaving the rest to the next start; and
+prints nothing of it, since `show-logged-requests` counts what is gone. It deletes nothing while no limit is set or its
+file cannot be read, or while git does not ignore the folder.
+
 When the maps or members cannot be read, as `list-member-problems` would refuse, it prints instead the refusal's code
 and that command, whose refusal says why and how to repair it, and still exits 0. Stdin that cannot be read is read as
 empty input. Any other failure prints one `principles:` line naming it, and exits 0 too.

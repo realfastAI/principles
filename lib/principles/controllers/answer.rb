@@ -116,13 +116,24 @@ module Principles
       # The answer passed every check: what submitting it would write, and its submit command.
       #: (Models::SubmittedAnswer, String, Array[Models::AuditRecord]) -> Hash[String, untyped]
       def acceptable(submitted, answer_file, changes)
-        written_up = Models::FindingWriteUps.of(@project, changes).written_up
         # Only a correction's fixed dispositions claim map entries; for any other answer this is empty, read from
         # no map, and left out.
         audit_result.acceptable(submitted.request_id.to_s,
                                 changes.map { |record| @audit_records.file(record.principle_id) },
-                                answer_file:, open_findings_will_print: (written_up unless written_up.empty?),
+                                answer_file:, open_findings_will_print: open_findings_will_print(submitted, changes),
                                 map_entry_changes: claimed_map_entry_changes(submitted))
+      end
+
+      # Each written-up finding the record changes leave open, as list-open-findings will print its write-up, or nil
+      # when there is none. An assessment that raises a finding is written as an open record, which keeps the last
+      # completed one's findings, so each the answer does not keep is left out: none will print under its id once the
+      # audit completes.
+      #: (Models::SubmittedAnswer, Array[Models::AuditRecord]) -> Array[Hash[String, untyped]]?
+      def open_findings_will_print(submitted, changes)
+        not_kept = phase(submitted.request_id).prior_findings_not_kept(submitted)
+        written_up = Models::FindingWriteUps.of(@project, changes).written_up
+        left = written_up.reject { not_kept.include?(it.fetch("finding_id")) }
+        left unless left.empty?
       end
 
       # What each map entry a fix in the answer claims changed, which only a correction's fixes claim.

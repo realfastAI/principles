@@ -3,6 +3,7 @@
 
 require_relative "problem_lines"
 require_relative "prompts"
+require_relative "requests_gone"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -18,6 +19,13 @@ module Principles
       #: type session = [String?, Hash[String, untyped], Hash[String, untyped], Array[Hash[String, untyped]],
       #|                 Array[Hash[String, untyped]]?]
 
+      # gone is what the read says of the requests removed from the log.
+      #: (?gone: RequestsGone) -> void
+      def initialize(gone: RequestsGone::NONE)
+        @gone = gone
+        freeze
+      end
+
       # The bare command's form, bounded by sessions rather than turns, or with the session's turn openings listed.
       #: (Array[session]) -> Hash[String, untyped]
       def result(sessions)
@@ -26,13 +34,14 @@ module Principles
             "members_across_turn_openings" => members,
             **({ "turn_openings" => openings } if openings) }
         end
-        { "status" => "context_budget_shown", "sessions" => listed, "wrote" => [] }
+        { "status" => "context_budget_shown", "sessions" => listed, **@gone.to_h, "wrote" => [] }
       end
 
-      # The same facts as a line a session, with a line first saying what each line holds.
+      # The same facts as a line a session, with a line first saying what each line holds, then one saying how many
+      # requests are gone, while any is.
       #: (Array[session]) -> Lines
       def short(sessions)
-        lines = [Prompts.text("read-what-reached-the-context/what-each-context-budget-line-says"),
+        lines = [Prompts.text("read-what-reached-the-context/what-each-context-budget-line-says"), *@gone.lines,
                  *sessions.map { |id, trend, last, _, _| session_line(id, trend, last) }]
         Lines.new(stdout: lines.map { "#{it}\n" }.join, stderr: "", status: 0)
       end

@@ -43,7 +43,7 @@ module Principles
       #: () -> bool
       def recurred? = @count >= RECURRED
 
-      # The programs that made it, with how often each did, the most first; none for the person's own.
+      # The program each call that made it ran first, with how often, the most first; none for the person's own.
       #: () -> Array[[String, Integer]]
       def programs = @made_by.sort_by { |program, times| [-times, program] }
     end

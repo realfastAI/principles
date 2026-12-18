@@ -26,7 +26,8 @@ module Principles
       #: (String) -> String
       def open(file)
         "The last audit's record, #{file}, holds an open audit, waiting on its correction. Do not commit it: submit " \
-          "that correction, or answer this request, which replaces it, or discard it with `git restore #{file}`."
+          "that correction, or answer this request, raising each of its findings again, which replaces it, or " \
+          "discard it with `git restore #{file}`."
       end
 
       # The notice start-audit adds while principle_id's last audit is open and keeps its correction: the command that

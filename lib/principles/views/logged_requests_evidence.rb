@@ -6,6 +6,7 @@ require_relative "logged_request_status_meanings"
 require_relative "members_in_logged_requests_result"
 require_relative "prompts"
 require_relative "request_part"
+require_relative "requests_gone"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -30,6 +31,13 @@ module Principles
         turn_on = @invocation.in_project("turn-on-request-logging")
         fact = Prompts.text("assess-every-member/turn-on-request-logging-to-see-what-reaches-context", turn_on:)
         RequestPart.new(shown: { PART => { "fact" => fact } }, slots: {})
+      end
+
+      # The request's part saying that none is captured now, since those that were are gone, as gone says.
+      #: (RequestsGone) -> RequestPart
+      def none_kept(gone)
+        fact = "No logged request is kept here, so nothing shows which members reach the agent's context."
+        RequestPart.new(shown: { PART => { "fact" => fact, **gone.to_h } }, slots: {})
       end
 
       # The members whose text changed since the captured sessions began, each by its id with the short sha and time
@@ -63,12 +71,14 @@ module Principles
       # The request's part saying how far each judged member's text reached the captured requests, as reach gives it,
       # with how its model turns' positions were told and what a continuation holds, the command that shows where in
       # the requests one member was seen, its key as KEY, what each status means, and the question that asks the agent
-      # to weigh it; and, given changes, the members whose text changed since the captured sessions began.
-      #: (Hash[String, untyped], ?changes: TextChanges?) -> RequestPart
-      def reached(reach, changes: nil)
+      # to weigh it; given changes, the members whose text changed since the captured sessions began; and, given gone,
+      # how many requests were removed.
+      #: (Hash[String, untyped], ?changes: TextChanges?, ?gone: RequestsGone) -> RequestPart
+      def reached(reach, changes: nil, gone: RequestsGone::NONE)
         detail = @invocation.in_project("show-members-in-logged-requests", options: ["--member", "KEY"])
         weigh = Prompts.text("assess-every-member/weigh-what-reached-the-context")
         shown = reach.merge(asked_about(reach.fetch("seen_only_as_read", [])))
+        shown = shown.merge(gone.to_h)
         shown = shown.merge(changes.to_h) if changes
         shown = shown.merge("position_heuristic" => MembersInLoggedRequestsResult::POSITION_HEURISTIC,
                             "what_a_continuation_holds" => MembersInLoggedRequestsResult.what_a_continuation_holds,
@@ -94,10 +104,10 @@ module Principles
 
       # The request's part for a read of it that chose no window: each window offered, as the model sizes it, by its
       # value, with the command that reads principle_id's part through it, what the estimates rest on, a scan's
-      # seconds_before_size and seconds_per_gb, and the question asking the agent to choose.
-      #: (String, Hash[String, Hash[String, untyped]], seconds_before_size: Integer, seconds_per_gb: Integer)
-      #|   -> RequestPart
-      def windows(principle_id, offered, seconds_before_size:, seconds_per_gb:)
+      # seconds_before_size and seconds_per_gb, the question asking the agent to choose, and what gone says was removed.
+      #: (String, Hash[String, Hash[String, untyped]], seconds_before_size: Integer, seconds_per_gb: Integer,
+      #|  gone: RequestsGone) -> RequestPart
+      def windows(principle_id, offered, seconds_before_size:, seconds_per_gb:, gone:)
         windows = offered.to_h do |value, sized|
           read_with = @invocation.in_project("start-audit", principle_id,
                                              options: ["--part", PART, "--logged-requests", value])
@@ -105,7 +115,7 @@ module Principles
         end
         RequestPart.new(shown: { PART => { "windows" => windows,
                                            "estimate" => estimate(seconds_before_size, seconds_per_gb),
-                                           "choose" => CHOOSE } }, slots: {})
+                                           "choose" => CHOOSE, **gone.to_h } }, slots: {})
       end
 
       # What the windows' estimates rest on, the seconds before size matters and those per GB, and what could
@@ -117,11 +127,16 @@ module Principles
           "when each was last written, which copying or restoring the log resets."
       end
 
-      # The request's part saying no request was logged since principle_id's last completed audit, at audited_at.
-      #: (String, String) -> RequestPart
-      def none_since_audit(principle_id, audited_at)
-        fact = "No request was logged since #{principle_id}'s last completed audit, at #{audited_at}."
-        RequestPart.new(shown: { PART => { "requests" => 0, "fact" => fact } }, slots: {})
+      # principle_id's last completed audit, at audited_at, as each fact about the requests since it names it.
+      #: (String, String) -> String
+      def self.last_audit(principle_id, audited_at) = "#{principle_id}'s last completed audit, at #{audited_at}"
+
+      # The request's part saying that no request kept was sent since principle_id's last completed audit, at
+      # audited_at, and what gone says was removed; it can't say that none was sent, since the index may be missing.
+      #: (String, String, RequestsGone) -> RequestPart
+      def none_since_audit(principle_id, audited_at, gone)
+        fact = "None of the logged requests kept was sent since #{self.class.last_audit(principle_id, audited_at)}."
+        RequestPart.new(shown: { PART => { "requests" => 0, "fact" => fact, **gone.to_h } }, slots: {})
       end
 
       # The request's part for a read that leaves the captured requests unscanned, naming the command that reads

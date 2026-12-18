@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "request_logging_switch"
 require_relative "../data/request_logging_folder"
 require_relative "../data/user_request_logging_folder"
 require_relative "../data/repository"
@@ -54,7 +55,7 @@ module Principles
       #: (Data::RequestLoggingFolder) -> void
       def guard(folder)
         ignore = Data::RequestLoggingFolder::IGNORE
-        folder.write(ignore, RequestLogging::IGNORE_EVERYTHING) unless folder.files.include?(ignore)
+        folder.write(ignore, RequestLoggingSwitch::IGNORE_EVERYTHING) unless folder.files.include?(ignore)
       end
     end
   end

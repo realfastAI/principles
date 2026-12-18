@@ -57,10 +57,11 @@ not open, `duplicate_finding` for one named twice, `invalid_answer` for a change
 `uncommitted_files` while its file differs from the last commit.
 
 `--lines` is for deciding whom to tell, as the session-start line asks, with no script over this JSON: it prints a line
-per open finding, its principle, id, `waits on:` its `waits_on`, `accepted` for one that waits on no one by design, or
-its `next_move`, and `open N days` since first raised. It cannot be given with `--short`. A deferred finding waiting on
-no one has a `next_move`, which its next audit verifies: `add the check:` its `check_to_add`, or else `fix it now in`
-its members.
+per open finding, its principle, id, `waits on:` its `waits_on`, `accepted` for one that waits on no one by design, its
+`next_move`, or `deferred:` its `reason`, and `open N days` since first raised. It cannot be given with `--short`. A
+deferred finding waiting on no one has a `next_move` only when its audit named the `check_to_add`: `add the check:` that
+check, which its next audit verifies. Without one, read its `reason` for whether it is ready and where its fix goes: its
+`member_ids` may not be the place. One whose record keeps no `reason` prints `waits on no one named`.
 
 `--short` is for a session-start hook, where an open finding would otherwise wait unseen until its principle's next full
 audit. It prints one line instead of JSON, and nothing at all when no deferred finding is open, exiting 0 either way:

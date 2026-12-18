@@ -23,7 +23,8 @@ module Principles
       # not_whole_json for one that is not whole JSON, such as one a host left truncated, and not_decoded for whole
       # JSON it stops at, such as a list. One jq run reads a batch, and a run that fails is halved until each failing
       # file is alone, so a few bad files among thousands cost a few dozen runs, not one a file; a failed run's lines
-      # are dropped, as jq may have printed some for a file before the one it stopped at.
+      # are dropped, as jq may have printed some for a file before the one it stopped at. A file deleted since files
+      # were listed, as a prune deletes it, is left out of both, its run made again without it.
       #: (Array[String]) -> [Array[String], Array[Hash[String, String]]]
       def of(files)
         lines = [] #: Array[String]
@@ -45,6 +46,8 @@ module Principles
           lines.concat(printed)
           return []
         end
+        here = files.select { File.exist?(File.join(@requests, it)) }
+        return here.empty? ? [] : read(here, lines) if here.size < files.size
         return files if files.one?
 
         files.each_slice((files.size + 1) / 2).flat_map { read(it, lines) }

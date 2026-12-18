@@ -6,6 +6,7 @@ require_relative "../models/members_in_logged_requests"
 require_relative "../models/members_by_part"
 require_relative "../models/session_trend"
 require_relative "../views/context_budget_result"
+require_relative "../views/requests_gone"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -22,12 +23,16 @@ module Principles
           @tool.feature(command).refuse_while_off
           session = options["session"]
           sessions = measured(only(turn_openings, session), listing: !session.nil?)
-          view = Views::ContextBudgetResult.new
+          view = Views::ContextBudgetResult.new(gone:)
           options["short"] ? view.short(sessions) : view.result(sessions)
         end
       end
 
       private
+
+      # How many requests were removed from the log, so that a turn one of them opened is not taken for none.
+      #: () -> Views::RequestsGone
+      def gone = Views::RequestsGone.new(**@project.request_logging.captured.gone)
 
       # Each captured turn opening, by session, with the bytes of mapped members' text each sent.
       #: () -> Array[[String?, Array[Models::TurnOpening]]]

@@ -13,6 +13,21 @@ The agent's mechanics are the means, never the lead: do not open with "An agent 
 
 ## Unreleased
 
+## [0.1.9] - 2026-12-18
+
+### Added
+
+- **You can leave request logging on for weeks without its folder growing without end.** Run `principles turn-on-request-logging --max-gb N` once (a new log is limited to 2 GB unless you name a size, one already holding requests gets no limit until you do, and `--max-gb none` takes it off), and each session start, resume, clear or compaction deletes the oldest logged requests and responses past it, down to 90% of it. A start that deletes takes about 2 seconds longer, more on a log too large to list in that time, and every start with a size set up to about 0.4 s longer; deleting has run so far on copied and test logs, not yet through the installed plugin on a log in daily use.
+- **You can see in one line whether this session's requests are being logged.** `principles show-logged-requests --short` says so, when the kept requests were written, how many are gone and how much the log holds beside its limit. Inside a command sandbox, which hides how the host was started, it says it can't tell, why, and how to find out.
+- **Deleted requests no longer read as silence.** `principles show-logged-requests` says how many logged requests are gone and when the oldest kept one was written, and a full audit's request-log part says how many of those sent since the principle's last audit are gone, or of all of them if it has had none. A deleted request that never got a successful response is not counted, and these counts have been read on copied and test logs, not yet on one trimmed in daily use.
+
+### Fixed
+
+- **A finding your agent raised can no longer vanish from an audit before it is decided.** A fresh assessment that left out an undecided finding completed the audit and dropped it unsaid; `principles submit-answer` now refuses it, naming each finding and where to decide it. When a principle's map changes during the audit, each next step printed now finishes it with the finding kept; an early user and our checks have run this, not yet our own audits.
+- **An open finding left with no check to add now gives the reason it was left open.** `principles list-open-findings` gave an order to fix it in files that could be the wrong ones. Its line no longer names the file the finding is about, so finding it takes `principles show-audit`, and nothing yet says whether that file changed after the reason was written.
+- **Recurring costs no longer count the calls Claude Code itself held back.** `principles list-recurring-costs` leaves out calls Claude Code paused to deliver a message, and their retries, so your agent picks from costs it can stop. No early user has run it yet, since it reads transcripts only where the person allows.
+- **Your agent is no longer told that a file its correction just added to a principle's map is not there.** The refusal now says the file was not in the map when the audit began and where to list it, and checking an answer no longer lists as open a finding the answer closes. That refusal has been met only in our checks so far.
+
 ## [0.1.8] - 2026-12-18
 
 ### Added

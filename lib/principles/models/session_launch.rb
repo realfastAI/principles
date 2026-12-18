@@ -21,17 +21,27 @@ module Principles
         freeze
       end
 
+      # Whether the launch file asks the host to log each request; not so while it cannot be read.
+      #: () -> bool
+      def logs_requests? = @folder.launch_env_keys&.include?(LOGS_EACH_REQUEST) == true
+
       # Whether the launch file asks the host to log each request, yet no process this run descends from, as the block
       # gives their command lines, was launched with it, so this session is not logged. A relative --settings path is
       # read against cwd, the folder the session started in, taken as the one the host was launched from. Never so
       # while the block gives nil, as where ps is denied, since nothing is known of the launch then. The block runs
       # only once the launch file asks for logging, so a project that never set it up runs no ps.
       #: (cwd: String?) { () -> Array[String]? } -> bool
-      def unlogged?(cwd:, &ancestry)
-        return false unless @folder.launch_env_keys&.include?(LOGS_EACH_REQUEST)
+      def unlogged?(cwd:, &ancestry) = state(cwd:, &ancestry) == :unlogged
 
-        lines = ancestry.call or return false
-        lines.none? { |line| launched_with_launch_file?(line, cwd) }
+      # What is read of this session's logging: :off while the launch file logs no request, so the block is not run;
+      # :unknown while the block gives nil; else :logged when a process this run descends from was launched with the
+      # launch file, and :unlogged when none was.
+      #: (cwd: String?) { () -> Array[String]? } -> Symbol
+      def state(cwd:, &ancestry)
+        return :off unless logs_requests?
+
+        lines = ancestry.call or return :unknown
+        lines.any? { |line| launched_with_launch_file?(line, cwd) } ? :logged : :unlogged
       end
 
       private

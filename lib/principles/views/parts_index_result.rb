@@ -66,8 +66,13 @@ module Principles
         fill = AnswerInAFile.new(@invocation).correction(principle_id, request_id: correction_id,
                                                                        file: @invocation.answer_file(principle_id,
                                                                                                      "correction"))
+        whole = @invocation.in_project("start-audit", principle_id, options: ["--as", "request"])
         printed.merge("answer_with" => @invocation.submit_answer(correction_id),
-                      "next_action" => "This audit's correction is open: answer it, not the assessment.\n#{fill}")
+                      "next_action" => "This audit's correction is open: answer it, not the assessment.\n#{fill}\n" \
+                                       "If submit-answer refuses that correction with stale_map or undeclared_move, " \
+                                       "as the map changed during this audit, answer the assessment instead, from " \
+                                       "#{whole}, giving each of the correction's findings again in its findings, " \
+                                       "with the same id and problem.")
       end
 
       private

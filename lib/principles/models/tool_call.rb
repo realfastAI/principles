@@ -21,8 +21,8 @@ module Principles
       ANSWERING_EXITS = { "grep" => [1], "rg" => [1], "test" => [1], "diff" => [1],
                           "principles list-member-problems" => [3, 4] }.freeze #: Hash[String, Array[Integer]]
 
-      # What a call waits on when its wait was asked for: a shell sleep or loop, a monitor, a background task or
-      # subagent, or the person's answer (047 R5).
+      # What a call waits on when its wait was asked for: a shell sleep or an until or while loop, a monitor, a
+      # background task or subagent, or the person's answer (047 R5).
       DELIBERATE_WAITS = %w[sleep until while Monitor TaskOutput Agent AskUserQuestion].freeze #: Array[String]
 
       #: String

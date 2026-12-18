@@ -48,7 +48,8 @@ Such a request is not scanned at all, rather than in part, so a member it held i
 `completeness` says how much the scan read: the requests `captured`, those under `unreadable` too, the `leaves`,
 strings, in those it decoded, and `complete`, true only when it read every request through. A full audit's
 `requests` and every `seen_in` count only the requests read through, the captured ones less the unreadable. Read an
-`absent` as proven only while `complete` is true.
+`absent` as proven only while `complete` is true, and only of the requests kept: `requests_gone`, a line after the
+counts in `--short`, says how many were removed from the log, while any was.
 Nothing from a request's text is printed, and `wrote` is empty.
 
 `--short` prints lines instead of JSON, and no `status_meanings`, to read before or in place of the whole result: first the counts by status,

@@ -20,6 +20,16 @@ module Principles
       # What a fix lists in changed_map_entries, in place of a member's id, when it changed the principle's description.
       DESCRIPTION = "description" #: String
 
+      # How a correction declares each change a fix made to the map, which stale_map's repair says.
+      HOW_TO_DECLARE = "If you moved a member to fix a finding, declare it in #{MemberMoves::PLACE}, as " \
+                       "{\"from\": OLD_ID, \"to\": NEW_ID}, and a move that kept its id, as narrowing or widening a " \
+                       "passage, as {\"from\": ID, \"to\": ID}; if a fix changed a member's role, check, name or " \
+                       "reason, list the member's id in that fixed disposition's changed_map_entries; if a fix " \
+                       "changed the principle's description, list `#{DESCRIPTION}` in that fixed disposition's " \
+                       "changed_map_entries. If a fix removed a member with remove-member, list its original id in " \
+                       "that fixed disposition's removed_members. In git, a member you added with add-member needs " \
+                       "no declaration, as long as nothing else changed.".freeze #: String
+
       # The answer's moved_members and each disposition's changed_map_entries and removed_members.
       #: (untyped) -> DeclaredMapChanges
       def self.declared_in(response)
@@ -136,15 +146,8 @@ module Principles
       #: (String, String) -> Error
       def stale_map(principle_id, map_file)
         Error.new("stale_map", "The map of #{principle_id} changed during this audit",
-                  "If you moved a member to fix a finding, declare it in #{MemberMoves::PLACE}, as " \
-                  "{\"from\": OLD_ID, \"to\": NEW_ID}, and a move that kept its id, as narrowing or widening a " \
-                  "passage, as {\"from\": ID, \"to\": ID}; if a fix changed a member's role, check, name or reason, " \
-                  "list the member's id in that fixed disposition's changed_map_entries. If a fix removed a " \
-                  "member with " \
-                  "remove-member, list its original id in that fixed disposition's removed_members. " \
-                  "In git, a member you added with " \
-                  "add-member needs no declaration, as long as nothing else changed.\n" \
-                  "Otherwise, start a fresh audit: #{Error::EXECUTABLE} start-audit #{principle_id}", map_file)
+                  "#{HOW_TO_DECLARE}\n#{MemberMoves.assessment_in_its_place(principle_id)}",
+                  map_file)
       end
     end
   end

@@ -39,19 +39,25 @@ module Principles
       def chosen? = @chosen
 
       # Each window the agent may choose from captured, by its value: since-last-audit, with when that audit was, while
-      # the principle has a completed one, and all; each with the request files it reads, their bytes and the seconds
-      # a scan of them is estimated to take, from the files' details alone.
+      # the principle has a completed one, and all; each with the request files it reads, their bytes, the seconds
+      # a scan of them is estimated to take and, while any is gone, how many of its requests were removed, from the
+      # files' details and the host's index alone.
       #: (CapturedSessions) -> Hash[String, Hash[String, untyped]]
       def offered(captured)
         since = @audited_at
         windows = {} #: Hash[String, Hash[String, untyped]]
-        windows[SINCE_LAST_AUDIT] = { "since" => since.iso8601, **sized(captured.requests_tally(since)) } if since
-        windows.merge(ALL => sized(captured.requests_tally))
+        windows[SINCE_LAST_AUDIT] = { "since" => since.iso8601, **sized(captured, since) } if since
+        windows.merge(ALL => sized(captured, nil))
       end
 
       # Whether it asks for the requests since a last completed audit the principle does not have.
       #: () -> bool
       def without_an_audit? = @since_last_audit && @audited_at.nil?
+
+      # When the requests whose removal it counts were sent after: the last completed audit, or nil, which counts every
+      # one ever removed, where the agent chose to read every request or there is no such audit.
+      #: () -> Time?
+      def counts_removed_after = (@audited_at unless @chosen && !@since_last_audit)
 
       # When the requests it reads were written after: the last completed audit, or nil for every request.
       #: () -> Time?
@@ -59,10 +65,14 @@ module Principles
 
       private
 
-      # The request files tally counts, their bytes, and the whole seconds a scan of them is estimated to take.
-      #: (CapturedSessions::Tally) -> Hash[String, Integer]
-      def sized(tally)
-        { "request_files" => tally.files, "bytes" => tally.bytes, "estimated_seconds" => estimated_seconds(tally) }
+      # The request files captured since time, or every one when nil, their bytes, the whole seconds a scan of them is
+      # estimated to take, and how many are gone, left out while none is.
+      #: (CapturedSessions, Time?) -> Hash[String, Integer]
+      def sized(captured, time)
+        tally = captured.requests_tally(time)
+        removed = captured.removed_requests(time)
+        { "request_files" => tally.files, "bytes" => tally.bytes, "estimated_seconds" => estimated_seconds(tally),
+          **(removed.positive? ? { "removed_requests" => removed } : {}) }
       end
 
       # The whole seconds a read of the request files tally counts is estimated to take.

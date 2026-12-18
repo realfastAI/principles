@@ -62,16 +62,12 @@ module Principles
       #: (String) -> String
       def shown(name) = "#{@shown_as}/#{name}"
 
-      # Every file the host wrote under requests/, but its index, sorted by name.
+      # Every file the host wrote under requests/, but its index, sorted by name; never a link, whose target may be
+      # elsewhere, nor a file deleted while this lists them, as another session's prune may.
       #: () -> Array[CapturedFile]
       def captured_files
-        (Dir.exist?(@path) ? Dir.children(@path).sort : []).filter_map do |name|
-          path = File.join(@path, name)
-          next if name == INDEX || !File.file?(path)
-
-          stat = File.stat(path)
-          CapturedFile.new(name: name, bytes: stat.size, modified_at: stat.mtime.utc)
-        end
+        names = Dir.exist?(@path) ? Dir.children(@path).sort : []
+        (names - [INDEX]).filter_map { |name| captured_file(name) }
       end
 
       # Whether the host wrote a request file here, among only's names when given, reading the file details of each
@@ -90,7 +86,8 @@ module Principles
       end
 
       # Removes one file the host wrote directly under requests/, refusing any other name, an index line's included,
-      # so a line naming a path elsewhere or the index itself cannot reach it.
+      # so a line naming a path elsewhere or the index itself cannot reach it. One already gone is as removed, since
+      # two sessions starting at once may both remove it.
       #: (String) -> void
       def remove_request(name)
         unless name.match?(%r{\A[^/]+\z}) && !%w[. ..].include?(name) && name != INDEX
@@ -98,11 +95,24 @@ module Principles
         end
 
         File.delete(File.join(@path, name))
+      rescue Errno::ENOENT
+        nil
       end
 
       # The requests the host captured here, scanned by jq and rg: those only names, by name, when given.
       #: (?only: Array[String]?) -> LoggedRequestScan
       def scan(only: nil) = LoggedRequestScan.new(@path, only: only)
+
+      private
+
+      # The file name here, or nil for one that is gone or is not a regular file.
+      #: (String) -> CapturedFile?
+      def captured_file(name)
+        stat = File.lstat(File.join(@path, name))
+        CapturedFile.new(name: name, bytes: stat.size, modified_at: stat.mtime.utc) if stat.file?
+      rescue Errno::ENOENT
+        nil
+      end
     end
 
     # The host's index text read as lines, shared by the folder and its stand-in.

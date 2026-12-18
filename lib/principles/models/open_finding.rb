@@ -165,19 +165,18 @@ module Principles
           "days_open" => ((now - first_raised_time) / 86_400).floor, **present("waits_on", @finding.waits_on) }
       end
 
-      # The finding as list-open-findings --lines gives it: as waited_at does, with its next move when it has one.
+      # The finding as list-open-findings --lines gives it: as waited_at does, with why it was left open and its next
+      # move when it has one.
       #: (Time) -> Hash[String, untyped]
-      def moving_at(now) = { **waited_at(now), **present("next_move", next_move) }
+      def moving_at(now)
+        { **waited_at(now), **present("reason", @finding.reason), **present("next_move", next_move) }
+      end
 
       # The move that closes it now, when it is deferred and waits on no one named: adding the check its audit said it
-      # lacks, when it named one, or else fixing its members. Nil for one accepted or waiting on someone named.
-      #: () -> Hash[String, untyped]?
-      def next_move
-        return unless waiting_on_no_one_named?
-
-        check = @finding.check_to_add
-        check ? { "check_to_add" => check } : { "fix" => @finding.member_ids }
-      end
+      # lacks. Nil when its audit named none, since only its reason says what it is held for, and for one
+      # accepted or waiting on someone named.
+      #: () -> String?
+      def next_move = (@finding.check_to_add if waiting_on_no_one_named?)
 
       # Whether it records no waits_on, so the session-start line can count those whose line it cannot show.
       #: () -> bool

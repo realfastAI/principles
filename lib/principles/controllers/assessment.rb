@@ -8,6 +8,7 @@ require_relative "../models/audit"
 require_relative "../models/carried_unless_judged"
 require_relative "../models/request_id"
 require_relative "../models/unchecked_members"
+require_relative "../models/undecided_findings"
 require_relative "../models/uncommitted_files"
 require_relative "audit_completion"
 require_relative "full_audit_request"
@@ -61,14 +62,24 @@ module Principles
       # decisions on the prior findings, once checked, say.
       # @override
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
-      def pointers_dropped(submitted)
-        response = submitted.response
-        decided = submitted.prior_findings.decided(response["prior_finding_decisions"], response.fetch("findings", []),
-                                                   records: @audit_records) { |locator| snapshot(locator) }
-        decided.changed.fetch("pointers_dropped")
+      def pointers_dropped(submitted) = decided(submitted).changed.fetch("pointers_dropped")
+
+      # The id of each prior finding its request listed that the answer's decisions, once checked, do not keep.
+      # @override
+      #: (Models::SubmittedAnswer) -> Array[String]
+      def prior_findings_not_kept(submitted)
+        submitted.prior_findings.listed.map { it.fetch("finding_id") } - decided(submitted).kept_ids
       end
 
       private
+
+      # What the answer decided about each prior finding its request listed, once checked.
+      #: (Models::SubmittedAnswer) -> Models::DecidedPriorFindings
+      def decided(submitted)
+        response = submitted.response
+        submitted.prior_findings.decided(response["prior_finding_decisions"], response.fetch("findings", []),
+                                         records: @audit_records) { |locator| snapshot(locator) }
+      end
 
       # The prior findings the request request_id names listed, printed with basis, refused unless audit, the map and
       # members as they are now, still gives that request; a refusal names how the map changed since basis's commit,
@@ -116,12 +127,13 @@ module Principles
         correction(audit.assessed_start(basis.base, assessed, grounds(audit)), audit, findings, decided, basis)
       end
 
-      # Completes an audit with no findings. Otherwise asks the agent to correct them. Each is refused once the last
-      # completed record changed after the assessment's request was printed, the completion unless it writes
-      # nothing.
+      # Completes an audit with no findings. Otherwise asks the agent to correct them. Both are refused while they leave
+      # out a finding the open audit they replace has not decided yet. Each is refused once the last completed record
+      # changed after the assessment's request was printed, the completion unless it writes nothing.
       #: (Models::AuditStart, Models::Audit, Array[untyped], Models::DecidedPriorFindings, Models::AssessmentBasis)
       #|  -> [untyped, Array[Models::AuditRecord]]
       def correction(start, audit, findings, decided, assessed)
+        Models::UndecidedFindings.of(@audit_records.find(audit.id)).refuse_left_out(findings)
         if findings.empty?
           return handed(AuditCompletion, replacing: assessed.printed_after).completed(start, audit, [], [], decided)
         end

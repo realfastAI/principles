@@ -29,6 +29,13 @@ module Principles
         nil
       end
 
+      # Whether it was sent after time; never so for none.
+      #: (Time) -> bool
+      def after?(time)
+        sent = utc
+        !sent.nil? && sent > time.utc.iso8601(3)
+      end
+
       # Earlier first, and none after every time.
       #: (RequestTime) -> Integer
       def <=>(other) = sort_key <=> other.sort_key

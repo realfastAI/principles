@@ -6,6 +6,9 @@ It empties the `env` of `.principles/request-logging/settings.json`, the launch 
 It deletes no logged request: those already captured stay in the folder, which git ignores. A host already running keeps
 capturing until it is relaunched, which `next_action` says.
 
+It also takes off the size limit of this project's log, removing `.principles/request-logging/size-cap.json`, which it
+lists under `removed`, so no request is removed while none replaces it.
+
 Before writing, it refuses with `request_logging_unguarded` while the folder exists without its `.gitignore`, and
 with `request_logging_not_ignored` while git does not ignore every file there.
 

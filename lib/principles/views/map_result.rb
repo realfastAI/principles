@@ -42,20 +42,20 @@ module Principles
         question(principle, CREATED, add_member_command(principle.id))
       end
 
-      # Removal changes an entry rather than writing a file; an untracked deleted map needs no git commit.
-      #: (String, file: String) -> Hash[String, untyped]
-      def removed(id, file:)
-        commit = @in_git ? "If this map was tracked, commit its removal.\n" : ""
-        { "status" => "removed", "principle_id" => id, "wrote" => [], "removed" => [file],
-          "next_action" => "This map is inactive in routine reports. Any retained findings remain unresolved.\n" \
-                           "Inspect a readable retained record, if one exists: " \
-                           "#{@invocation.in_project("show-audit", id)}\n" \
-                           "#{commit}Inspect the remaining maps: #{@invocation.in_project("list-principles")}" }
-      end
+      # correcting says whether the principle's audit has a correction open, which began from the description before
+      # this change, so it says how a fix declares it, or what follows if none does, and prints that correction next.
+      #: (PrintedPrinciple, ?correcting: bool) -> Hash[String, untyped]
+      def description_changed(principle, correcting: false)
+        id = principle.id
+        done = "Changed the description of #{id}."
+        return question(principle, done, start_audit(id)) unless correcting
 
-      #: (PrintedPrinciple) -> Hash[String, untyped]
-      def description_changed(principle)
-        question(principle, "Changed the description of #{principle.id}.", start_audit(principle.id))
+        question(principle, "#{done} Its audit's correction is open and began from the description before this " \
+                            "change: if this change fixes one of its findings, list `description` in that fixed " \
+                            "disposition's changed_map_entries. If it fixes none, the correction will be refused " \
+                            "with stale_map; then answer the assessment in its place from " \
+                            "#{@invocation.in_project("start-audit", id, options: ["--as", "request"])}.",
+                 @invocation.in_project("show-open-correction", id))
       end
 
       # What this tool recorded of when the work is in hand, and what a full audit lists against it, as
@@ -132,8 +132,9 @@ module Principles
           .merge("check_hidden_characters" => hidden)
       end
 
-      # change-member-role, change-member-check and remove-member-check: done says what changed. This tool cannot
-      # tell in git whether a full audit's correction is open, so the next step names both cases, and
+      # change-member-role, change-member-check and remove-member-check: done says what changed. These do not
+      # yet check whether a full audit's correction is open, as change-description does, so the next step names
+      # both cases, and
       # the other case by what the agent holds: a correction request (one user on 8e5b3f9), which already
       # prints its submit-answer command with its request id, so this does not repeat it.
       # shown is what it prints of the map, as question takes it.

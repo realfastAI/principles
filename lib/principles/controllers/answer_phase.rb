@@ -36,6 +36,11 @@ module Principles
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
       def pointers_dropped(_submitted) = []
 
+      # The id of each prior finding the answer does not keep open under that id: resolved, withdrawn or raised again
+      # as a new finding, which only a full audit's assessment decides.
+      #: (Models::SubmittedAnswer) -> Array[String]
+      def prior_findings_not_kept(_submitted) = []
+
       # Each finding the record changes leave deferred with recorded_at null, which only a correction disposes of.
       #: (Array[Models::AuditRecord]) -> Array[String]
       def deferred_written_up_nowhere(_changes) = []

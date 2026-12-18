@@ -32,7 +32,8 @@ module Principles
       # list-open-findings --lines: each finding on a line, its principle, id, whom it waits on and the whole days it
       # has been open, so the agent can see which to raise, and how long each has waited, without a script over the
       # list. Free text is escaped, and its line breaks read as spaces, so each finding stays on its
-      # own line. findings holds each one's principle, finding_id, action, days_open and any waits_on.
+      # own line. findings holds each one's principle, finding_id, action, days_open and any waits_on, reason and
+      # next_move.
       #: (Array[Hash[String, untyped]]) -> Lines
       def lines(findings)
         text = findings.map { |finding| "#{line(finding)}\n" }.join
@@ -58,25 +59,22 @@ module Principles
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def with_move(finding)
         move = finding["next_move"] or return finding
-        finding.merge("next_move" => worded(move) { it })
+        finding.merge("next_move" => worded(move))
       end
 
-      # finding's next move on one line, or else what it waits on, or that it is accepted.
+      # finding's next move on one line, or else why it was deferred when it waits on no one named, as its record gives
+      # it, or else what it waits on, or that it is accepted.
       #: (Hash[String, untyped]) -> String
       def move_or_wait(finding)
-        move = finding["next_move"]
-        move ? worded(move) { one_line(it) } : waited_on(finding)
+        move = finding["next_move"] and return worded(one_line(move))
+
+        reason = finding["reason"] if finding["action"] == "deferred" && !finding["waits_on"]
+        reason ? "deferred: #{one_line(reason)}" : waited_on(finding)
       end
 
-      # A next move as the agent reads it: the check to add, or the members to fix, which the principle's next audit
-      # verifies; text gives each value as it is printed.
-      #: (Hash[String, untyped]) { (String) -> String } -> String
-      def worded(move, &text)
-        check = move["check_to_add"]
-        return "add the check: #{text.call(check)}" if check
-
-        "fix it now in #{move.fetch("fix").map(&text).join(", ")}; its next audit verifies the fix"
-      end
+      # A next move as the agent reads it: the check to add.
+      #: (String) -> String
+      def worded(check) = "add the check: #{check}"
 
       #: (Hash[String, untyped]) -> String
       def days_open(finding)

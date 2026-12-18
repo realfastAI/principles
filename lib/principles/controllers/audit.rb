@@ -10,6 +10,7 @@ require_relative "../views/open_findings_line"
 require_relative "acknowledgement"
 require_relative "acknowledgements"
 require_relative "full_audit_request"
+require_relative "open_correction"
 require_relative "open_finding_decisions"
 
 module Principles
@@ -79,20 +80,27 @@ module Principles
           next full.instruction(options["instruction"]) if options["instruction"]
           next full_part(full, options) if options["part"]
 
-          in_form(full, options["as"])
+          in_form(full, options["as"], id)
         end
       end
 
-      # The full audit's request in the form --as names, or its index when none is named: with read-to-judge, the index
-      # and every part the agent judges from.
-      #: (FullAuditRequest, String?) -> Hash[String, untyped]
-      def in_form(full, form)
+      # The full audit's request of principle id in the form --as names, or its index when none is named: with
+      # read-to-judge, the index and every part the agent judges from; with template, the answer to fill, which while
+      # the audit's correction is open is that correction's, as the index's next step gives.
+      #: (FullAuditRequest, String?, String) -> Hash[String, untyped]
+      def in_form(full, form, id)
         case form
-        when "template" then full.to_fill
+        when "template" then answer_to_fill(full, id)
         when "request" then full.printed
         when "read-to-judge" then full.read_to_judge
         else full.part([Views::ContextParts::INDEX])
         end
+      end
+
+      # The answer to fill for principle id's full audit: its correction's while that is open, else the assessment's.
+      #: (FullAuditRequest, String) -> Hash[String, untyped]
+      def answer_to_fill(full, id)
+        @audit_records.find(id)&.correction ? handed(OpenCorrection).correction_to_fill(id) : full.to_fill
       end
 
       # The part of the request --part names, or beside --as template the member's slot of the answer it names.

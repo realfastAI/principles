@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "../error"
+require_relative "member_moves"
 require_relative "principle"
 
 module Principles
@@ -32,7 +33,7 @@ module Principles
       def empty? = @ids.empty?
 
       # map with each claimed member's role, check, name and reason as current holds them, refused for a member current
-      # lacks, or one whose fields are as they were in map.
+      # or map lacks, or one whose fields are as they were in map.
       #: (Principle, Principle) -> Principle
       def replayed_onto(map, current) = @ids.reduce(map) { |each, id| claimed_entry(each, current, id) }
 
@@ -46,17 +47,38 @@ module Principles
       # they were at the base commit.
       #: (Principle, Principle, String) -> Principle
       def claimed_entry(map, current, id)
-        unless current.members.taken?(id)
-          raise Error.new("unknown_member", "#{id} is not a member of #{current.id}",
-                          "Name in changed_map_entries an id that this command lists: " \
-                          "#{Error::EXECUTABLE} show-principle #{current.id}")
-        end
-        return replayed(map, id, current.member(id)) unless as_at_base?(map, current, id)
+        raise not_a_member(id, current.id) unless current.members.taken?(id)
+        raise not_there_at_base(id, current.id) unless map.members.taken?(id)
+        raise unchanged(id) if as_at_base?(map, current, id)
 
-        raise Error.new("claimed_change_missing", "#{id}'s role, check, name and reason did not change during this " \
-                                                  "audit",
-                        "The role, check, name and reason of #{id} are as they were at the base commit; remove it " \
-                        "from changed_map_entries.")
+        replayed(map, id, current.member(id))
+      end
+
+      # The refusal of a claim on an id no member has now.
+      #: (String, String) -> Error
+      def not_a_member(id, principle_id)
+        Error.new("unknown_member", "#{id} is not a member of #{principle_id}",
+                  "Name in changed_map_entries an id that this command lists: " \
+                  "#{Error::EXECUTABLE} show-principle #{principle_id}")
+      end
+
+      # The refusal of a claim on a member the map lacked when the audit began: one added since, which changed_members
+      # takes, or one moved there undeclared, which this tool cannot tell apart.
+      #: (String, String) -> Error
+      def not_there_at_base(id, principle_id)
+        Error.new("claimed_change_missing", "#{id} was not in the map of #{principle_id} when this audit began, so " \
+                                            "it has no entry there to have changed",
+                  "If you added it during this audit, list it in that disposition's changed_members instead of its " \
+                  "changed_map_entries. If you moved it there from another id, declare the move in " \
+                  "#{MemberMoves::PLACE}.")
+      end
+
+      # The refusal of a claim on a member whose entry is as it was.
+      #: (String) -> Error
+      def unchanged(id)
+        Error.new("claimed_change_missing", "#{id}'s role, check, name and reason did not change during this audit",
+                  "The role, check, name and reason of #{id} are as they were at the base commit; remove it from " \
+                  "changed_map_entries.")
       end
 
       # The map with the member's role, name, reason and check changed to now's, as change-member-role, -name,
