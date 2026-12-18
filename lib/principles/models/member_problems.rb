@@ -283,6 +283,11 @@ module Principles
       #: () -> bool
       def judged_outside_history? = @baselines.only_outside_history?(changed_members, @now)
 
+      # Whether no changed member may be acknowledged, and history lacking the commit each was last judged at is why, as
+      # in a shallow clone, so the session-start line asks only for the audit offered for them.
+      #: () -> bool
+      def only_an_audit_judges_changes_here? = acknowledgeable_member_ids.empty? && judged_outside_history?
+
       # How many members found in their files were compared with each baseline, audit or mapping_commit, or had
       # none (no_baseline), so an unchanged member compared only with the commit that mapped it is not read as
       # unchanged since an audit.

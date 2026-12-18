@@ -52,6 +52,20 @@ reads the same window as the rows, so their number equals the row's count when b
 that came only once, which no row shows, is listed too. A shape that nothing made in the window, or one mistyped,
 lists none. `--short` leaves `--calls` out.
 
+To read a release's bet on refusals, give `--refusals-per-audit` in place of `--calls`. Its `refusals` lists every
+`principles` refusal in the window, whatever its code and however often it came, the oldest first, each as `--calls`
+names a call, then `code CODE`; `refusal_count` says how many. `audits_completed` counts the audits that completed in
+the window, by the time each record says, read from every version of each audit record git holds, so an audit counts
+once however many commits kept its record, and an acknowledgement or an audit left open counts none; a principle whose
+record is gone now is not read. `refusals_per_audit` divides the two, or says `not known` under 5 audits, too few for a
+ratio to mean much. Not every refusal is at an audit command, and one may be a command working as it should: judge
+which count toward the bet.
+
+A bet is read from a release's tag, not from now, so give `--since TIME` with `--refusals-per-audit` to start the window
+there, as an ISO 8601 time with its zone, such as `git log -1 --format=%%cI v0.1.11` prints; `window` then says
+`since` and the time in UTC. The window always ends now: to read a span that ended earlier, subtract a run starting at
+its end. Without `--refusals-per-audit`, `--since` is refused, since the rows and `--calls` read the last 7 days.
+
 With `--short` it prints, for a session start, one line saying how many kinds of cost recurred and how often the
 largest did, the command that lists them, and the question, with `(reading stopped early)` when the 5 seconds left
 something unread; nothing until your person has said yes, or when none recurred in what it read.

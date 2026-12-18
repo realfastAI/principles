@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "recurring_cost"
+require_relative "tool_result"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -25,6 +26,14 @@ module Principles
       # Each call counted under shape, whether or not it recurred, the oldest first.
       #: (String) -> Array[RecurringCost::Call]
       def calls_of(shape) = @costs[shape]&.calls&.sort_by(&:at) || []
+
+      # Each principles refusal counted, whether or not its code recurred, with its code, the oldest first.
+      #: () -> Array[[String, RecurringCost::Call]]
+      def refusals
+        refused = @costs.values.select { it.shape.start_with?(ToolResult::REFUSED) }
+        refused.flat_map { |cost| cost.calls.map { [cost.shape.delete_prefix(ToolResult::REFUSED), it] } }
+               .sort_by { it.last.at }
+      end
 
       # Each cost that recurred, the most often first.
       #: () -> Array[RecurringCost]

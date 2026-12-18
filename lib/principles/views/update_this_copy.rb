@@ -17,10 +17,10 @@ module Principles
       # Whom the text asks.
       USER = "the user"
 
-      # Where the line is run, and how the person comes back to this conversation, not to another session's in the same
-      # folder, the latest of which claude --continue would open.
+      # Where the line is run, and what then loads the updated copy: Claude Code's /reload-plugins moves the plugin's
+      # hooks and commands to it and keeps the conversation, where a restart would end the session's work in hand.
       TERMINAL = "a terminal in this session's folder"
-      RESTART = "restart with `claude --resume`, choosing this session"
+      RELOAD = "type `/reload-plugins` in this session"
 
       # What updates a gem, and what the next run of a copy that needs no restart is.
       GEM_UPDATE = "gem update principles"
@@ -60,6 +60,13 @@ module Principles
           "update it, this says how:\n#{command}"
       end
 
+      # The line saying the plugin was updated while this copy ran, which a reload loads; nil unless it was.
+      #: () -> String?
+      def newer_installed
+        "The plugin is updated to #{@updated_to}, but this session runs #{@version}: ask #{USER} to #{RELOAD}." if
+          @state == "updated"
+      end
+
       # The same without naming files, beside some already said to wait on an upgrade.
       #: (FilesTooNew) -> String
       def steps(files) = "This copy of principles is #{@version}#{files.needed}. #{how(USER, if_none(files))}"
@@ -92,7 +99,7 @@ module Principles
       def how(user, if_none)
         case @state
         when "installed" then installed(user, if_none)
-        when "updated" then "The principles plugin is already updated to #{@updated_to}: ask #{user} to #{RESTART}."
+        when "updated" then "The principles plugin is already updated to #{@updated_to}: ask #{user} to #{RELOAD}."
         when "gem" then gem(user, if_none)
         when "checkout"
           "Ask #{user} whether to #{MOVE_THE_CHECKOUT} Once it is updated, run the command again."
@@ -101,11 +108,10 @@ module Principles
       end
 
       # A project's install is the one updated only from inside that project: from elsewhere the host updates the first
-      # project it recorded, and says it worked. That folder's sessions are also the ones
-      # --resume lists first.
+      # project it recorded, and says it worked.
       #: (String, String) -> String
       def installed(user, if_none)
-        "Ask #{user} to run the line below in #{TERMINAL}, then #{RESTART}.#{if_none}\n#{update(@install || TO_FILL)}"
+        "Ask #{user} to run the line below in #{TERMINAL}, then #{RELOAD}.#{if_none}\n#{update(@install || TO_FILL)}"
       end
 
       # A gem's next run is the new copy, so nothing restarts.
@@ -117,7 +123,7 @@ module Principles
       #: (String) -> String
       def unknown(user)
         "No install record names this copy, so first fill in the line below from what `claude plugin list` shows " \
-          "for principles. Then ask #{user} to run it in #{TERMINAL}, and #{RESTART}.\n#{update(TO_FILL)}"
+          "for principles. Then ask #{user} to run it in #{TERMINAL}, and #{RELOAD}.\n#{update(TO_FILL)}"
       end
 
       #: ({ name: String, marketplace: String, scope: String }) -> String

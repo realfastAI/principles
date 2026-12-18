@@ -13,6 +13,21 @@ The agent's mechanics are the means, never the lead: do not open with "An agent 
 
 ## Unreleased
 
+## [0.1.12] - 2026-12-18
+
+### Added
+
+- **Your agent learns when your `principles` plugin was updated while the session ran, and asks you to type `/reload-plugins` to load it.** Until now the session kept the old copy and nothing said so. The session-start hook now prints one line naming both versions, and `principles list-member-problems --short` says it once. Here, with 0.1.13 recorded as installed and 0.1.12 running, the hook printed the 130-byte line at a start and at a compaction; with only 0.1.12 installed, nothing of it. That it stops once you reload is not yet seen. It reads only Claude Code's own record of installed plugins and checks no network, so a release your marketplace has not yet downloaded shows nothing; a copy older than 0.1.12 cannot tell you, so you reach this one by one reload by hand; and a newer copy from another marketplace or another project's scope is not found, held by tests only. Claude Code's documentation says the reload moves the plugin's hooks to the new copy, which no one has yet seen in a session. Neither line has been used in this project's work, which runs `principles` from source, or by a user before this release: you meet it first when a release after this one lands. Not checked inside the command sandbox or in a linked worktree.
+- **Whoever reads a release's bet gets refusals per audit from one command.** `principles list-recurring-costs --refusals-per-audit` counts the `principles` refusals in the window, counts the audits completed there from the audit records' history, and divides the two, or says "not known" under 5 audits. `--since` takes a time such as `2026-12-18T14:40:00+05:30` to start the window at a tag, and refuses a word such as `yesterday`, naming the form it takes. Here, over the last 7 days, it gave 10 refusals in 55 audits in about 3 s, the same as a count by hand; read since 0.1.11's tag it said "not known", which set when that release's bet is read. You judge which refusals count toward a bet. Not yet run by a user outside this project.
+
+### Changed
+
+- **Every update step `principles` prints for its plugin now ends by asking for `/reload-plugins`, not a restart with `claude --resume`,** which ended the session's work in hand. Held by specs: no update step was printed in this project's work, and no other user has met files too new for their copy.
+
+### Fixed
+
+- **In a shallow clone, the session-start line no longer asks your agent for an acknowledgement the clone refuses.** In a `git clone --depth 1`, where the commit each changed member was last judged at is missing, the line now asks only to audit again, and the `list-member-problems` command it names offers only the full audit. Here, in a depth-1 clone of this project with one mapped line reworded and committed, the line asked "to audit it again", and the full audit it led to exited 0; a full clone still offered the acknowledgement. A user ran the same on their own project, a depth-1 clone and a full clone of 5,581 commits: the shallow line asked only to audit again, both audits it led to exited 0, and nothing was refused. The full audit it leads to prints 38 to 60 KB for your agent to read. Not checked inside the command sandbox or in a linked worktree.
+
 ## [0.1.11] - 2026-12-18
 
 ### Fixed

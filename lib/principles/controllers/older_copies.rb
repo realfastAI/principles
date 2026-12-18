@@ -94,18 +94,20 @@ module Principles
         end
       end
 
+      # The line saying the plugin was updated while the copy running ran, which a reload loads; nil unless it was.
+      #: () -> String?
+      def newer_installed = update_this_copy.newer_installed
+
       # As a session starts, what the copy running is too old for of newer_maps and the records of ids, then how to
-      # update it, once for both, or the command that says how where the conversation goes on from one already told;
-      # nothing where a later copy wrote none. Under Pi, the line for each record, since the refusal of those maps is
-      # printed apart.
+      # update it, once for both, or the command that says how where the conversation goes on from one already told.
+      # Where a later copy wrote none, the line saying the plugin was updated while this copy ran, or nothing. Under Pi,
+      # the line for each record, since the refusal of those maps is printed apart.
       #: (Models::NewerMaps, Array[String], told: String?) -> Array[String]
       def at_session_start(newer_maps, ids, told:)
         waiting = all_waiting_on_an_upgrade(ids)
         return waiting.lines if under_pi?
 
-        maps = newer_maps.refusal&.then { files(it.undone) }
-        too_new = [maps, waiting.too_new].compact.reduce(:and)
-        return [] unless too_new
+        too_new = too_new_of(newer_maps, waiting) or return [newer_installed].compact
 
         [told ? update_this_copy.still(too_new, told) : update_this_copy.at_session_start(too_new)]
       end
@@ -115,6 +117,14 @@ module Principles
       # Whether the copy running is the Pi extension's, which no record of an install names.
       #: () -> bool
       def under_pi? = @tool.runs_from.reports_run_by_pi_extension?
+
+      # What the copy running is too old for of newer_maps and the records waiting, as one; nil where a later copy wrote
+      # none.
+      #: (Models::NewerMaps, Views::RecordsWaitingOnAnUpgrade) -> Views::FilesTooNew?
+      def too_new_of(newer_maps, waiting)
+        maps = newer_maps.refusal&.then { files(it.undone) }
+        [maps, waiting.too_new].compact.reduce(:and)
+      end
 
       #: (OutdatedCopyError::Undone) -> Views::FilesTooNew
       def files(undone) = Views::FilesTooNew.new(undone.deed, several: undone.several, release: undone.release)

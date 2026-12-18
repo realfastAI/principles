@@ -34,11 +34,18 @@ module Principles
       def session_start_lines(problems, source)
         printing = invocation.without_project
         report, = member_problems(problems, waiting(nil), printing)
-        lines = Views::ProblemLines.new(printing).session_start_lines(changed: problems.assessed_changes)
+        lines = changed_lines(Views::ProblemLines.new(printing), problems)
         lines + not_checked_lines(problems, report, printing, source)
       end
 
       private
+
+      # The session-start lines, through view, on each principle of problems with changed audited members, asking only
+      # for the audit where this history refuses their acknowledgement.
+      #: (Views::ProblemLines, Models::ProblemReport) -> Array[String]
+      def changed_lines(view, problems)
+        view.session_start_lines(changed: problems.assessed_changes, audit_only: problems.only_an_audit_judges)
+      end
 
       # The session-start lines on members this check cannot judge yet, after those counting the changed ones: what
       # gives members with no baseline one, then, worded for the session's source, the line asking for one subagent, or
@@ -68,7 +75,8 @@ module Principles
       end
 
       # list-member-problems --short's lines for map id, or every map, and the exit status they end with; with
-      # --session-start, a count and command per principle in place of the rows.
+      # --session-start, a count and command per principle in place of the rows. Without it, the line saying the plugin
+      # was updated while the copy running ran comes last, since a session that never restarts hears it only here.
       # session_start is the source --session-start names, or nil without it. named says whether the run was given
       # --project, which its commands then name; else its stderr names the project once and they leave it
       # out.
@@ -81,9 +89,10 @@ module Principles
                                    assessed_change: problems.assessed_change?,
                                    never_assessed: problems.never_assessed, next_action:)
         commit_first = next_action.commit_first
-        return view.at_session_start(lines, changed: problems.assessed_changes, commit_first:) if session_start
+        return view.at_session_start(lines, changed: changed_lines(view, problems), commit_first:) if session_start
 
-        view.for_an_agent(lines, report, acknowledging: next_action.acknowledges?, commit_first:)
+        view.for_an_agent(lines, report, acknowledging: next_action.acknowledges?, commit_first:,
+                                         last: older_copies.newer_installed)
       end
 
       # list-member-problems' JSON result for map id, or every map, without the files it wrote.

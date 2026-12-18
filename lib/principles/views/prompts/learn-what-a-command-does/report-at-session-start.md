@@ -31,7 +31,10 @@ run or cannot see them, as in a sandbox, and nothing while the user's own settin
 Last, where a later release of principles wrote maps or audit records here, one line counts those this copy is too old
 for and says how to update it, ending with the line for the user to paste; none of their members is counted above. At
 resume and compact it says only that the copy is still too old, and the command that says how to update. Under the Pi
-extension each such record has a line of its own, and such a map is reported as a refusal.
+extension each such record has a line of its own, and such a map is reported as a refusal. Where none is too new but
+Claude Code's record of installed plugins holds a newer version of the running plugin, as an update while the session
+ran leaves it, one line names both versions and asks you to have the user type `/reload-plugins`, which loads it and
+keeps the conversation; it comes back at each start and compaction until they do.
 
 It also keeps this project's request log to the size limit `turn-on-request-logging` set. Once the report is made, while
 logging is on here and the log takes more than its limit, it deletes the oldest request and response files directly

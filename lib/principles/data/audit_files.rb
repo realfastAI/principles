@@ -64,6 +64,10 @@ module Principles
                         "Repair this audit record or restore it from version control.", relative(id))
       end
 
+      # The id of each record in the folder, sorted.
+      #: () -> Array[String]
+      def ids = @directory.ids
+
       #: (String, Hash[String, untyped]) -> void
       def write(id, record)
         @directory.write(id, "#{JSON.pretty_generate(record)}\n")

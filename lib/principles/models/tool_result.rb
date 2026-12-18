@@ -39,6 +39,9 @@ module Principles
       # A line printing a principles refusal, as Error and FailureRefusal write it: its status, then its code.
       PRINCIPLES_REFUSAL = /^\{"status":"(?:refused|usage_error)","code":"([a-z_]+)"/ #: Regexp
 
+      # What the shape of a principles refusal opens with, its code following.
+      REFUSED = "principles refused, code " #: String
+
       #: String
       attr_reader :call_id
       #: Time
@@ -87,7 +90,7 @@ module Principles
       #: (ToolCall) -> String?
       def cost(call)
         code = @text[PRINCIPLES_REFUSAL, 1] if @error && call.principles?
-        return "principles refused, code #{code}" if code
+        return "#{REFUSED}#{code}" if code
 
         error = error_class(call)
         "tool error, #{error}" if error

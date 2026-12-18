@@ -11,6 +11,7 @@ require_relative "show_answer_check_options"
 require_relative "turn_on_request_logging_options"
 require_relative "show_members_in_logged_requests_options"
 require_relative "list_principles_options"
+require_relative "list_recurring_costs_options"
 require_relative "show_principle_options"
 require_relative "start_audit_options"
 require_relative "logged_requests_window_options"
@@ -168,7 +169,8 @@ module Principles
 
     # Options checked together, each set owning what is wrong with it as given: --session-start, the
     # after-commit hook's pair on the command it runs, the audit start-audit begins, the one member show-principle
-    # prints, the forms list-open-findings, show-members-in-logged-requests and list-principles print and what
+    # prints, the forms list-open-findings, show-members-in-logged-requests and list-principles print, the window
+    # list-recurring-costs --refusals-per-audit reads, and what
     # submit-answer does to a record's format, and the form show-answer-check prints; the first fault is refused.
     #: (String) -> void
     def check_combined_options(name)
@@ -180,14 +182,18 @@ module Principles
     #: (String) -> Array[untyped]
     def option_sets(name)
       hook = for_command(AfterCommitHookOptions, name)
-      principles = for_command(ListPrinciplesOptions, name)
-      principle = for_command(ShowPrincipleOptions, name)
       start_audit = StartAuditOptions.new(@options, several_ids: several_ids?(name))
       [SessionStartOptions.new(@options), hook, start_audit, LoggedRequestsWindowOptions.new(@options),
        ListOpenFindingsOptions.new(@options, finding_id: positionals.bindings["finding_id"]),
        ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options),
        ShowAnswerCheckOptions.new(@options),
-       TurnOnRequestLoggingOptions.new(@options), principles, principle].compact
+       TurnOnRequestLoggingOptions.new(@options), *one_command_sets(name)].compact
+    end
+
+    # The sets of options that belong to one command each, checked last, built only for command name.
+    #: (String) -> Array[untyped]
+    def one_command_sets(name)
+      [ListPrinciplesOptions, ShowPrincipleOptions, ListRecurringCostsOptions].filter_map { for_command(it, name) }
     end
 
     # The options options_class checks, built only when name is the one command they belong to.

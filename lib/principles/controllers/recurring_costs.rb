@@ -1,7 +1,10 @@
 # typed: strict
 # frozen_string_literal: true
 
+require "time"
+
 require_relative "command"
+require_relative "../models/refusals_per_audit"
 require_relative "../views/recurring_costs_result"
 
 module Principles
@@ -18,7 +21,10 @@ module Principles
           unknown(command) unless command == "list-recurring-costs"
           next pointer if options["short"]
 
-          counted = @project.transcript_reading.recurring_costs.counted(now: Time.now)
+          since = (Time.iso8601(options["since"]) if options["since"])
+          counted = count(since:)
+          next refusals(counted, since) if options["refusals_per_audit"]
+
           shape = options["calls"]
           shape ? calls(counted, shape) : listed(counted)
         end
@@ -32,17 +38,33 @@ module Principles
         reading = @project.transcript_reading
         return Views::Lines.new(stdout: "", stderr: "", status: 0) unless reading.on?
 
-        counted = reading.recurring_costs.counted(now: Time.now)
+        counted = count
         Views::RecurringCostsResult.new.pointer(days: counted.days, counts: counted.rows.map(&:count),
                                                 stopped_early: counted.unread.any?,
                                                 listing: invocation.without_project.in_project("list-recurring-costs"))
       end
 
+      # The costs the project's transcripts show in the window, read now, starting at since when the agent gave it.
+      #: (?since: Time?) -> Models::RecurringCosts::Counted
+      def count(since: nil) = @project.transcript_reading.recurring_costs.counted(now: Time.now, since:)
+
       # The calls counted under one shape, handed to the view as plain values.
       #: (Models::RecurringCosts::Counted, String) -> Hash[String, untyped]
       def calls(counted, shape)
-        calls = counted.calls_of(shape).map { [it.at, it.origin.subagent, it.origin.session, it.program] }
+        calls = counted.calls_of(shape).map { made(it) }
         Views::RecurringCostsResult.new.calls(window: window(counted), shape:, calls:)
+      end
+
+      # Every principles refusal the window held, handed to the view as plain values.
+      # since is the start the agent gave, if any, which the window names.
+      #: (Models::RecurringCosts::Counted, Time?) -> Hash[String, untyped]
+      def refusals(counted, since)
+        refusals = counted.refusals.map { |code, call| [*made(call), code] }
+        per_audit = Models::RefusalsPerAudit.new(refusals: refusals.size,
+                                                 audits: @project.audit_records.completed_since(counted.since))
+        Views::RecurringCostsResult.new.refusals(window: window(counted, since:), refusals:, audits: per_audit.audits,
+                                                 per_audit: per_audit.ratio,
+                                                 known_from: Models::RefusalsPerAudit::KNOWN_FROM)
       end
 
       # What the window held, handed to the view as plain values.
@@ -52,10 +74,14 @@ module Principles
         Views::RecurringCostsResult.new.listed(window: window(counted), rows:)
       end
 
+      # A call as the view names it: its time, whether a subagent made it, its session and its program.
+      #: (Models::RecurringCost::Call) -> [Time, bool, String, String?]
+      def made(call) = [call.at, call.origin.subagent, call.origin.session, call.program]
+
       # What the window held, as the view states it.
-      #: (Models::RecurringCosts::Counted) -> Views::RecurringCostsResult::Window
-      def window(counted)
-        Views::RecurringCostsResult::Window.new(days: counted.days, transcripts: counted.transcripts,
+      #: (Models::RecurringCosts::Counted, ?since: Time?) -> Views::RecurringCostsResult::Window
+      def window(counted, since: nil)
+        Views::RecurringCostsResult::Window.new(days: counted.days, since:, transcripts: counted.transcripts,
                                                 tool_calls: [counted.tool_calls, counted.subagent_calls],
                                                 unread: counted.unread)
       end

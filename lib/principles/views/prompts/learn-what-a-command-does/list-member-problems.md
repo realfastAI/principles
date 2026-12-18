@@ -55,7 +55,7 @@ is still a refusal to read. A usage error exits 2. When it does not refuse, stdo
 rows: a line on each row's last field, then commands naming `--project` if given it, else run in the project it names
 once. It also says when there are no maps, or members with no baseline. With nothing to say, stdout is empty and stderr
 says `Nothing changed (N members).` A changed member stays listed until an audit takes it in: a notice, not a gate on
-commits.
+commits. Last, where a newer copy of the plugin is installed, a line asks for `/reload-plugins`, moving no exit status.
 For a post-commit hook, run: %{executable} list-member-problems --short || true
 A heartbeat can compare each row's commit with the last one it reported. `--short --session-start SOURCE`, for the
 session-start hook, prints one line instead: a changed principle's count and this command for it, to run before the

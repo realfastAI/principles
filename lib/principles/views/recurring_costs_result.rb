@@ -19,15 +19,18 @@ module Principles
       # What reading left unread when its time budget was spent, as window says it.
       UNREAD = { newest_part: "the newest part of one transcript", oldest: "the oldest" }.freeze #: Hash[Symbol, String]
 
-      # What the window held: its days, how many transcripts it read, how many tool calls they held and how many of
-      # them subagents made, and what the time budget left unread, by its name in UNREAD, empty when all was read.
+      # What the window held: its days, or the start the agent gave, how many transcripts it read, how many tool calls
+      # they held and how many of them subagents made, and what the time budget left unread, by its name in UNREAD,
+      # empty when all was read.
       class Window
         #: Integer
         attr_reader :days
 
-        #: (days: Integer, transcripts: Integer, tool_calls: [Integer, Integer], unread: Array[Symbol]) -> void
-        def initialize(days:, transcripts:, tool_calls:, unread:)
+        #: (days: Integer, transcripts: Integer, tool_calls: [Integer, Integer], unread: Array[Symbol],
+        #|  ?since: Time?) -> void
+        def initialize(days:, transcripts:, tool_calls:, unread:, since: nil)
           @days = days
+          @since = since
           @transcripts = transcripts
           @tool_calls = tool_calls
           @unread = unread
@@ -40,7 +43,8 @@ module Principles
           left = @unread.map { UNREAD.fetch(it) }.join(" and ")
           read = left.empty? ? "all read" : "#{left} left unread at the time budget"
           calls, by_subagents = @tool_calls
-          "#{@days} days: #{RecurringCostsResult.of(@transcripts, "transcript")}, " \
+          span = @since ? "since #{@since.utc.strftime("%m-%d %H:%M UTC")}" : "#{@days} days"
+          "#{span}: #{RecurringCostsResult.of(@transcripts, "transcript")}, " \
             "#{RecurringCostsResult.of(calls, "tool call")}, #{by_subagents} of them by subagents, #{read}"
         end
       end
@@ -72,6 +76,21 @@ module Principles
           "wrote" => [] }
       end
 
+      # Every principles refusal in the window, the oldest first, each as calls names a call, then its code, how many
+      # there were, how many audits completed in the window, and the refusals per audit, or nil while fewer than
+      # known_from completed.
+      #: (window: Window, refusals: Array[[Time, bool, String, String?, String]], audits: Integer,
+      #|  per_audit: Float?, known_from: Integer) -> Hash[String, untyped]
+      def refusals(window:, refusals:, audits:, per_audit:, known_from:)
+        { "status" => "refusals_per_audit_listed",
+          "window" => window.line,
+          "refusals" => refusals.map { refusal(*it) },
+          "refusal_count" => refusals.size,
+          "audits_completed" => audits,
+          "refusals_per_audit" => per_audit || "not known: under #{known_from} audits completed in the window",
+          "wrote" => [] }
+      end
+
       # The line a session start prints, pointing to the rows: how many kinds recurred, how often the largest did,
       # the command listing them and the question; nothing when none recurred. counts are the rows', the most first;
       # stopped_early says the time budget left something unread.
@@ -94,6 +113,9 @@ module Principles
         "#{minute(at)}, #{subagent ? "subagent" : "main session"}, session #{session}: " \
           "#{program || "the person's own, no command"}"
       end
+
+      #: (Time, bool, String, String?, String) -> String
+      def refusal(at, subagent, session, program, code) = "#{call(at, subagent, session, program)}, code #{code}"
 
       #: (Time) -> String
       def minute(at) = at.utc.strftime("%m-%d %H:%M UTC")

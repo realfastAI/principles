@@ -33,15 +33,15 @@ module Principles
       def unknown
         "With the Claude Code plugin, run `claude plugin marketplace update MARKETPLACE`, then `claude plugin update " \
           "principles@MARKETPLACE --scope SCOPE`, giving the marketplace and scope `claude plugin list` shows for " \
-          "principles, then restart Claude Code."
+          "principles, then type `/reload-plugins` in Claude Code."
       end
 
       #: ({ name: String, marketplace: String, scope: String }) -> String
       def known(install)
         name, marketplace, scope = install.values_at(:name, :marketplace, :scope)
         "With the Claude Code plugin #{name}, run `claude plugin marketplace update #{marketplace}`, then " \
-          "`claude plugin update #{name} --scope #{scope}`, then restart Claude Code; it is installed for this " \
-          "project at #{scope} scope, so give your own scope if it differs."
+          "`claude plugin update #{name} --scope #{scope}`, then type `/reload-plugins` in Claude Code; it is " \
+          "installed for this project at #{scope} scope, so give your own scope if it differs."
       end
     end
   end

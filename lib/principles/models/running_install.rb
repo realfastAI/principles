@@ -65,7 +65,7 @@ module Principles
       end
       private_class_method :recorded
 
-      # The install of copy's plugin a restart would load, where it is at a higher version than copy: an update moved it
+      # The install of copy's plugin a reload would load, where it is at a higher version than copy: an update moved it
       # on while copy kept running.
       #: (Copy, RecordedInstallsHere) -> RunningInstall?
       def self.updated(copy, installs)
@@ -76,7 +76,7 @@ module Principles
       private_class_method :updated
 
       # What is known of the install: installed, with the name and scope that update it; updated, where only a
-      # restart is missing; gem or checkout, for a run from the command line; or unknown.
+      # reload is missing; gem or checkout, for a run from the command line; or unknown.
       #: String
       attr_reader :state
 

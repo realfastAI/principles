@@ -31,6 +31,10 @@ module Principles
       #: (String, last_audited_at: String?) -> EarlierFixes
       def earlier_fixes(id, last_audited_at:) = in_history.earlier_fixes(id, last_audited_at:)
 
+      # How many audits completed at or after since, as AuditRecordsInHistory reads them from git.
+      #: (Time) -> Integer
+      def completed_since(since) = in_history.completed_since(since)
+
       # One exact historical selection, as AuditRecordsInHistory parses it.
       #: (String, String) -> AuditRecord
       def parsed_history(id, text) = in_history.parsed_history(id, text)

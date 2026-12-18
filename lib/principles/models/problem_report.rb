@@ -85,6 +85,11 @@ module Principles
       #: () -> Hash[String, Integer]
       def assessed_changes = @maps.to_h { [it.principle_id, it.assessed_changes] }.reject { |_, count| count.zero? }
 
+      # The principles whose changed members only a full audit may judge here, history lacking the commit each was
+      # last judged at, so the session-start line asks them for the audit alone.
+      #: () -> Array[String]
+      def only_an_audit_judges = @maps.select(&:only_an_audit_judges_changes_here?).map(&:principle_id)
+
       # For each map with members no audit has assessed, how many, which --short counts on stdout.
       #: () -> Hash[String, Integer]
       def never_assessed = @maps.to_h { [it.principle_id, it.never_assessed] }.reject { |_, count| count.zero? }

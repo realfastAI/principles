@@ -2,10 +2,12 @@
 # frozen_string_literal: true
 
 require "json"
+require "time"
 
 require_relative "../error"
 require_relative "../data/audit_files"
 require_relative "audit_record"
+require_relative "audit_completion"
 require_relative "earlier_fixes"
 require_relative "record_format"
 require_relative "project_history"
@@ -44,6 +46,15 @@ module Principles
                               .uniq { it.values_at("audited_at", "finding_id") }.sort_by { it["audited_at"].to_s })
       end
 
+      # How many audits completed at or after since, told from every version of each record that a commit authored then
+      # holds, each completion once however many commits kept it; a version this copy cannot read is left out.
+      #: (Time) -> Integer
+      def completed_since(since)
+        ids = @files.ids
+        @history.read_ahead(ids.map { [@files.relative(it)] })
+        ids.flat_map { completions_since(it, since) }.uniq(&:identity).size
+      end
+
       # One exact historical selection, without a routed lookup or a format stamp.
       #: (String, String) -> AuditRecord
       def parsed_history(id, text)
@@ -58,6 +69,28 @@ module Principles
       end
 
       private
+
+      # Each completion a version of id's record holds, committed and completed at or after since. A commit authored
+      # before since cannot hold one, so its version is not read.
+      #: (String, Time) -> Array[AuditCompletion]
+      def completions_since(id, since)
+        path = @files.relative(id)
+        @history.commits_touching([path]).filter_map do |commit|
+          next if Time.iso8601(commit.fetch("authored_at")) < since
+
+          completion = completion_in(id, path, commit.fetch("sha"))
+          completion if completion&.since?(since)
+        end
+      end
+
+      # The completion id's record, at path, states at commit; nil when it is open there, absent or unreadable.
+      #: (String, String, String) -> AuditCompletion?
+      def completion_in(id, path, commit)
+        text = @history.at(commit).text(path) or return nil
+        AuditCompletion.in(@files.parse(id, text))
+      rescue Error
+        nil
+      end
 
       # Each commit that changed id's record, with its path there: under the folder's name, or its earlier one for a
       # record that never moved.

@@ -77,36 +77,39 @@ module Principles
 
       # short's lines as an agent running plain --short reads them: what the rows' last fields ask for and what to do
       # next on stdout after the rows, so an agent reading stdout alone reads them, in the order a merged stream
-      # shows; then, when nothing is printed, that nothing changed among report's members, on stderr. The session-start
+      # shows; then, when nothing is printed, that nothing changed among report's members, on stderr; then last, a line
+      # on the copy running when given, which neither counts as printed nor moves the status. The session-start
       # lines keep what to do next on stderr, since their stdout is spent in every session.
-      #: (Lines, Hash[String, untyped], acknowledging: bool, ?commit_first: String?) -> Lines
-      def for_an_agent(short, report, acknowledging:, commit_first: nil)
+      #: (Lines, Hash[String, untyped], acknowledging: bool, ?commit_first: String?, ?last: String?) -> Lines
+      def for_an_agent(short, report, acknowledging:, commit_first: nil, last: nil)
         explained = explaining_rows(short, report, acknowledging:, commit_first:)
         guided = Lines.new(stdout: explained.stdout + explained.stderr, stderr: "", status: explained.status)
-        saying_nothing_changed(guided, members: report.fetch("counts").values.sum)
+        said = saying_nothing_changed(guided, members: report.fetch("counts").values.sum)
+        last ? Lines.new(stdout: "#{said.stdout}#{last}\n", stderr: said.stderr, status: said.status) : said
       end
 
-      # short's lines for a session-start hook: on stdout, one line for each principle with a changed member an
-      # audit or acknowledgement assessed, as session_start_lines says, from changed, in place of the rows and
-      # never-assessed counts, which an always-loaded carrier cannot afford; stderr led by commit_first, the line asking
-      # to commit files before any audit, when given, and the status kept.
-      #: (Lines, changed: Hash[String, Integer], ?commit_first: String?) -> Lines
+      # short's lines for a session-start hook: on stdout, changed, the lines session_start_lines gives, in place of
+      # the rows and never-assessed counts, which an always-loaded carrier cannot afford; stderr led by commit_first,
+      # the line asking to commit files before any audit, when given, and the status kept.
+      #: (Lines, changed: Array[String], ?commit_first: String?) -> Lines
       def at_session_start(short, changed:, commit_first: nil)
-        Lines.new(stdout: session_start_lines(changed:).map { "#{it}\n" }.join,
+        Lines.new(stdout: changed.map { "#{it}\n" }.join,
                   stderr: [*commit_first].map { "#{it}\n" }.join + short.stderr, status: short.status)
       end
 
-      # at_session_start's stdout: for one principle with changed audited members, a line saying how many, why that
-      # matters, to act before the user's task, and the command whose output offers acknowledging them or auditing
-      # again; for several, one line counting them, whose command lists each, so the line does not grow with their
-      # count. Its command leaves out --project, as the hook's own commands do, since a session runs in its project.
-      #: (changed: Hash[String, Integer]) -> Array[String]
-      def session_start_lines(changed:)
-        return changed.map { |id, count| changed_line(id, count) } if changed.size <= 1
+      # The lines at_session_start prints: for one principle with changed audited members, a line saying how many, why
+      # that matters, to act before the user's task, and the command whose output offers acknowledging them or auditing
+      # again, or auditing again alone for a principle in audit_only, whose acknowledgement this history refuses; for
+      # several, one line counting them, whose command lists each, so the line does not grow with their count, asking
+      # only to audit them again when every one is in audit_only. Its command leaves out --project, as the hook's own
+      # commands do, since a session runs in its project.
+      #: (changed: Hash[String, Integer], ?audit_only: Array[String]) -> Array[String]
+      def session_start_lines(changed:, audit_only: [])
+        if changed.size <= 1
+          return changed.map { |id, count| changed_line(id, count, audit_only: audit_only.include?(id)) }
+        end
 
-        [Prompts.text("start-a-session/act-on-the-changed-principles",
-                      count: changed.size.to_s,
-                      command: @invocation.without_project.in_project("list-member-problems", options: ["--short"]))]
+        changed_principles_line(changed.size, audit_only: (changed.keys - audit_only).empty?)
       end
 
       private
@@ -149,13 +152,31 @@ module Principles
         end
       end
 
-      # The session-start line on principle id's count of changed audited members.
-      #: (String, Integer) -> String
-      def changed_line(id, count)
-        Prompts.text("start-a-session/act-on-the-changed-members",
-                     members: "#{count} audited member#{"s" unless count == 1} of #{VisibleText.new(id)}",
-                     them: count == 1 ? "it" : "them",
-                     command: @invocation.without_project.in_project("list-member-problems", id))
+      # The session-start line on principle id's count of changed audited members, asking only to audit them again
+      # when audit_only, as this history refuses their acknowledgement.
+      #: (String, Integer, audit_only: bool) -> String
+      def changed_line(id, count, audit_only:)
+        filled = { members: "#{count} audited member#{"s" unless count == 1} of #{VisibleText.new(id)}",
+                   them: count == 1 ? "it" : "them",
+                   command: @invocation.without_project.in_project("list-member-problems", id) }
+        if audit_only
+          Prompts.text("start-a-session/audit-the-changed-members-again", **filled)
+        else
+          Prompts.text("start-a-session/act-on-the-changed-members", **filled)
+        end
+      end
+
+      # The session-start line counting count principles with changed audited members, whose command lists each,
+      # asking only to audit them again when audit_only, as this history refuses every one's acknowledgement.
+      #: (Integer, audit_only: bool) -> Array[String]
+      def changed_principles_line(count, audit_only:)
+        filled = { count: count.to_s,
+                   command: @invocation.without_project.in_project("list-member-problems", options: ["--short"]) }
+        if audit_only
+          [Prompts.text("start-a-session/audit-the-changed-principles-again", **filled)]
+        else
+          [Prompts.text("start-a-session/act-on-the-changed-principles", **filled)]
+        end
       end
 
       # The line counting principle id's members no audit has assessed, which a reader tells from a member's row by

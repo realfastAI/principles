@@ -26,15 +26,20 @@ module Principles
       class Counted
         #: Integer
         attr_reader :days, :transcripts, :tool_calls, :subagent_calls
+        # When the window starts.
+        #: Time
+        attr_reader :since
         #: Array[RecurringCost]
         attr_reader :rows
         # As TranscriptsInTime#unread names it.
         #: Array[Symbol]
         attr_reader :unread
 
-        #: (days: Integer, walks: Array[TranscriptWalk], tally: RecurringCostTally, unread: Array[Symbol]) -> void
-        def initialize(days:, walks:, tally:, unread:)
+        #: (days: Integer, since: Time, walks: Array[TranscriptWalk], tally: RecurringCostTally,
+        #|  unread: Array[Symbol]) -> void
+        def initialize(days:, since:, walks:, tally:, unread:)
           @days = days
+          @since = since
           @transcripts = walks.size #: Integer
           @tool_calls = walks.sum(&:calls) #: Integer
           @subagent_calls = walks.sum(&:subagent_calls) #: Integer
@@ -47,6 +52,10 @@ module Principles
         # Each call counted under shape, whether or not it recurred, the oldest first.
         #: (String) -> Array[RecurringCost::Call]
         def calls_of(shape) = @tally.calls_of(shape)
+
+        # Each principles refusal counted, with its code, the oldest first.
+        #: () -> Array[[String, RecurringCost::Call]]
+        def refusals = @tally.refusals
       end
 
       #: (Data::ClaudeCodeTranscripts) -> void
@@ -55,13 +64,16 @@ module Principles
         freeze
       end
 
-      # The costs counted in the days up to now, reading the newest transcripts first until budget seconds pass.
-      #: (now: Time, ?days: Integer, ?budget: Float | Integer, ?clock: ^() -> (Float | Integer)) -> Counted
-      def counted(now:, days: DAYS, budget: BUDGET, clock: TimeBudget::MONOTONIC)
+      # The costs counted in the days up to now, or since a time given, reading the newest transcripts first until
+      # budget seconds pass.
+      #: (now: Time, ?days: Integer, ?since: Time?, ?budget: Float | Integer,
+      #|  ?clock: ^() -> (Float | Integer)) -> Counted
+      def counted(now:, days: DAYS, since: nil, budget: BUDGET, clock: TimeBudget::MONOTONIC)
         tally = RecurringCostTally.new
         in_time = TranscriptsInTime.new(@transcripts, TimeBudget.new(budget, clock:))
-        walks = read(in_time, now - (days * 86_400), tally)
-        Counted.new(days:, walks:, tally:, unread: in_time.unread)
+        since ||= now - (days * 86_400)
+        walks = read(in_time, since, tally)
+        Counted.new(days:, since:, walks:, tally:, unread: in_time.unread)
       end
 
       private
