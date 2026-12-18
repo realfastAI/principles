@@ -26,9 +26,9 @@ changed or untracked files, `not_named` the rest. A meta-principle audit adds `p
 that ships skills under `plugin/skills/` gets `shipped_skill_descriptions` there too, outside `total`, as the plugin's
 users pay them. `logged_requests` bare lists `windows`, read by `--logged-requests`; the index lists it once a request
 is logged. After a full audit, a member carries `carried_forward`, its `assessed_at`, an observed one's `observed_at`
-(or `observed_at_from_assessed_at`), `evidence_changed` and, in git, `file_changed_outside_member`, or `judge_because`
-with `read_the_change`, a whole file's text change `changed_lines`, a moved one `moved_from`;
-`carried_forward_instruction` and `judge_because_instruction` explain. One acknowledged since carries
+(or `observed_at_from_assessed_at`), `evidence_changed` and, in git, `file_changed_outside_member` or
+`file_change_unknown`, or `judge_because` with `read_the_change`, a whole file's text change `changed_lines`, a moved
+one `moved_from`; `carried_forward_instruction` and `judge_because_instruction` explain. One acknowledged since carries
 `acknowledged_since_last_audit` with `last_audited_commit`, its acknowledgements, lines then and now, or, once moved,
 `not_found_at_last_audit`. A new or changed check needs `review_basis`, kept unverified; an unchanged one `review_basis`
 and `review_basis_since`, kept if left as printed, a changed one `last_run_review_basis`. A plugin member has `source`.

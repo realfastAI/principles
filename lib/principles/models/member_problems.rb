@@ -33,8 +33,7 @@ module Principles
         def self.of(project, members, mapping: nil)
           records = project.audit_records
           new(audit: records.readable(members.principle_id), mapped: mapped(project, members, mapping: mapping),
-              in_git: project.history.inside_git?, hashes: records.hashes_to_compare(members.principle_id),
-              mapping: mapping)
+              history: project.history, hashes: records.hashes_to_compare(members.principle_id), mapping: mapping)
         end
 
         # Reads ahead, in one walk, the map history of each of ids that mapped walks: each map with a member to_walk
@@ -90,15 +89,17 @@ module Principles
         # audit is the principle's audit record, if any: its hashes, the commit it began from and whether it is
         # completed, so a one-member audit is offered only where one would be accepted. hashes is the member
         # hashes the record holds, which a later copy may have written, so its members are compared read-only.
-        # mapped holds what this tool knew of each member's text when it was mapped, by key.
-        #: (audit: AuditRecord?, mapped: Hash[String, MappedBaseline], in_git: bool,
+        # mapped holds what this tool knew of each member's text when it was mapped, by key; history is the project's,
+        # which must hold the commit a member was last judged at for a one-member audit to read its change.
+        #: (audit: AuditRecord?, mapped: Hash[String, MappedBaseline], history: ProjectHistory,
         #|  ?hashes: RecordedHashes, ?mapping: PrincipleMappingHistory?) -> void
-        def initialize(audit:, mapped:, in_git:, hashes: audit&.members&.hashes || RecordedHashes::NONE, mapping: nil)
+        def initialize(audit:, mapped:, history:, hashes: audit&.members&.hashes || RecordedHashes::NONE, mapping: nil)
           @hashes = hashes
           @audit = audit #: AuditRecord?
           @audit_base = audit&.base_commit #: String?
           @mapped = mapped
-          @in_git = in_git
+          @history = history
+          @in_git = history.inside_git? #: bool
           @mapping = mapping #: PrincipleMappingHistory?
           freeze
         end
@@ -137,13 +138,29 @@ module Principles
           audit.nil? || audit.last_completed.nil?
         end
 
-        # Whether a one-member audit may judge member's change to now_sha256: in git, and where the audit record gives
-        # no refusal, which Acknowledgement refuses by too, so list-member-problems offers no command certain to be
-        # refused.
+        # Whether a one-member audit may judge member's change to now_sha256: in git, and where the audit record and
+        # this history give no refusal, which Acknowledgement refuses by too, so list-member-problems offers no command
+        # certain to be refused.
         #: (Member, String?) -> bool
         def acknowledgeable?(member, now_sha256)
-          audit = @audit
-          @in_git && !waiting? && !audit.nil? && AcknowledgementRefusal.of(audit, member, now_sha256:).nil?
+          @in_git && !waiting? && !@audit.nil? && refusal(member, now_sha256).nil?
+        end
+
+        # Whether of members, with their hashes now by key, those a one-member audit may not judge are refused only
+        # because this history lacks the commit each was last judged at, as in a shallow clone; false when none is.
+        #: (Array[Member], Hash[String, untyped]) -> bool
+        def only_outside_history?(members, now)
+          refused = members.reject { |member| acknowledgeable?(member, now[member.key]) }
+          !refused.empty? && refused.all? { |member| @in_git && refusal(member, now[member.key])&.not_in_history? }
+        end
+
+        private
+
+        # Why the audit record and this history refuse a one-member audit of member's change to now_sha256, if they do.
+        #: (Member, String?) -> AcknowledgementRefusal?
+        def refusal(member, now_sha256)
+          audit = @audit or return nil
+          AcknowledgementRefusal.of(audit, member, now_sha256:, history: @history)
         end
       end
 
@@ -260,6 +277,11 @@ module Principles
       def acknowledgeable_member_ids
         changed_members.select { |member| @baselines.acknowledgeable?(member, @now[member.key]) }.map(&:id)
       end
+
+      # Whether every changed member a one-member audit may not judge is refused only because this history lacks the
+      # commit it was last judged at, so the full audit offered for them can say so.
+      #: () -> bool
+      def judged_outside_history? = @baselines.only_outside_history?(changed_members, @now)
 
       # How many members found in their files were compared with each baseline, audit or mapping_commit, or had
       # none (no_baseline), so an unchanged member compared only with the commit that mapped it is not read as

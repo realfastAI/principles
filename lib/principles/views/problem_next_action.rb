@@ -15,17 +15,22 @@ module Principles
       attr_reader :after_commit
 
       # commit_first is the line asking to commit, or nil; after_commit the rest, each kind of action, or nil where it
-      # does not apply, each printed on lines of its own, so empty when nothing else applies.
-      #: (commit_first: String?, after_commit: Array[String?], names_a_command: bool) -> void
-      def initialize(commit_first:, after_commit:, names_a_command:)
+      # does not apply, each printed on lines of its own, so empty when nothing else applies; acknowledges, whether
+      # they offer an acknowledgement, a one-member audit.
+      #: (commit_first: String?, after_commit: Array[String?], names_a_command: bool, acknowledges: bool) -> void
+      def initialize(commit_first:, after_commit:, names_a_command:, acknowledges:)
         @commit_first = commit_first
         @after_commit = after_commit.compact.join("\n") #: String
         @names_a_command = names_a_command
+        @acknowledges = acknowledges
         freeze
       end
 
       #: () -> bool
       def names_a_command? = @names_a_command
+
+      #: () -> bool
+      def acknowledges? = @acknowledges
 
       # The whole next step, as list-member-problems' JSON prints it under next_action: the commit line first, or
       # nothing_changed when there is no step.

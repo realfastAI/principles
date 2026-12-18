@@ -47,8 +47,8 @@ module Principles
         @member = Models::Member.new(@principles.find(principle_id).member(member_id)) #: Models::Member
         @base = @history.base_commit(principle_id, [@principles.file(principle_id), @member.path]) #: String?
         @acknowledgement = Models::Acknowledgement.new(
-          principle_id:, member: @member, record: @audit_records.find(principle_id), base: @base,
-          now_sha256: @project.located_text(@member.locator).sha256
+          principle_id:, member: @member, record: @audit_records.find(principle_id),
+          now_sha256: @project.located_text(@member.locator).sha256, history: @history
         ) #: Models::Acknowledgement
       end
 

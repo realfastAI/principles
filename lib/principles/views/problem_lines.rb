@@ -57,20 +57,21 @@ module Principles
 
       # short's lines with stderr led by commit_first, the line asking to commit files before any audit, when given,
       # so an agent acting top-down commits before it audits, then one line saying what each last field its changed
-      # members' rows end with asks for, so an agent can tell an acknowledgement from an audit, unless no row does. A
-      # row waiting on an upgrade asks nothing yet, as stderr's update sentence says.
-      #: (Lines, Hash[String, untyped], ?commit_first: String?) -> Lines
-      def explaining_rows(short, report, commit_first: nil)
-        lead = [commit_first, rows_ask(report)].compact
+      # members' rows end with asks for, so an agent can tell an acknowledgement from an audit, unless no row does;
+      # acknowledging says whether the commands below offer an acknowledgement, else a row ending audit asks only for
+      # the audit. A row waiting on an upgrade asks nothing yet, as stderr's update sentence says.
+      #: (Lines, Hash[String, untyped], acknowledging: bool, ?commit_first: String?) -> Lines
+      def explaining_rows(short, report, acknowledging:, commit_first: nil)
+        lead = [commit_first, rows_ask(report, acknowledging)].compact
         Lines.new(stdout: short.stdout, stderr: lead.map { "#{it}\n" }.join + short.stderr, status: short.status)
       end
 
       # The line saying what each last field report's changed members' rows end with asks for, in the rows' order, but
       # a waiting row's; nil when none asks.
-      #: (Hash[String, untyped]) -> String?
-      def rows_ask(report)
+      #: (Hash[String, untyped], bool) -> String?
+      def rows_ask(report, acknowledging)
         ending = report.fetch("members").reject { it["waiting_on_an_upgrade"] }.map { it.dig("since", "baseline") }
-        asks = ending.uniq.filter_map { row_asks(it) }
+        asks = ending.uniq.filter_map { row_asks(it, acknowledging) }
         asks.join(" ") unless asks.empty?
       end
 
@@ -78,9 +79,9 @@ module Principles
       # next on stdout after the rows, so an agent reading stdout alone reads them, in the order a merged stream
       # shows; then, when nothing is printed, that nothing changed among report's members, on stderr. The session-start
       # lines keep what to do next on stderr, since their stdout is spent in every session.
-      #: (Lines, Hash[String, untyped], ?commit_first: String?) -> Lines
-      def for_an_agent(short, report, commit_first: nil)
-        explained = explaining_rows(short, report, commit_first:)
+      #: (Lines, Hash[String, untyped], acknowledging: bool, ?commit_first: String?) -> Lines
+      def for_an_agent(short, report, acknowledging:, commit_first: nil)
+        explained = explaining_rows(short, report, acknowledging:, commit_first:)
         guided = Lines.new(stdout: explained.stdout + explained.stderr, stderr: "", status: explained.status)
         saying_nothing_changed(guided, members: report.fetch("counts").values.sum)
       end
@@ -127,13 +128,24 @@ module Principles
           .map { VisibleText.new(it).to_s }.join("\t")
       end
 
-      # What a row whose last field names baseline asks for, in the order the rows give.
-      #: (String) -> String?
-      def row_asks(baseline)
+      # What a row whose last field names baseline asks for, in the order the rows give: for a row ending audit, to
+      # acknowledge it or audit again when acknowledging, else to audit again alone.
+      #: (String, bool) -> String?
+      def row_asks(baseline, acknowledging)
         case baseline
-        when "audit" then Prompts.text("report-after-a-commit/a-row-ending-audit-asks-to-acknowledge-or-audit-again")
+        when "audit" then audit_row_asks(acknowledging)
         when "mapping_commit" then Prompts.text("report-after-a-commit/a-row-ending-mapping-commit-asks-for-an-audit")
         when "pinned" then Prompts.text("report-after-a-commit/a-row-ending-pinned-asks-for-an-audit")
+        end
+      end
+
+      # What a row ending audit asks for: to acknowledge it or audit again when acknowledging, else to audit again.
+      #: (bool) -> String
+      def audit_row_asks(acknowledging)
+        if acknowledging
+          Prompts.text("report-after-a-commit/a-row-ending-audit-asks-to-acknowledge-or-audit-again")
+        else
+          Prompts.text("report-after-a-commit/a-row-ending-audit-asks-to-audit-again-when-nothing-is-acknowledgeable")
         end
       end
 

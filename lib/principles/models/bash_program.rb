@@ -34,15 +34,12 @@ module Principles
         freeze
       end
 
-      # The program the command runs first, past any part that only sets up the shell.
+      # The program the command runs first, past any part that only sets up the shell; or, when it runs more than
+      # one principles command, each of those, joined by " + ", since which gave a refusal cannot be told (053 P3).
       #: () -> String
       def name
-        part = first_part
-        subcommand = part[PRINCIPLES, 1]
-        return principles(subcommand) if subcommand
-
-        executable = part.split(/\s+/).first.to_s.split("/").last.to_s
-        EXECUTABLES.include?(executable) ? executable : "other program"
+        commands = principles_commands
+        commands.size > 1 ? commands.join(" + ") : first_program
       end
 
       # The principles command whose output a part of the command pipes into an interpreter, named as #name names
@@ -54,6 +51,20 @@ module Principles
       end
 
       private
+
+      #: () -> String
+      def first_program
+        part = first_part
+        subcommand = part[PRINCIPLES, 1]
+        return principles(subcommand) if subcommand
+
+        executable = part.split(/\s+/).first.to_s.split("/").last.to_s
+        EXECUTABLES.include?(executable) ? executable : "other program"
+      end
+
+      # Each principles command a part of the command runs, named as #name names it, once, in the order run.
+      #: () -> Array[String]
+      def principles_commands = parts.filter_map { it[PRINCIPLES, 1] }.map { principles(it) }.uniq
 
       #: () -> String
       def first_part = parts.find { !it.empty? && !SETUP.match?(it) }.to_s

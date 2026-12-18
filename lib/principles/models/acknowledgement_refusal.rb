@@ -13,17 +13,36 @@ module Principles
       # Why a one-member audit cannot judge member's change against record, or nil when it can: the record must
       # be completed and have assessed the member, the member's text must differ from the one it assessed, it must
       # be the project's, since a one-member audit reads its change from git, which holds no plugin's file, its check
-      # must be the one the record ran, so none new, changed, removed or last not run escapes a full audit's review.
-      # The one owner of these preconditions, which
-      # list-member-problems asks before offering the audit that Acknowledgement refuses by them; git is
-      # the callers' to know.
-      #: (AuditRecord, Member, now_sha256: String?) -> AcknowledgementRefusal?
-      def self.of(record, member, now_sha256:)
+      # must be the one the record ran, so none new, changed, removed or last not run escapes a full audit's review,
+      # and history must hold the commit it was last judged at, which a shallow clone may lack, since a one-member
+      # audit reads the change from there. The one owner of these preconditions, which list-member-problems asks
+      # before offering the audit that Acknowledgement refuses by them, both handing in the project's history.
+      #: (AuditRecord, Member, now_sha256: String?, history: ProjectHistory) -> AcknowledgementRefusal?
+      def self.of(record, member, now_sha256:, history:)
         members = record.members
         check = members.check_since(member.key, member.check)
+        judged_at = last_judged_commit(record, member.key)
         reason = baseline_missing(record, members.hash_for(member.key), now_sha256) ||
-                 (:plugin if member.plugin_reference) || (check unless check == :unchanged)
-        new(member, record.principle_id, reason, ran: members.check_run_for(member.key)) if reason
+                 (:plugin if member.plugin_reference) || check_or_history(check, history, judged_at)
+        new(member, record.principle_id, reason, ran: members.check_run_for(member.key), judged_at:) if reason
+      end
+
+      # How the member's check stands to the one the record ran, check, when it differs; else :not_in_history when
+      # history lacks judged_at, the commit the member was last judged at, as a shallow clone may, so that reason is
+      # given only when it alone refuses; nil when neither does.
+      #: (Symbol, ProjectHistory, String) -> Symbol?
+      def self.check_or_history(check, history, judged_at)
+        if check != :unchanged then check
+        elsif !history.holds?(judged_at) then :not_in_history
+        end
+      end
+      private_class_method :check_or_history
+
+      # The commit record last judged the member known by key at: its last acknowledgement's, or else the audit's base
+      # commit, from which a one-member audit reads the member's change; empty outside git.
+      #: (AuditRecord, String) -> String
+      def self.last_judged_commit(record, key)
+        record.members.acknowledgements_for(key).last&.fetch("commit") || record.base_commit.to_s
       end
 
       # Why record gives no baseline to judge a change against, the member's hash it assessed being recorded and
@@ -39,17 +58,23 @@ module Principles
       private_class_method :baseline_missing
 
       # principle_id is the member's principle, whose full audit each refusal names. reason, which raise! raises, is
-      # :open, :not_completed, :not_assessed, :unchanged, :plugin, or how the member's check stands to the one the
-      # record ran, as RecordedMembers#check_since says; ran is the command that record ran, if any. Without a reason
-      # it only refuses for a reason its caller states.
-      #: (Member, String, ?Symbol?, ?ran: String?) -> void
-      def initialize(member, principle_id, reason = nil, ran: nil)
+      # :open, :not_completed, :not_assessed, :unchanged, :plugin, :not_in_history, or how the member's check stands
+      # to the one the record ran, as RecordedMembers#check_since says; ran is the command that record ran, if any,
+      # and judged_at the commit the member was last judged at. Without a reason it only refuses for a reason its
+      # caller states.
+      #: (Member, String, ?Symbol?, ?ran: String?, ?judged_at: String?) -> void
+      def initialize(member, principle_id, reason = nil, ran: nil, judged_at: nil)
         @reason = reason
         @member = member
         @principle_id = principle_id
         @ran = ran
+        @judged_at = judged_at
         freeze
       end
+
+      # Whether the refusal is that history lacks the commit the member was last judged at, as in a shallow clone.
+      #: () -> bool
+      def not_in_history? = @reason == :not_in_history
 
       # Refuses the member's acknowledgement for why, sending the agent to its principle's full audit instead.
       #: (String) -> bot
@@ -66,6 +91,8 @@ module Principles
         when :open then open_audit
         when :not_completed then refuse("#{@principle_id} has no completed audit, so no baseline has been judged")
         when :not_assessed then refuse("no completed audit assessed #{@member.id}")
+        when :not_in_history
+          refuse("the commit it was last judged at, #{@judged_at}, is not in this history, as in a shallow clone")
         when :plugin then refuse("it is read from an installed plugin, whose changes git holds no history of")
         else refuse("#{check_since_record}, so a full audit reviews it")
         end

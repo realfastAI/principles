@@ -40,6 +40,10 @@ module Principles
         freeze
       end
 
+      # Whether any acknowledgement, a one-member audit, is offered.
+      #: () -> bool
+      def acknowledges? = @acknowledgeable.any?
+
       # The principles waiting on an upgrade, by id.
       #: () -> Array[String]
       def waits = @waiting.principles

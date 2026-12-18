@@ -21,14 +21,17 @@ module Principles
     # Refused outside git, for a member no completed audit assessed, and for an unchanged or checked member.
     class Acknowledgement
       PHASE = "acknowledgement"
-      # before holds the member's lines at its baseline commit, now its lines and hash at base, HEAD.
-      #: (principle_id: String, member: Member, record: AuditRecord?, base: String?, now_sha256: String) -> void
-      def initialize(principle_id:, member:, record:, base:, now_sha256:)
+      # now_sha256 is the member's hash at base, the HEAD history first named, none outside git; history is the
+      # project's, which must also hold the commit the member was last judged at.
+      #: (principle_id: String, member: Member, record: AuditRecord?, now_sha256: String,
+      #|  history: ProjectHistory) -> void
+      def initialize(principle_id:, member:, record:, now_sha256:, history:)
         @principle_id = principle_id
         @member = member
         @record = record
-        @base = base
+        @base = history.head #: String?
         @now_sha256 = now_sha256
+        @history = history
         freeze
       end
 
@@ -83,8 +86,7 @@ module Principles
       # unless the member can be acknowledged now.
       #: () -> String
       def last_judged_commit
-        record = acknowledgeable
-        record.members.acknowledgements_for(@member.key).last&.fetch("commit") || record.base_commit.to_s
+        AcknowledgementRefusal.last_judged_commit(acknowledgeable, @member.key)
       end
 
       # Keep the record's named reference and stable member key together during placement lookup.
@@ -177,7 +179,7 @@ module Principles
       def acknowledgeable
         refuse("an acknowledgement is judged against committed text, so it needs git") unless @base
         record = @record or no_completed_audit
-        AcknowledgementRefusal.of(record, @member, now_sha256: @now_sha256)&.raise!
+        AcknowledgementRefusal.of(record, @member, now_sha256: @now_sha256, history: @history)&.raise!
         record
       end
 

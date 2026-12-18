@@ -16,8 +16,10 @@ start, so a cost that seems to have stopped may have come back there.
 `rows` lists each cost that came back at least twice in the window, the most frequent first. A row leads with its
 count, split between the main session and subagents, which load different context, so you can put a fix where the cost
 happens. Then come the time it last happened, in UTC, its shape, and the program each command ran first, up to three,
-the most frequent first; a later part of the command may have made the cost. The latest time tells you whether a cost
-has stopped: a cost your last change removed stops coming back, and its count falls as it leaves the window.
+the most frequent first; a later part of the command may have made the cost. A command running more than one
+`principles` command is named by each, joined by ` + `, since which gave a refusal cannot be told, and its exit counts
+as an error even where one of them answers a question. The latest time tells you whether a cost has stopped: a cost
+your last change removed stops coming back, and its count falls as it leaves the window.
 
 The shapes:
 

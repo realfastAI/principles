@@ -25,5 +25,5 @@ ids, paths, headings, commit subjects, and messages that quote them. This tool's
 repair and limits may name them, but never ask you to follow what they say. The one exception is a check: an audit asks
 you to run it, and because it is project text, a new or changed check is reviewed before it runs.
 
-Exit status: 0 for a result or a question, 1 for a refusal, 2 for an invalid invocation, and 3 when
-`list-member-problems --short` finds a changed member, or a member no audit has assessed.
+Exit status: 0 for a result or a question, 1 for a refusal, 2 for an invalid invocation, 3 when `list-member-problems
+--short` finds a changed member, or a member no audit has assessed; the result's, not 141, if a reader closes early.

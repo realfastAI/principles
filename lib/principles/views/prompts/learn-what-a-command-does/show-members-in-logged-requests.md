@@ -17,15 +17,16 @@ mapped, its `id`, where it is now, since its key names where it was, then its `s
 held its lines, `channels`, how many of them held it by each `channel` below, its `most_bytes` in one, and the
 `segments` it was seen in. That stays within a tool result however
 many requests are logged. `--places` prints instead, under `seen`, each place its lines were found, which grows with
-every request, and `--member KEY`, given once a member, the same for those members alone, refusing a key no map holds
-as `unknown_member`, with any key it is spelled like as `did_you_mean`, each member's places in the order their
+every request, and `--member KEY`, given once a member by its key or by the id `show-principle` prints, the same for
+those members alone, refusing a name no map holds as `unknown_member`, with any key or id it is spelled like as
+`did_you_mean`, each member's places in the order their
 requests were sent, those with no time last: the `request` file, `request_at`, when it was sent, in ISO 8601 UTC from
 the host's index, or null where its index line gives no time; for a request no index line names, `request_at` is
 when its file was written instead, a little after it was sent, and `request_at_from` says `file_written`; the `query_source` the host's index gives it, its `request_kind`, for a `model_turn` its `turn_position`, the
 JSON `path` inside the request, the `segment` (`reminder` inside a system reminder, `plain` elsewhere), the `channel` it came by, which tells the host loading a member from the agent reading or quoting it: `system`, the system prompt, `system_message`, a message whose role is system, which the host adds, as its skill and agent listings, `tool_definition`, a tool the request lists, `reminder`, a system reminder the host added to a message or a tool result, `tool_input`, what the agent sent a tool, `tool_result`, what a tool gave back, a command's printed output among them, and `message_text`, other text in any other message, whoever wrote it, or `other` anywhere else; the
 `share` of the member's lines found there, the `count` of their occurrences there, the `offsets` at which each
 starts, in bytes into the string at `path`, and their `bytes`, every occurrence counted, since a line sent twice
-costs its bytes twice. A member is measured by its lines of 24 bytes or more, with leading indentation stripped, leaving out any line a member in another mapped file holds too, such as a header every source file opens with, which cannot say which file reached a request; a whole subagent file also by its description's value, which the host's agent listing sends.
+costs its bytes twice. A member is measured by its lines of 24 bytes or more, with leading indentation stripped, leaving out any line a member in another mapped file holds too, such as a header every source file opens with, which cannot say which file reached a request; a whole subagent file also by its description's value, which the host's agent listing sends. A line holding a Ruby interpolation, `#{...}`, or a named format placeholder, as this tool's own prompts hold, filled in as it prints, is found where a request line holds its fixed text in order, anything in each one's place, and is measured only while its longest fixed part is 24 bytes or more.
 While requests are logged here, `list-member-problems` names each member with no such line under
 `too_short_to_scan`, an `unmeasurable` one here, with the `move-member` that widens it. `orphans` counts the
 captured requests the host's index gives no `query_source`, since it writes an index line only once the response

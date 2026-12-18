@@ -1,6 +1,8 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "file_change_outside_member"
+
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
@@ -10,14 +12,14 @@ module Principles
     class CarriedMember
       # kept is the assessment carried forward as the request shows it, with evidence_changed and any
       # cites_open_finding_ids;
-      # file_changed_outside_member says, in git, whether its file changed since the last full audit outside it, nil
-      # outside git; open_elsewhere, whether another principle leaves a finding open on a member sharing its lines;
+      # file_change says whether its file changed since the last full audit outside it, as this history can tell;
+      # open_elsewhere, whether another principle leaves a finding open on a member sharing its lines;
       # open_here, the ids of the findings this principle leaves open on it.
-      #: (Hash[String, untyped], file_changed_outside_member: bool?, open_elsewhere: bool, open_here: Array[String])
+      #: (Hash[String, untyped], file_change: FileChangeOutsideMember, open_elsewhere: bool, open_here: Array[String])
       #|  -> void
-      def initialize(kept, file_changed_outside_member:, open_elsewhere:, open_here:)
+      def initialize(kept, file_change:, open_elsewhere:, open_here:)
         @kept = kept
-        @file_changed_outside_member = file_changed_outside_member
+        @file_change = file_change
         @open_elsewhere = open_elsewhere
         @open_here = open_here
         freeze
@@ -28,7 +30,7 @@ module Principles
       #: () -> Hash[String, untyped]
       def shown
         fired = fired_facts
-        { "carried_forward" => @kept.merge({ "file_changed_outside_member" => @file_changed_outside_member }.compact),
+        { "carried_forward" => @kept.merge(@file_change.shown),
           **(@open_here.empty? ? {} : { "open_finding_ids" => @open_here }),
           **(fired.empty? ? {} : { "fact_fires" => fired }) }
       end
@@ -39,7 +41,7 @@ module Principles
       #: () -> Array[String]
       def fired_facts
         { "evidence_changed" => @kept.fetch("evidence_changed") == true,
-          "file_changed_outside_member" => @file_changed_outside_member == true,
+          "file_changed_outside_member" => @file_change.changed?,
           "open_finding_ids" => @open_here.any?, "open_findings_elsewhere" => @open_elsewhere,
           "cites_open_finding_ids" => @kept.key?("cites_open_finding_ids") }.select { |_, fires| fires }.keys
       end

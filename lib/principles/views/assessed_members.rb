@@ -48,7 +48,8 @@ module Principles
                    carried_forward].freeze #: Array[String]
       # What a compact member shows of its carried assessment.
       CARRIED_COMPACTLY = %w[assessed_at observed_at observed_at_from_assessed_at evidence_changed
-                             file_changed_outside_member cites_open_finding_ids].freeze #: Array[String]
+                             file_changed_outside_member file_change_unknown
+                             cites_open_finding_ids].freeze #: Array[String]
 
       # Each member as the request's context shows it, its fields in SHOWN's order; a carried member no flag fires on
       # compactly, as COMPACT and CARRIED_COMPACTLY say, its stored assessment one show-audit away.
@@ -120,6 +121,10 @@ module Principles
       # Whether any carried member's assessment cites a finding the last full audit left open.
       #: () -> bool
       def citing_open_findings? = @members.any? { |member| member.dig("carried_forward", "cites_open_finding_ids") }
+
+      # Whether any carried member's file change is unknown, since history lacks the commit it was last judged at.
+      #: () -> bool
+      def file_change_unknown? = @members.any? { |member| member.dig("carried_forward", "file_change_unknown") }
 
       # Whether any member is judged afresh, whose template then gives a delivery.
       #: () -> bool

@@ -192,16 +192,18 @@ module Principles
       # How to answer when the request carries some members' last assessments forward; nothing when it carries none.
       # What a compact carried member shows, only when one prints compactly; which facts fire on one and when that calls
       # for judging it again, only when one fires; and what to do with one whose assessment cites an open finding, only
-      # when one does.
+      # when one does; and what to do with one whose file change is unknown, only when one has it.
       #: () -> Instruction
       def carried_forward_instruction
         carry = Prompts.text("assess-every-member/judge-the-set-with-carried-assessments")
         compact = Prompts.text("assess-every-member/read-a-compact-carried-member")
         fires = Prompts.text("assess-every-member/judge-again-a-carried-member-a-fact-fires-on")
         citing = Prompts.text("assess-every-member/rewrite-a-carried-assessment-citing-a-finding-you-decide")
+        unknown = Prompts.text("assess-every-member/read-the-file-of-a-carried-member-whose-file-change-is-unknown")
         Instruction.new("carried_forward_instruction",
                         [[carry, @members.carried_forward?], [compact, @members.carried_compactly?],
-                         [fires, @members.fired.any?], [citing, @members.citing_open_findings?]])
+                         [fires, @members.fired.any?], [citing, @members.citing_open_findings?],
+                         [unknown, @members.file_change_unknown?]])
       end
     end
   end

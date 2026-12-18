@@ -140,19 +140,20 @@ module Principles
         shown = carried.shown(member.id) { |locator, sha| evidence_changed?(locator, sha) }
         kept = shown["carried_forward"] or return shown
 
-        Models::CarriedMember.new(kept, file_changed_outside_member: file_changed_outside(member),
+        Models::CarriedMember.new(kept, file_change: file_change_outside(member),
                                         open_elsewhere: elsewhere.open_beside?(member.id),
                                         open_here: @record&.open_ids_on(member.key) || []).shown
       end
 
-      # Whether member's file changed since the last full audit's base commit; nil with no such commit, as outside git,
-      # and for a plugin member, whose file git holds no history of.
-      #: (Models::Member) -> bool?
-      def file_changed_outside(member)
-        base = @completed&.base_commit or return
-        return if member.plugin_reference
+      # Whether member's file changed since the last full audit's base commit: nothing said with no such commit, as
+      # outside git, or for a plugin member, whose file git holds no history of; unknown where this history lacks it.
+      #: (Models::Member) -> Models::FileChangeOutsideMember
+      def file_change_outside(member)
+        base = @completed&.base_commit
+        return Models::FileChangeOutsideMember::NOT_SAID if base.nil? || member.plugin_reference
+        return Models::FileChangeOutsideMember::UNKNOWN unless @history.holds?(base)
 
-        @history.commits_since(base, member.path).any?
+        Models::FileChangeOutsideMember.new(@history.commits_since(base, member.path).any?)
       end
 
       # Whether the evidence at locator no longer hashes to sha, or can no longer be found.

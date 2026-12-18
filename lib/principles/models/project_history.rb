@@ -32,6 +32,7 @@ module Principles
         @files = files
         @head = CapturedHead.new(repository) #: CapturedHead
         @tracked_paths = nil #: TrackedPaths?
+        @held = {} #: Hash[String, bool]
       end
 
       # Every path git tracks, as git spells it, read once for the command; none outside git.
@@ -82,9 +83,10 @@ module Principles
                      .including("revision" => revision)
       end
 
-      # Whether this history holds commit, which a shallow or squashed clone may lack though a record names it.
+      # Whether this history holds commit, which a shallow or squashed clone may lack though a record names it; asked of
+      # git once per commit for the command, however many members were last judged at it.
       #: (String) -> bool
-      def holds?(commit) = !@repository.commit_of(commit).nil?
+      def holds?(commit) = @held.fetch(commit) { @held[commit] = !@repository.commit_of(commit).nil? }
 
       # Each file the commits after commit, a full sha, changed up to HEAD that the project still holds.
       #: (String) -> Array[String]

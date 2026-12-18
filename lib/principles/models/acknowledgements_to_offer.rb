@@ -33,6 +33,13 @@ module Principles
         self_checked.select { |id| sets.find { it.include?(id) }&.then { listed_beside?(it) } }
       end
 
+      # The principles, but those whose records wait on an upgrade, whose changed members no one-member audit may
+      # judge only because this history lacks the commit they were last judged at.
+      #: () -> Array[String]
+      def outside_history
+        @maps.select(&:judged_outside_history?).map(&:principle_id) - @except
+      end
+
       private
 
       # The sets to offer: those grouped, with every set holding a member --short checks joined into one across their

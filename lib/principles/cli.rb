@@ -134,16 +134,28 @@ module Principles
       return printed(visible(Views::PrintedJson.text(result))) unless result.is_a?(Views::Lines)
 
       # Flushed, or a shell merging the two would show stdout's rows after the command stderr ends with.
-      @stdout.print(result.stdout)
-      @stdout.flush
+      written_out(result.stdout)
       @stderr.print(result.stderr)
       result.status
     end
 
     #: (String) -> Integer
     def printed(text)
-      @stdout.puts(text)
+      written_out(text.end_with?("\n") ? text : "#{text}\n")
       0
+    end
+
+    # Writes text to stdout and flushes it, so a write that fails fails here and not at exit. A reader that closed
+    # early, as `| head -1` does, took what it wanted, and nothing is left for the agent to clear, so a broken pipe
+    # ends the write with no refusal and the run keeps the status its result carries. Not 141, the status of a run
+    # SIGPIPE ends: without pipefail the agent sees the reader's status anyway, and with it 141 reads as a failure of
+    # a result that was whole, and would hide list-member-problems --short's 3. Any other failure still refuses.
+    #: (String) -> void
+    def written_out(text)
+      @stdout.print(text)
+      @stdout.flush
+    rescue Errno::EPIPE
+      nil
     end
 
     #: (?project_lookup: (^() -> Models::Project)?) -> Controllers::Help

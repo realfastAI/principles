@@ -83,7 +83,7 @@ module Principles
         commit_first = next_action.commit_first
         return view.at_session_start(lines, changed: problems.assessed_changes, commit_first:) if session_start
 
-        view.for_an_agent(lines, report, commit_first:)
+        view.for_an_agent(lines, report, acknowledging: next_action.acknowledges?, commit_first:)
       end
 
       # list-member-problems' JSON result for map id, or every map, without the files it wrote.
@@ -144,7 +144,7 @@ module Principles
       #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade) -> Views::AcknowledgementsOffered
       def offered(problems, waiting)
         offer = problems.acknowledgements(except: waiting.principles)
-        Views::AcknowledgementsOffered.new(offer.together, last: offer.last)
+        Views::AcknowledgementsOffered.new(offer.together, last: offer.last, outside_history: offer.outside_history)
       end
     end
   end

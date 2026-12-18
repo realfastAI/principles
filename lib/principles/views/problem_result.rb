@@ -91,7 +91,8 @@ module Principles
         after = [*commanding, mapping.notice, *no_baseline.map(&:to_s), *mapping.actions, *widening,
                  *facts.waiting.lines]
         ProblemNextAction.new(commit_first: commit, after_commit: after,
-                              names_a_command: names_a_command?(commit, commanding + widening, no_baseline, mapping))
+                              names_a_command: names_a_command?(commit, commanding + widening, no_baseline, mapping),
+                              acknowledges: facts.acknowledges?)
       end
 
       # The actions for report that name a command each, given facts: the audits of changed members, then the
@@ -130,20 +131,23 @@ module Principles
       def changed_action(report, acknowledgeable, waits)
         changed = report.fetch("members").group_by { it.fetch("principle") }
                         .except(*waits, *report.fetch("awaiting_first_audit", []))
-        full = changed.filter_map { |id, members| full_audit_line(id, members, acknowledgeable.members_of(id)) }
+        full = changed.filter_map { |id, members| full_audit_line(id, members, acknowledgeable) }
         acknowledging = acknowledgeable.lines(@invocation)
         lines = [*(ACKNOWLEDGE_LEAD unless acknowledging.empty?), *acknowledging, *full]
         lines.empty? ? nil : lines.join("\n")
       end
 
-      # The full audit of principle id, for its changed members no acknowledgement may judge, or nil when the
-      # acknowledgement takes in every one.
-      #: (String, Array[Hash[String, untyped]], Array[String]) -> String?
-      def full_audit_line(id, members, acknowledgeable)
-        return if members.all? { acknowledgeable.include?(it.fetch("id")) }
+      # The full audit of principle id, for its changed members no acknowledgement offered may judge, saying why when
+      # it is that this history lacks the commit they were last judged at, or nil when the acknowledgement takes in
+      # every one.
+      #: (String, Array[Hash[String, untyped]], AcknowledgementsOffered) -> String?
+      def full_audit_line(id, members, offered)
+        acknowledged = offered.members_of(id)
+        return if members.all? { acknowledged.include?(it.fetch("id")) }
 
-        other = acknowledgeable.empty? ? "" : " other"
-        "Audit #{id} in full to judge its#{other} changed members: #{@invocation.full_audit(id)}"
+        other = acknowledged.empty? ? "" : " other"
+        "Audit #{id} in full to judge its#{other} changed members#{offered.why_in_full(id)}: " \
+          "#{@invocation.full_audit(id)}"
       end
 
       # Members compared only with the commit that mapped them have never been assessed, so neither "changed" nor

@@ -5,6 +5,7 @@ require_relative "../data/request_logging_folder"
 require_relative "../error"
 require_relative "carrier_kind"
 require_relative "distinctive_lines"
+require_relative "measured_line"
 require_relative "member"
 require_relative "member_text_as_sent"
 require_relative "misspelt_member_id"
@@ -35,15 +36,13 @@ module Principles
         #: String
         attr_reader :principle, :member
 
-        #: Array[String]
-        attr_reader :lines
-
         #: (principle: String, member: String, mapped: Member, lines: Array[String], carrier: CarrierKind) -> void
         def initialize(principle:, member:, mapped:, lines:, carrier:)
           @principle = principle
           @member = member
           @mapped = mapped
           @lines = lines.dup.freeze #: Array[String]
+          @measured = lines.map { MeasuredLine.new(it) }.freeze #: Array[MeasuredLine]
           @carrier = carrier
           freeze
         end
@@ -81,6 +80,18 @@ module Principles
         #: () -> String
         def id = @mapped.id
 
+        # The names it is known by: its key, and its id once a move has left them apart.
+        #: () -> Array[String]
+        def names = [member, id].uniq
+
+        # Whether name is its key or its id.
+        #: (String) -> bool
+        def named?(name) = names.include?(name)
+
+        # The fixed string a request line must hold for each of its lines to be found there, as MeasuredLine gives it.
+        #: () -> Array[String]
+        def searched = @measured.map(&:searched)
+
         # Whether it has no line long enough to be told apart from common text, so no logged request can show it.
         #: () -> bool
         def too_short? = @lines.empty?
@@ -115,35 +126,27 @@ module Principles
           end
         end
 
-        # What occurring, the occurrences of its lines in one place as [line, offset], measure there: the share of its
-        # lines they are, their bytes, each occurrence counted, how many there are, and where each starts.
-        #: (Array[[String, Integer]]) -> Hash[String, untyped]
+        # What occurring, the occurrences of its lines in one place as [line, offset, bytes], measure there: the share
+        # of its lines they are, their bytes as sent, each occurrence counted, how many there are, and where each
+        # starts.
+        #: (Array[[String, Integer, Integer]]) -> Hash[String, untyped]
         def measures(occurring)
           { "share" => occurring.map(&:first).uniq.size.fdiv(@lines.size),
-            "bytes" => occurring.sum { |line, _| line.bytesize }, "count" => occurring.size,
-            "offsets" => occurring.map(&:last).sort }
+            "bytes" => occurring.sum { |_, _, bytes| bytes }, "count" => occurring.size,
+            "offsets" => occurring.map { |_, offset, _| offset }.sort }
         end
 
-        # Each occurrence of its lines in matches, as [line, offset], offset the byte in its string the occurrence
-        # starts at. holding gives the patterns each matched line holds, so only those are looked for in it.
-        #: (Array[Data::KeptLine], Hash[String, Array[String]]) -> Array[[String, Integer]]
+        # Each occurrence of its lines in matches, as [line, offset, bytes], offset the byte in its string the
+        # occurrence starts at and bytes its size as sent. holding gives the patterns each matched line holds, so only
+        # the lines searched by one of those are looked for in it.
+        #: (Array[Data::KeptLine], Hash[String, Array[String]]) -> Array[[String, Integer, Integer]]
         def occurrences(matches, holding)
           matches.flat_map do |kept|
-            text = kept.text
-            (@lines & holding.fetch(text, [])).flat_map { |line| starts(text, line).map { [line, kept.offset + it] } }
+            held = holding.fetch(kept.text, [])
+            @measured.select { held.include?(it.searched) }.flat_map do |line|
+              line.occurrences_in(kept.text).map { |start, bytes| [line.text, kept.offset + start, bytes] }
+            end
           end
-        end
-
-        # The byte offset of each occurrence of line in text, each found after the one before it ends.
-        #: (String, String) -> Array[Integer]
-        def starts(text, line)
-          found = [] #: Array[Integer]
-          from = 0
-          while (start = text.byteindex(line, from))
-            found << start
-            from = start + line.bytesize
-          end
-          found
         end
       end
 
@@ -207,21 +210,22 @@ module Principles
         freeze
       end
 
-      # Only the members whose keys are named, so the scan looks for their lines alone; refused as unknown_member for
-      # a key no member has, naming the key it is spelled like, since a misspelt one would list nothing.
+      # Only the members named, each by its key or its id, since show-principle prints a moved member's id, so the scan
+      # looks for their lines alone; refused as unknown_member for a name no member has, naming the key or id it is
+      # spelled like, since a misspelt one would list nothing.
       #: (Array[String]) -> MembersInLoggedRequests
-      def only(keys)
-        known = @members.map(&:member)
-        unknown = keys.find { !known.include?(it) }
+      def only(names)
+        known = @members.flat_map(&:names)
+        unknown = names.find { |name| @members.none? { it.named?(name) } }
         raise unknown_member(unknown, known) if unknown
 
-        self.class.new(@members.select { keys.include?(it.member) })
+        self.class.new(@members.select { |member| names.any? { member.named?(it) } })
       end
 
       # Every line a member is measured by, once each, and the logged request's path a quoting request holds, for
       # the scan to find.
       #: () -> Array[String]
-      def patterns = [*@members.flat_map(&:lines), QUOTED].uniq
+      def patterns = [*@members.flat_map(&:searched), QUOTED].uniq
 
       # How many members have each status, every status counted, then each member with where it was seen, given the
       # scan's requests, each with its kind where its shape was read, its matches and the tools it found deferred, how
@@ -243,12 +247,12 @@ module Principles
 
       private
 
-      # The refusal for key, which no mapped member has, with the one it is spelled like, if any.
+      # The refusal for name, which is no mapped member's key or id, with the one it is spelled like, if any.
       #: (String, Array[String]) -> Error
-      def unknown_member(key, known)
-        unknown = "#{key} is not a mapped member's key"
+      def unknown_member(name, known)
+        unknown = "#{name} is not a mapped member's key or id"
         repair = "Run show-members-in-logged-requests without --member to list every member's key."
-        closest = MisspeltMemberId.new(key).closest(known)
+        closest = MisspeltMemberId.new(name).closest(known)
         return Error.new("unknown_member", unknown, repair) unless closest
 
         Error.new("unknown_member", "#{unknown}; did you mean #{closest}?", repair).including("did_you_mean" => closest)

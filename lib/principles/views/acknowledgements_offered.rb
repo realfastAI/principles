@@ -14,19 +14,32 @@ module Principles
     # whose check is this tool's own list-member-problems --short, which the model puts last.
     class AcknowledgementsOffered
       # groups gives, for each set of principle ids, the members they acknowledge together; last, the members whose
-      # check is this tool's own --short.
-      #: (Hash[Array[String], Array[String]], ?last: Array[String]) -> void
-      def initialize(groups, last: [])
+      # check is this tool's own --short; outside_history, the principles whose other changed members none may judge
+      # only because this history lacks the commit they were last judged at.
+      #: (Hash[Array[String], Array[String]], ?last: Array[String], ?outside_history: Array[String]) -> void
+      def initialize(groups, last: [], outside_history: [])
         @groups = groups
         @last = last
+        @outside_history = outside_history
         freeze
       end
 
       NONE = new({}) #: AcknowledgementsOffered
 
+      # Whether any acknowledgement is offered.
+      #: () -> bool
+      def any? = !@groups.empty?
+
       # The members an acknowledgement takes in for principle id.
       #: (String) -> Array[String]
       def members_of(id) = @groups.select { |ids, _| ids.include?(id) }.values.flatten
+
+      # Why principle id's other changed members are audited in full, when it is that this history lacks the commit
+      # they were last judged at; "" otherwise.
+      #: (String) -> String
+      def why_in_full(id)
+        @outside_history.include?(id) ? ", as this history lacks the commit they were last judged at" : ""
+      end
 
       # Each acknowledgement's command, filled and shell-quoted so the agent types no id, through invocation; a set
       # holding a member in last after a line asking to acknowledge it last, since its check exits as --short does
