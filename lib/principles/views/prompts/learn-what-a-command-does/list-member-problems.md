@@ -51,14 +51,15 @@ when it prints a row or a count. Every refusal exits 1 with a single line of JSO
 writes there when it refuses, whose `code` names it, such as `broken_members` (a member that cannot be found or read),
 `principles_folder_not_moved` (a project state to repair) or `unsupported_ruby` (no supported Ruby runs this tool).
 Other programs, such as an rbenv shim, may write other lines there, and codes may be added: a code a hook does not know
-is still a refusal to read. A usage error exits 2. When it does not refuse, stderr carries what to do next, after a line
-on each row's last field, its commands naming `--project` if given it, else run in the project it names once, and says
-when there are no maps, or members with no baseline, that an empty stdout would hide, else `Nothing changed (N
-members).` A changed member stays listed until an audit takes it in: a notice, not a gate on commits.
+is still a refusal to read. A usage error exits 2. When it does not refuse, stdout carries what to do next after the
+rows: a line on each row's last field, then commands naming `--project` if given it, else run in the project it names
+once. It also says when there are no maps, or members with no baseline. With nothing to say, stdout is empty and stderr
+says `Nothing changed (N members).` A changed member stays listed until an audit takes it in: a notice, not a gate on
+commits.
 For a post-commit hook, run: %{executable} list-member-problems --short || true
-A heartbeat can compare each line's commit with the last one it reported. `--short --session-start SOURCE`, for the
+A heartbeat can compare each row's commit with the last one it reported. `--short --session-start SOURCE`, for the
 session-start hook, prints one line instead: a changed principle's count and this command for it, to run before the
-user's task, or, for several, their count and `--short`, which lists them.
+user's task, or, for several, their count and `--short`, which lists them. What to do next stays on its stderr.
 
 `--commits-after COMMIT --hook-event EVENT` is for a Claude Code hook that runs after a Bash call, so a long session
 learns of a member it changed at the commit that changed it, not only at its next start. The plugin's after-commit hook

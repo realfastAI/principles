@@ -20,9 +20,9 @@ module Principles
       #: (wrote: Array[String], wired_without_recurring_costs: bool) -> Hash[String, untyped]
       def turned_on(wrote:, wired_without_recurring_costs:)
         now_read = "Tell your person that principles now reads this project's Claude Code transcripts, " \
-                   "printing only kinds of cost, counts, times and program names, and that they can withdraw it with " \
-                   "#{@invocation.in_project("turn-off-transcript-reading")}. To read the recurring costs: " \
-                   "#{@invocation.in_project("list-recurring-costs")}"
+                   "printing only kinds of cost, counts, times, program names and session ids, and that they " \
+                   "can withdraw it with #{@invocation.in_project("turn-off-transcript-reading")}. " \
+                   "To read the recurring costs: #{@invocation.in_project("list-recurring-costs")}"
         next_action = RecurringCostsHookOffer.new(@invocation).after(now_read, due: wired_without_recurring_costs)
         { "status" => "transcript_reading_on", "wrote" => wrote, "next_action" => next_action }
       end

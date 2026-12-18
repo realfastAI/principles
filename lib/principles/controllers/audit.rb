@@ -143,28 +143,27 @@ module Principles
       end
 
       # The open findings in the form the options ask for: the session-start hook's one line with --short, a line each
-      # with --lines, or the full list.
+      # with --lines, or the full list, the latter two of only the one a finding_id names when it names one.
       #: (String?, Hash[String, untyped]) -> untyped
       def listed_open_findings(id, options)
         return open_findings_line(id, options) if options["short"]
-        return open_findings_lines(id) if options["lines"]
 
-        open_findings(id)
+        left_open = Models::FindingsLeftOpen.of(open_records(id)).selected(id, options["finding_id"])
+        options["lines"] ? open_findings_lines(left_open) : open_findings(id, left_open)
       end
 
-      # Each open finding on a line, with whom it waits on and how long it has been open until now.
-      #: (String?) -> Views::Lines
-      def open_findings_lines(id)
-        now = Time.now.utc
-        Views::FindingsResult.new(invocation).lines(open_records(id).flat_map(&:left_open).map { it.moving_at(now) })
+      # Each finding left_open holds on a line, with whom it waits on and how long it has been open until now.
+      #: (Models::FindingsLeftOpen) -> Views::Lines
+      def open_findings_lines(left_open)
+        Views::FindingsResult.new(invocation).lines(left_open.moving_at(Time.now.utc))
       end
 
-      # The findings the last completed audit of map id, or of every map, deferred or accepted. Across
-      # every map, it names each principle whose record a later copy wrote, so a list left without one that cannot be
-      # read does not look whole.
-      #: (String?) -> Hash[String, untyped]
-      def open_findings(id)
-        listed = Models::FindingWriteUps.of(@project, open_records(id)).listed
+      # The findings left_open holds that the last completed audit of map id, or of every map, deferred or accepted.
+      # Across every map, it names each principle whose record a later copy wrote, so a list left without one that
+      # cannot be read does not look whole.
+      #: (String?, Models::FindingsLeftOpen) -> Hash[String, untyped]
+      def open_findings(id, left_open)
+        listed = Models::FindingWriteUps.new(@project, left_open.to_a).listed
         result = Views::FindingsResult.new(invocation).open(listed)
         waiting = id ? [] : @principles.ids.filter_map { older_copies.waiting_on_an_upgrade(it) }
         result = result.merge("records_waiting_on_an_upgrade" => waiting.map(&:to_h)) unless waiting.empty?
@@ -178,8 +177,9 @@ module Principles
       def open_findings_line(id, options)
         records = open_records(id)
         waiting = Models::FindingsLeftOpen.of(records).waiting_at(Time.now.utc)
-        Views::OpenFindingsLine.new(invocation).short(waiting, Models::FindingWriteUps.of(@project, records).not_found,
-                                                      source: options["session_start"] || "startup")
+        not_found = Models::FindingWriteUps.of(@project, records).not_found
+        Views::OpenFindingsLine.new(invocation, principle_id: id)
+                               .short(waiting, not_found, source: options["session_start"] || "startup")
       end
 
       # The records whose open findings list-open-findings reads: id's, refused when a later copy wrote it in a

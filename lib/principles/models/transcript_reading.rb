@@ -54,8 +54,8 @@ module Principles
         raise Error.new("transcript_reading_off",
                         "Reading this project's Claude Code transcripts is off until your person says yes.",
                         "Ask your person, on its own and with your recommendation, whether principles may read this " \
-                        "project's Claude Code transcripts, printing only kinds of cost, counts, times and program " \
-                        "names, never their text; a no leaves this command refusing. On a yes, run " \
+                        "project's Claude Code transcripts, printing only kinds of cost, counts, times, program " \
+                        "names and session ids, never their text; a no leaves this command refusing. On a yes, run " \
                         "#{Error::EXECUTABLE} turn-on-transcript-reading, then this again.")
       end
 

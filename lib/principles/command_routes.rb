@@ -60,7 +60,7 @@ module Principles
       "list-member-problems" => Route.new(Controllers::MemberProblemsReport, %w[id?]),
       "show-principle" => Route.new(Controllers::Inventory, %w[id]),
       "show-audit" => Route.new(Controllers::Audit, %w[id]),
-      "list-open-findings" => Route.new(Controllers::Audit, %w[id?]),
+      "list-open-findings" => Route.new(Controllers::Audit, %w[id? finding_id?]),
       "show-meta-principle-passage" => Route.new(Controllers::MetaPrincipleSetup, []),
       "create-principle" => Route.new(Controllers::Mapping, %w[id]),
       "remove-principle" => Route.new(Controllers::Mapping, %w[id]),

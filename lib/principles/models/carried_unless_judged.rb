@@ -29,6 +29,13 @@ module Principles
         answer.merge("member_assessments" => assessments.map { marker_if_left(it) })
       end
 
+      # How many of answer's member assessments carry the last one forward, each a marker or a slot left as printed.
+      #: (untyped) -> Integer
+      def self.count(answer)
+        assessments = read(answer)["member_assessments"]
+        assessments.is_a?(Array) ? assessments.count { it.is_a?(Hash) && it["carried_forward"] == true } : 0
+      end
+
       # assessment as the marker carrying the last one forward when its assessment is left as printed; else as sent.
       #: (untyped) -> untyped
       def self.marker_if_left(assessment)

@@ -7,6 +7,7 @@ require_relative "after_commit_hook_options"
 require_relative "session_start_options"
 require_relative "list_open_findings_options"
 require_relative "record_format_options"
+require_relative "show_answer_check_options"
 require_relative "turn_on_request_logging_options"
 require_relative "show_members_in_logged_requests_options"
 require_relative "list_principles_options"
@@ -168,7 +169,7 @@ module Principles
     # Options checked together, each set owning what is wrong with it as given: --session-start, the
     # after-commit hook's pair on the command it runs, the audit start-audit begins, the one member show-principle
     # prints, the forms list-open-findings, show-members-in-logged-requests and list-principles print and what
-    # submit-answer does to a record's format; the first fault is refused.
+    # submit-answer does to a record's format, and the form show-answer-check prints; the first fault is refused.
     #: (String) -> void
     def check_combined_options(name)
       fault = option_sets(name).filter_map(&:fault).first or return
@@ -178,15 +179,20 @@ module Principles
     # Each set of options checked together for command name, in the order their faults are refused.
     #: (String) -> Array[untyped]
     def option_sets(name)
-      hook = (AfterCommitHookOptions.new(@options) if name == AfterCommitHookOptions::COMMAND)
-      principles = (ListPrinciplesOptions.new(@options) if name == ListPrinciplesOptions::COMMAND)
-      principle = (ShowPrincipleOptions.new(@options) if name == ShowPrincipleOptions::COMMAND)
+      hook = for_command(AfterCommitHookOptions, name)
+      principles = for_command(ListPrinciplesOptions, name)
+      principle = for_command(ShowPrincipleOptions, name)
       start_audit = StartAuditOptions.new(@options, several_ids: several_ids?(name))
       [SessionStartOptions.new(@options), hook, start_audit, LoggedRequestsWindowOptions.new(@options),
-       ListOpenFindingsOptions.new(@options),
+       ListOpenFindingsOptions.new(@options, finding_id: positionals.bindings["finding_id"]),
        ShowMembersInLoggedRequestsOptions.new(@options), RecordFormatOptions.new(@options),
+       ShowAnswerCheckOptions.new(@options),
        TurnOnRequestLoggingOptions.new(@options), principles, principle].compact
     end
+
+    # The options options_class checks, built only when name is the one command they belong to.
+    #: (untyped, String) -> untyped
+    def for_command(options_class, name) = (options_class.new(@options) if name == options_class.const_get(:COMMAND))
 
     # Whether command name is start-audit given more than one principle id.
     #: (String) -> bool

@@ -67,8 +67,8 @@ module Principles
       #: () -> Array[String]
       def instruction_fields = printed_instructions.map(&:field)
 
-      # The id of each carried member a fact fires on.
-      #: () -> Array[String]
+      # The facts that fire on each carried member any fires on, by its id.
+      #: () -> Hash[String, Array[String]]
       def fired = @members.fired
 
       # The parts of the context start-audit --part prints alone, each member's with its lines now, by id, from texts,
@@ -190,16 +190,18 @@ module Principles
       end
 
       # How to answer when the request carries some members' last assessments forward; nothing when it carries none.
-      # What a compact carried member shows, and what prints one whole, only when one prints compactly; and what to do
-      # with one whose assessment cites an open finding, only when one does.
+      # What a compact carried member shows, only when one prints compactly; which facts fire on one and when that calls
+      # for judging it again, only when one fires; and what to do with one whose assessment cites an open finding, only
+      # when one does.
       #: () -> Instruction
       def carried_forward_instruction
         carry = Prompts.text("assess-every-member/judge-the-set-with-carried-assessments")
         compact = Prompts.text("assess-every-member/read-a-compact-carried-member")
+        fires = Prompts.text("assess-every-member/judge-again-a-carried-member-a-fact-fires-on")
         citing = Prompts.text("assess-every-member/rewrite-a-carried-assessment-citing-a-finding-you-decide")
         Instruction.new("carried_forward_instruction",
                         [[carry, @members.carried_forward?], [compact, @members.carried_compactly?],
-                         [citing, @members.citing_open_findings?]])
+                         [fires, @members.fired.any?], [citing, @members.citing_open_findings?]])
       end
     end
   end

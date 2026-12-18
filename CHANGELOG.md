@@ -13,6 +13,31 @@ The agent's mechanics are the means, never the lead: do not open with "An agent 
 
 ## Unreleased
 
+## [0.1.10] - 2026-12-18
+
+### Added
+
+- **Your agent's full audit reads less where members were judged only for acknowledged edits or are carried.** `principles start-audit ID --as read-to-judge` leaves their text out, with the command that reads it, to run where an edit or a change elsewhere could leave a line stale. On a principle with a 63 KB script, the read was 64,319 bytes of a 134,795-byte request. Where every member is judged on its text, the read is still whole. Not yet run by a user outside this project.
+- **Your agent can read an answer check's verdict without a script to cut it down.** `principles show-answer-check --short` prints, a line each, the verdict, the files a submit would write, each finding raised and each earlier finding decided, each check's result as reported, the findings left open on the principle, and the submit to run. On a full audit here it printed 898 bytes instead of 2,252; where an answer opens no correction, the full check is already short, and `--short` can run a little longer. Not yet run by a user outside this project.
+- **Your agent can read a submitted audit's outcome without a script.** `principles submit-answer --short` keeps the verdict, the ids, the files to commit and a short next step, and still says not to commit an open correction record: 1,518 bytes instead of 12,703 on a full audit here. Not yet run by a user outside this project.
+- **Your agent can list the calls behind a recurring cost without reading transcripts by hand.** `principles list-recurring-costs --calls SHAPE` lists each call one row counts, by its time, session, main session or subagent, and command, with no text from a transcript.
+
+### Changed
+
+- **Your agent sees which facts fired on a carried member in a full audit, and when each calls for judging it again.** `principles start-audit ID` names each fact that fired on a carried member, such as its file changing outside it or a finding open on it, and says when each calls for reading the member again. Not yet run by a user outside this project.
+- **Your agent asks once for the audit parts and the answer to fill, then runs two printed commands.** When `principles start-audit ID --part response_template` is given beside other parts, the refusal prints both calls ready to run: one for the other parts, and one saving the answer where the index says, replacing any answer saved there. **Breaking:** that refusal now exits 1, as other refusals do, not 2. Run so far by one user outside this project, not yet in this project's own work.
+- **Your agent judges a member's acknowledged edits without going to git for old text that was too long to print.** Where a change was left out for its length, the read now prints its old changed lines themselves. No change here is that long now, so this has run only in specs.
+- **Your agent sees what a full audit's request holds, and its size, before reading it.** `principles start-audit ID --as read-to-judge` opens with the request's total bytes and its parts a line each, and every step names that one read. The logged requests' part is listed only once something is logged, and its size is not in the total. The question whether teammates' copies can read a raised record comes after the answer is judged. On one principle here the index took 5,477 bytes and the read 35,225 of 41,744. Not yet run by a user outside this project.
+- **Your agent can tell what each open finding is about from the short list.** `principles list-open-findings --lines` gives each finding's problem in up to 120 characters, and `principles list-open-findings PRINCIPLE FINDING_ID` reads one whole. Here 19 findings took 5,656 bytes, against 29,855 for the full list. Not yet run by a user outside this project.
+- **Your agent can find every place that states a rule in a tenth of the context.** `principles show-principle ID --lines` gives each place one line. Here a 21-place principle took 2,566 bytes instead of 30,481.
+- **Your agent reaches the short forms from the steps it is printed.** A full audit's or a correction's fill step now ends on `principles show-answer-check --short`, a submit printed where no correction opens or completes carries `--short`, and `principles list-principles` points to `show-principle ID --lines`. The check costs one more round, and is where a dropped write-up or a deferral written up nowhere is asked about.
+
+### Fixed
+
+- **Your agent reads what to do next with the changed members, even when it reads only the main output.** `principles list-member-problems --short` printed the rows on stdout and its next steps and the commands to run on stderr, so an agent that captured stdout alone saw what changed and not what to do; both now come on stdout, rows first, in the same bytes. **Breaking:** a script that read the rows from stdout should keep only the lines with tab-separated fields; the exit status is unchanged, and a run with nothing to report still leaves stdout empty.
+- **Your agent no longer meets a failing command or a refusal at three of an audit's printed steps.** In a clone without the last audit's base commit, such as a shallow one, `principles start-audit ID` printed a `git log` over that commit, which git refused; it now says the commit is not in this history and to judge each member and earlier finding from its text now. An audit request's `answer_with` now names the answer check first, as its next step does, and `principles list-member-problems --short` prints "Commit ... first" before what its rows ask for, so an agent acting line by line no longer runs an audit that is refused. In a shallow clone, an acknowledgement `list-member-problems` offers can still be refused; a full audit then does instead. Run so far by one user outside this project, not yet in this project's own work.
+- **Your agent sees what a long, hard-wrapped finding is about from its one line.** `principles list-open-findings --lines` cut such a finding's problem at its first line break, sometimes to a few words; it now reads the line breaks as spaces before cutting to 120 characters. Not yet run by a user outside this project.
+
 ## [0.1.9] - 2026-12-18
 
 ### Added

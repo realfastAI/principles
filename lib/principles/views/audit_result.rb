@@ -40,20 +40,26 @@ module Principles
         output.with_correction_to_fill(acceptable, @invocation, answer_file)
       end
 
-      # show-answer-check: the answer passed every check, and what submitting it would write. open_findings_will_print
-      # previews each written-up finding's write_up_opening, and is nil when the record would keep none.
-      # map_entry_changes gives each claimed map entry's changed role and check, left out when there is none.
-      # answer_file is the --file value the answer was checked from, which the submit command gives again.
-      #: (String, Array[String], answer_file: String, ?open_findings_will_print: Array[Hash[String, untyped]]?,
-      #|  ?map_entry_changes: Array[Hash[String, untyped]]) -> Hash[String, untyped]
-      def acceptable(request_id, would_write, answer_file:, open_findings_will_print: nil, map_entry_changes: [])
-        submit = @invocation.submit_answer(request_id, file: answer_file)
+      # show-answer-check: the answer passed every check, and what submitting it would write. answer_file is the
+      # --file value the answer was checked from, which the submit command gives again, with --short when short_submit.
+      #: (String, Array[String], answer_file: String, ?short_submit: bool) -> Hash[String, untyped]
+      def acceptable(request_id, would_write, answer_file:, short_submit: false)
+        submit = @invocation.submit_answer(request_id, file: answer_file, short: short_submit)
         waits = "Submitting this answer writes nothing: the audit record already holds what it would write.\n"
         waits = "" unless would_write.empty?
-        result = { "status" => "answer_acceptable", "request_id" => request_id, "would_write" => would_write }
-        result = result.merge("open_findings_will_print" => open_findings_will_print) if open_findings_will_print
-        result = result.merge("map_entry_changes" => map_entry_changes) unless map_entry_changes.empty?
-        result.merge("next_action" => "#{waits}Submit the same answer unchanged, as you gave it: #{submit}")
+        { "status" => "answer_acceptable", "request_id" => request_id, "would_write" => would_write,
+          "next_action" => "#{waits}Submit the same answer unchanged, as you gave it: #{submit}" }
+      end
+
+      # show-answer-check's acceptable result with what the record will hold, before its next_action.
+      # open_findings_will_print previews each written-up finding's write_up_opening, and is nil when the record would
+      # keep none. map_entry_changes gives each claimed map entry's changed role and check, left out when there is none.
+      #: (Hash[String, untyped], open_findings_will_print: Array[Hash[String, untyped]]?,
+      #|  map_entry_changes: Array[Hash[String, untyped]]) -> Hash[String, untyped]
+      def previewing(acceptable, open_findings_will_print:, map_entry_changes:)
+        previews = { "open_findings_will_print" => open_findings_will_print,
+                     "map_entry_changes" => (map_entry_changes unless map_entry_changes.empty?) }.compact
+        acceptable.except("next_action").merge(previews, "next_action" => acceptable.fetch("next_action"))
       end
 
       # show-answer-check's acceptable result, with each prior finding whose write-up pointer the answer drops with
@@ -130,11 +136,12 @@ module Principles
         completed.merge("next_action" => [completed.fetch("next_action"), line].join("\n"))
       end
 
-      # Wraps a known judgement request with this run's project and answer command.
+      # Wraps a known judgement request, an assessment or correction, with this run's project and answer command: the
+      # check of the answer, which ends on its submit, as next_action names it.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def request(output)
-        submit = @invocation.submit_answer(output.fetch("request_id"))
-        output.merge("project" => @invocation.project, "answer_with" => submit)
+        check = @invocation.check_answer(output.fetch("request_id"))
+        output.merge("project" => @invocation.project, "answer_with" => check)
       end
 
       private

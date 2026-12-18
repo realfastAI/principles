@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "text_within"
 require_relative "write_up_pointer"
 
 module Principles
@@ -29,6 +30,17 @@ module Principles
       # What it says is wrong, or nil when the record kept no text for it.
       #: () -> String?
       def problem = @fields["problem"]
+
+      # The most characters of its problem list-open-findings --lines gives, enough to say what it is about.
+      PROBLEM_IN_BRIEF = 120
+
+      # What it says is wrong, its line breaks read as spaces and cut on a whole word to PROBLEM_IN_BRIEF characters,
+      # or nil when the record kept none: cut first, a hard-wrapped problem kept only its first line.
+      #: () -> String?
+      def problem_in_brief
+        stated = problem or return
+        TextWithin.on_one_line(stated, at_most: PROBLEM_IN_BRIEF).by_words
+      end
 
       # What its audit did about it: fixed, deferred or accepted.
       #: () -> String?

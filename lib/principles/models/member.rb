@@ -6,6 +6,7 @@ require_relative "locator"
 require_relative "meta_principle"
 require_relative "plugin_reference"
 require_relative "report_hooks"
+require_relative "text_within"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -117,6 +118,17 @@ module Principles
       # Display only: no command finds a member by it.
       #: () -> Hash[String, String]
       def named = @fields.slice("name")
+
+      # The most characters of its role show-principle --lines gives a member with no name, as list-open-findings
+      # --lines gives a problem.
+      ROLE_IN_BRIEF = 120
+
+      # What it carries in a few words, on one line: its name, else its role cut on a whole word to ROLE_IN_BRIEF
+      # characters.
+      #: () -> String
+      def in_brief
+        @fields["name"] || TextWithin.on_one_line(role.to_s, at_most: ROLE_IN_BRIEF).by_words
+      end
 
       # What add-member read of a plugin's file when it mapped it, its version and the hash of its text, which no
       # commit holds; nil for a project file.

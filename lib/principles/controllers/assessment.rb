@@ -6,6 +6,7 @@ require_relative "answer_phase"
 require_relative "../models/assessment_left_as_printed"
 require_relative "../models/audit"
 require_relative "../models/carried_unless_judged"
+require_relative "../models/new_findings"
 require_relative "../models/request_id"
 require_relative "../models/unchecked_members"
 require_relative "../models/undecided_findings"
@@ -21,6 +22,12 @@ module Principles
     # it answers and each member's assessment, then completes an audit with no findings or asks for the correction
     # of its findings.
     class Assessment < AnswerPhase
+      # An assessment that opens no correction completes the audit with no finding, and so no fix that changed another
+      # principle's members: its short result holds every next step.
+      # @override
+      #: (untyped) -> bool
+      def short_submit?(output) = output.correction_to_fill.nil?
+
       # The result of answering an assessment request, which checked_request found unchanged, with the prior findings
       # it listed, and the record change it makes, not yet written.
       # @override
@@ -63,6 +70,29 @@ module Principles
       # @override
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
       def pointers_dropped(submitted) = decided(submitted).changed.fetch("pointers_dropped")
+
+      # Each finding the answer raises, by id with its problem in brief, once the answer is checked.
+      # @override
+      #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
+      def raised_findings(submitted) = Models::NewFindings.new(submitted.response.fetch("findings", [])).in_brief
+
+      # How many carried assessments the answer keeps as last judged, a marker or a slot left as printed.
+      # @override
+      #: (Models::SubmittedAnswer) -> Integer
+      def carried_count(submitted) = Models::CarriedUnlessJudged.count(submitted.response)
+
+      # What the answer decides of each prior finding its request listed, in brief, once the answer is checked.
+      # @override
+      #: (Models::SubmittedAnswer) -> Array[Hash[String, String]]
+      def decided_findings(submitted)
+        response = submitted.response
+        submitted.prior_findings.in_brief(response["prior_finding_decisions"], response.fetch("findings", []))
+      end
+
+      # Each check result the assessment reports, as the record it writes keeps it.
+      # @override
+      #: (Array[Models::AuditRecord]) -> Array[Hash[String, untyped]]
+      def reported_checks(changes) = changes.flat_map { it.members.reported_checks }
 
       # The id of each prior finding its request listed that the answer's decisions, once checked, do not keep.
       # @override

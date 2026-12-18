@@ -47,7 +47,7 @@ module Principles
       #: (Hash[String, untyped], Hash[String, Hash[String, untyped]], String) -> Hash[String, untyped]
       def printed(answer, read_only, answer_file)
         members = answer.fetch("members").to_h { |id, entry| [id, { **read_only.fetch(id), **entry }] }
-        submit = @invocation.submit_answer(answer.fetch("request_id"), file: answer_file)
+        submit = @invocation.submit_answer(answer.fetch("request_id"), file: answer_file, short: true)
         { **answer, "members" => members, "answer_with" => submit }
       end
     end

@@ -50,18 +50,22 @@ module Principles
       # Both sides' lines while each is at most SHOWN_AT_MOST lines and together at most SHOWN_BYTES_AT_MOST less
       # taken, the bytes a request's other parts take beyond its usual ones, as a checked member's check_result
       # template does; else their changed region, with where it starts within the member and each side's
-      # length; else how many lines each side has.
-      #: (?taken: Integer) -> Hash[String, untyped]
-      def shown(taken: 0)
+      # length; else how many lines each side has. read_instead, the command that prints the lines left out, is named
+      # once beside them whenever some are, so the old text is not hunted for in git. Past the byte budget with no
+      # context, a side is left out only while leave_sides_out; a full audit, which prints the member's text, passes
+      # false, so its auditor reads the old changed lines here rather than in git.
+      #: (?taken: Integer, ?read_instead: String?, ?leave_sides_out: bool) -> Hash[String, untyped]
+      def shown(taken: 0, read_instead: nil, leave_sides_out: true)
         budget = SHOWN_BYTES_AT_MOST - taken
         sides = { "at_baseline" => @at_baseline, "now" => @now }
         return sides if within_line_limit?(sides.values) && bytes(sides.values) <= budget
 
         counts = sides.transform_values(&:length)
-        regions = regions_within(budget)
-        return { "omitted" => "too_long", "lines" => counts } unless within_line_limit?(regions.lines)
+        regions = regions_within(budget, leave_sides_out:)
+        read = read_instead ? { "read_instead" => read_instead } : {}
+        return { "omitted" => "too_long", "lines" => counts, **read } unless within_line_limit?(regions.lines)
 
-        { **regions.shown, "lines" => counts }
+        { **regions.shown, "lines" => counts, **(regions.left_out? ? read : {}) }
       end
 
       # Its changed regions with context unchanged lines around each, as a full audit's request shows a whole file
@@ -87,13 +91,15 @@ module Principles
       end
 
       # The changed regions with the most context, up to CONTEXT_LINES, whose lines fit budget; with none when no
-      # context fits, since the changed lines are what is judged, and then the sides first_changed_lines' span and
-      # read_the_change stand in for left out.
-      #: (Integer) -> ChangedRegions
-      def regions_within(budget)
+      # context fits, since the changed lines are what is judged, and then, while leave_sides_out, the sides
+      # first_changed_lines' span and read_the_change stand in for left out.
+      #: (Integer, leave_sides_out: bool) -> ChangedRegions
+      def regions_within(budget, leave_sides_out:)
         hunks = LineDiff.new(@at_baseline, @now).hunks
         all = most_context(hunks).downto(0).map { ChangedRegions.new(@at_baseline, @now, hunks: hunks, context: it) }
-        all.find { bytes(it.lines) <= budget } || all.fetch(-1).with_sides_left_out
+        found = all.find { bytes(it.lines) <= budget } and return found
+
+        leave_sides_out ? all.fetch(-1).with_sides_left_out : all.fetch(-1)
       end
 
       # ONE_LINE_CONTEXT_LINES when one run changed one line at most on each side, else CONTEXT_LINES.
@@ -112,9 +118,9 @@ module Principles
         freeze
       end
 
-      # That fact, in place of the lines.
-      #: () -> Hash[String, untyped]
-      def shown
+      # That fact, in place of the lines, which read_instead, given as MemberLines#shown takes it, does not print.
+      #: (?read_instead: String?, ?leave_sides_out: bool) -> Hash[String, untyped]
+      def shown(read_instead: nil, leave_sides_out: true) # rubocop:disable Lint/UnusedMethodArgument
         { "omitted" => "not_found_at_last_audit" }
       end
     end

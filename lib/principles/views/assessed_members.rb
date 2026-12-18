@@ -125,9 +125,11 @@ module Principles
       #: () -> bool
       def judged_afresh? = @members.any? { |member| !member["carried_forward"] }
 
-      # The id of each carried member a flag fires on.
-      #: () -> Array[String]
-      def fired = @members.select { it["carried_forward"] && it["flagged"] }.map { it.fetch("id") }
+      # The facts that fire on each carried member any fires on, by its id.
+      #: () -> Hash[String, Array[String]]
+      def fired
+        @members.select { it["carried_forward"] && it["fact_fires"] }.to_h { [it.fetch("id"), it.fetch("fact_fires")] }
+      end
 
       # Whether a carried member no flag fires on prints compactly, with no assessment.
       #: () -> bool
@@ -145,7 +147,7 @@ module Principles
 
       # Whether member is carried with no flag firing on it, so it prints compactly.
       #: (Hash[String, untyped]) -> bool
-      def compact?(member) = member["carried_forward"] && !member["flagged"]
+      def compact?(member) = member["carried_forward"] && !member["fact_fires"]
 
       # member's fields named in names, in that order.
       #: (Hash[String, untyped], Array[String]) -> Hash[String, untyped]

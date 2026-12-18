@@ -15,12 +15,15 @@ module Principles
       # prior is each finding the last audit deferred or accepted, as the request lists it; last_audited_commit is the
       # commit each evidence item's changed_since_last_audit compares against, or nil when none says.
       # placeholders is the text the answer printed alone gives the decision, naming what it may be, and each
-      # field a decision may give, which an answer leaves as printed to give none.
-      #: (Array[Hash[String, untyped]], placeholders: Hash[String, untyped], ?last_audited_commit: String?) -> void
-      def initialize(prior, placeholders:, last_audited_commit: nil)
+      # field a decision may give, which an answer leaves as printed to give none. base_held says whether this
+      # history holds last_audited_commit, without which no item says whether its text changed.
+      #: (Array[Hash[String, untyped]], placeholders: Hash[String, untyped], ?last_audited_commit: String?,
+      #|  ?base_held: bool) -> void
+      def initialize(prior, placeholders:, last_audited_commit: nil, base_held: true)
         @prior = prior
         @placeholders = placeholders
         @last_audited_commit = last_audited_commit
+        @base_held = base_held
         freeze
       end
 
@@ -77,16 +80,32 @@ module Principles
          [Prompts.text("assess-every-member/give-the-evidence-a-prior-finding-lacks"), marked_evidence_not_kept?]]
       end
 
-      # How to read each evidence item's changed_since_last_audit, naming the commit it compares against, holding only
-      # when an item carries it; none when no commit is named to compare against.
+      # How to read each evidence item's changed_since_last_audit, naming the commit it compares against, or, when this
+      # history lacks that commit, that no item says, then how to read its found_now, each holding only when an item
+      # carries the field it explains; none when no commit is named to compare against.
       #: () -> Array[[String, bool]]
       def evidence_since
-        return [] unless @last_audited_commit
+        commit = @last_audited_commit or return []
 
-        said = @prior.any? { |finding| finding["evidence"]&.any? { it.key?("changed_since_last_audit") } }
-        [[Prompts.text("assess-every-member/read-whether-each-prior-finding-s-evidence-changed",
-                       commit: @last_audited_commit), said]]
+        found = Prompts.text("assess-every-member/read-whether-each-prior-finding-s-evidence-is-found-now")
+        [[changed_or_not_held(commit), carried?(@base_held ? "changed_since_last_audit" : "found_now")],
+         [found, carried?("found_now")]]
       end
+
+      # How to read changed_since_last_audit against commit, or, when this history lacks it, that no item says.
+      #: (String) -> String
+      def changed_or_not_held(commit)
+        if @base_held
+          Prompts.text("assess-every-member/read-whether-each-prior-finding-s-evidence-changed", commit:)
+        else
+          Prompts.text("assess-every-member/judge-prior-findings-from-the-text-now-lacking-the-base",
+                       commit:)
+        end
+      end
+
+      # Whether any prior finding's evidence item carries field.
+      #: (String) -> bool
+      def carried?(field) = @prior.any? { |finding| finding["evidence"]&.any? { it.key?(field) } }
 
       # Whether any prior finding carries a waits_on line.
       #: () -> bool

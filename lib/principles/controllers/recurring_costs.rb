@@ -18,7 +18,9 @@ module Principles
           unknown(command) unless command == "list-recurring-costs"
           next pointer if options["short"]
 
-          listed(@project.transcript_reading.recurring_costs.counted(now: Time.now))
+          counted = @project.transcript_reading.recurring_costs.counted(now: Time.now)
+          shape = options["calls"]
+          shape ? calls(counted, shape) : listed(counted)
         end
       end
 
@@ -36,13 +38,26 @@ module Principles
                                                 listing: invocation.without_project.in_project("list-recurring-costs"))
       end
 
+      # The calls counted under one shape, handed to the view as plain values.
+      #: (Models::RecurringCosts::Counted, String) -> Hash[String, untyped]
+      def calls(counted, shape)
+        calls = counted.calls_of(shape).map { [it.at, it.origin.subagent, it.origin.session, it.program] }
+        Views::RecurringCostsResult.new.calls(window: window(counted), shape:, calls:)
+      end
+
       # What the window held, handed to the view as plain values.
       #: (Models::RecurringCosts::Counted) -> Hash[String, untyped]
       def listed(counted)
         rows = counted.rows.map { [it.count, it.subagents, it.latest, it.shape, it.programs] }
-        Views::RecurringCostsResult.new.listed(days: counted.days, transcripts: counted.transcripts,
-                                               tool_calls: [counted.tool_calls, counted.subagent_calls],
-                                               unread: counted.unread, rows:)
+        Views::RecurringCostsResult.new.listed(window: window(counted), rows:)
+      end
+
+      # What the window held, as the view states it.
+      #: (Models::RecurringCosts::Counted) -> Views::RecurringCostsResult::Window
+      def window(counted)
+        Views::RecurringCostsResult::Window.new(days: counted.days, transcripts: counted.transcripts,
+                                                tool_calls: [counted.tool_calls, counted.subagent_calls],
+                                                unread: counted.unread)
       end
     end
   end

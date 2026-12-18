@@ -5,25 +5,35 @@ require_relative "command"
 require_relative "../models/member_state"
 require_relative "../models/meta_principle"
 require_relative "../views/principle_read_result"
+require_relative "one_member_shown"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
   # controllers/CLAUDE.md owns the boundary.
   module Controllers
     # show-principle: each member of one principle and how fresh it is against the last audit. It changes nothing on
-    # disk. PrincipleListing lists every principle, and Survey runs the survey of candidate files.
+    # disk. OneMemberShown shows the one member --member names, PrincipleListing lists every principle, and Survey runs
+    # the survey of candidate files.
     class Inventory < Command
       #: (String, String?, Hash[String, untyped]) -> untyped
       def call(command, id, options)
         naming_the_executable do
           case command
-          when "show-principle" then shown(required_id(id), options).merge("wrote" => [])
+          when "show-principle" then show_principle(required_id(id), options)
           else unknown(command)
           end
         end
       end
 
       private
+
+      # show-principle as options ask: each member on a line with --lines, else the principle as JSON.
+      #: (String, Hash[String, untyped]) -> untyped
+      def show_principle(id, options)
+        return member_lines(@principles.find(id)) if options["lines"]
+
+        shown(id, options).merge("wrote" => [])
+      end
 
       # The principle id names as show-principle prints it, or only the member --member names, refused when its map
       # lacks it.
@@ -32,27 +42,18 @@ module Principles
         member_id = options["member"]&.first
         return members(id, loads: options["loads"]) unless member_id
 
-        one_member(@principles.find(id), member_id)
+        handed(OneMemberShown).shown(@principles.find(id), member_id)
       end
 
-      # The member of principle with member_id, where it is now, how fresh against the last audit, and the last
-      # judgements the last completed audit's record keeps of it: its assessment and the last acknowledgement since.
-      #: (Models::Principle, String) -> Hash[String, untyped]
-      def one_member(principle, member_id)
-        member = principle.member(member_id)
-        audit = @audit_records.find(principle.id)
-        now = fresh(member, audit&.members&.hashes || Models::RecordedHashes::NONE)
-        span = now.fetch("snapshot", {}).slice("first_line", "last_line")
-        read_result.one_member(principle.id, { "id" => member_id, **member, **span, **now.except("snapshot") },
-                               *judgements(audit, Models::Member.new(member).key))
-      end
-
-      # The assessment the last completed audit in audit kept for the member known by key, and the last
-      # acknowledgement made of it since, each none when the record keeps none.
-      #: (Models::AuditRecord?, String) -> [Hash[String, untyped]?, Hash[String, untyped]?]
-      def judgements(audit, key)
-        completed = audit&.last_completed or return [nil, nil]
-        [completed.members.recorded(key)&.assessment, completed.members.acknowledgements_for(key).last]
+      # show-principle --lines: each member of principle with the lines it spans now and what it carries in brief, for
+      # finding every place that carries the principle without reading the whole map.
+      #: (Models::Principle) -> Views::Lines
+      def member_lines(principle)
+        read_result.member_lines(principle.members_shown.map do |member|
+          now = fresh(member, Models::RecordedHashes::NONE)
+          { "id" => member.fetch("id"), "in_brief" => Models::Member.new(member).in_brief,
+            "freshness" => now.fetch("freshness"), **now.fetch("snapshot", {}).slice("first_line", "last_line") }
+        end)
       end
 
       # The principle id names as show-principle prints it, with when each member's file loads only when loads asks.

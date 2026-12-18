@@ -1,7 +1,7 @@
 Use it to see which costs keep recurring in this project's recent work, so you can pick one harness change that
 would stop one, without waiting for your person to complain about it. It reads this project's Claude Code
-transcripts from the last 7 days and prints only kinds of cost, counts, times and program names, never text, arguments
-or paths from a transcript. It writes nothing.
+transcripts from the last 7 days and prints only kinds of cost, counts, times, program names and session ids, never
+text, arguments or paths from a transcript. It writes nothing.
 
 A transcript holds your person's words and the session's whole work, so it refuses with `transcript_reading_off`
 until your person has said yes. Ask them as `%{executable} turn-on-transcript-reading --help` says, then run that
@@ -40,6 +40,15 @@ subagent or your person's answer.
 
 `question` asks you to pick at most one harness change from the rows, file it as meta work, finish it beside your
 task and tell your person in one line, or say why none earns one.
+
+To recount the calls behind one row without reading transcripts by hand, as when checking what scripts over
+`principles` output were after, give `--calls SHAPE` with the row's shape exactly as printed, such as
+`--calls "script written over principles output"`. Its `calls` lists each call counted under that `shape`, the oldest
+first: its time in UTC, whether the main session or a subagent made it, its session id, and the program the row names
+it by, the `principles` command a script read for that shape, or `the person's own, no command` for a correction. It
+reads the same window as the rows, so their number equals the row's count when both are read at once, and a shape
+that came only once, which no row shows, is listed too. A shape that nothing made in the window, or one mistyped,
+lists none. `--short` leaves `--calls` out.
 
 With `--short` it prints, for a session start, one line saying how many kinds of cost recurred and how often the
 largest did, the command that lists them, and the question, with `(reading stopped early)` when the 5 seconds left

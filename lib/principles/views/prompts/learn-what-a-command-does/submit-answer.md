@@ -1,11 +1,11 @@
 Gives your answer, filled from its template, to the request its `request_id` names; a REQUEST_ID you give must match.
-Pass a JSON FILE kept out of git with `--file FILE`; `--file -` reads stdin. This tool writes audit records at
-`.principles/audits/ID.json`, never member guidance. In a full audit, make each fix after the assessment is accepted and
-before you submit the correction that reports it; earlier fixes cause `stale_request` before an assessment's shape
-check. An audit completed or acknowledged after an assessment/correction request causes `audit_completed_since_request`:
-run `list-open-findings ID`, then start again. Keep `basis` unchanged; `last_completed_revision` identifies its
-preceding record. Unsure a submit landed? If so, `show-audit ID` says `completed`, `audited_at` since you sent it; an
-identical retry writes nothing or is refused. `set_up_offer`: ask the user `ask_the_user`; on a yes, run `on_yes`.
+This tool writes audit records at `.principles/audits/ID.json`, never member guidance. In a full audit, make each fix
+after the assessment is accepted and before you submit the correction that reports it; earlier fixes cause
+`stale_request` before an assessment's shape check. An audit completed or acknowledged after an assessment/correction
+request causes `audit_completed_since_request`: run `list-open-findings ID`, then start again. Keep `basis` unchanged;
+`last_completed_revision` identifies its preceding record. Unsure a submit landed? If so, `show-audit ID` says
+`completed`, `audited_at` since you sent it; an identical retry writes nothing or is refused. `set_up_offer`: ask the
+user `ask_the_user`; on a yes, run `on_yes`. `--short` keeps the verdict, ids, files, `wrote` and a short `next_action`.
 
 An observed assessment may give `observed_at`, the sighting's time to the second in `audited_at`'s form or with an
 offset such as `+05:30`, kept as that instant in UTC; absent or null uses this audit's time. When the sighting is a

@@ -8,7 +8,7 @@ part_command and then the part as printed, never in a shell variable. Its parts:
 
 3. Keep every answer file at %{answer_file}, nowhere else. Redirect the template
 below there and edit it, running each member check the request names and no script over this output.
-Check it with show-answer-check, then submit-answer, each with --file and that path; answer a
+Check it with show-answer-check --short --file that path, then the submit it prints; answer a
 correction the same way. On a stale_request refusal, start once more. Its template: %{template}
 
 4. Skip the completed result's commit and report: commit nothing, edit no member file.

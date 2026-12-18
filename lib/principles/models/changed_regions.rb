@@ -26,6 +26,10 @@ module Principles
         @sides.map { |name, side| @left_out.include?(name) ? [] : @runs.flat_map { side[around(it, name)] || [] } }
       end
 
+      # Whether a side's lines are left out.
+      #: () -> bool
+      def left_out? = @left_out.any?
+
       # Whether one region changed at most one line on each side, whose change first_changed_lines' span shows whole.
       #: () -> bool
       def one_line? = @runs.one? && lines.all? { it.length <= 1 }

@@ -64,18 +64,30 @@ module Principles
         PriorFindingOutcomes.new(decisions).decided.tap { it.distinct_from(new_ids) }
       end
 
+      # What decisions, already checked by decided, decide of each prior finding, in brief: its id, the decision,
+      # and the new finding's id it is raised again as, or the action a finding that still holds keeps.
+      #: (untyped, Array[untyped]) -> Array[Hash[String, String]]
+      def in_brief(decisions, findings)
+        new_ids = findings.map { |finding| finding.fetch("id") }
+        on_findings(complete(decisions, left_open_by_id.keys), new_ids).map(&:in_brief)
+      end
+
       private
 
       # The decisions, each on the finding it decides, once checked against it and this audit's new findings.
       #: (Array[Hash[String, untyped]], Array[String], ^(Locator) -> void, AuditRecords?)
       #|  -> Array[PriorFindingDecision]
       def checked(decisions, new_ids, locate, records)
+        on_findings(decisions, new_ids).each { |decision| check(decision, locate, records) }
+      end
+
+      # Each decision on the finding it decides, given this audit's new findings, not yet checked.
+      #: (Array[Hash[String, untyped]], Array[String]) -> Array[PriorFindingDecision]
+      def on_findings(decisions, new_ids)
         open = left_open_by_id
         decisions.each_with_index.map do |each, index|
-          decision = PriorFindingDecision.new(each, open.fetch(each["finding_id"]), new_ids,
-                                              at: "/prior_finding_decisions/#{index}", members: @members)
-          check(decision, locate, records)
-          decision
+          PriorFindingDecision.new(each, open.fetch(each["finding_id"]), new_ids,
+                                   at: "/prior_finding_decisions/#{index}", members: @members)
         end
       end
 

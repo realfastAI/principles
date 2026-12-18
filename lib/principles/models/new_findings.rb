@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "recorded_finding"
 require_relative "template_placeholders"
 
 module Principles
@@ -38,6 +39,15 @@ module Principles
       # The findings the answer raises: each but one sent back as the template printed it.
       #: () -> Array[untyped]
       def raised = @findings.reject { it == TEMPLATE }
+
+      # Each raised finding's id and its problem cut as list-open-findings --lines cuts it, for show-answer-check
+      # --short to name each, so the auditor confirms what it raised without the full result.
+      #: () -> Array[Hash[String, untyped]]
+      def in_brief
+        raised.map do |finding|
+          { "finding_id" => finding.fetch("id"), "problem_in_brief" => RecordedFinding.new(finding).problem_in_brief }
+        end
+      end
 
       # Each text field a raised finding leaves as the template printed it, named by the finding's place and the
       # field, with its pointer, which the answer refuses with every other judgement left so.

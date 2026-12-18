@@ -19,20 +19,56 @@ module Principles
       # What reading left unread when its time budget was spent, as window says it.
       UNREAD = { newest_part: "the newest part of one transcript", oldest: "the oldest" }.freeze #: Hash[Symbol, String]
 
+      # What the window held: its days, how many transcripts it read, how many tool calls they held and how many of
+      # them subagents made, and what the time budget left unread, by its name in UNREAD, empty when all was read.
+      class Window
+        #: Integer
+        attr_reader :days
+
+        #: (days: Integer, transcripts: Integer, tool_calls: [Integer, Integer], unread: Array[Symbol]) -> void
+        def initialize(days:, transcripts:, tool_calls:, unread:)
+          @days = days
+          @transcripts = transcripts
+          @tool_calls = tool_calls
+          @unread = unread
+          freeze
+        end
+
+        # The window as a result states it.
+        #: () -> String
+        def line
+          left = @unread.map { UNREAD.fetch(it) }.join(" and ")
+          read = left.empty? ? "all read" : "#{left} left unread at the time budget"
+          calls, by_subagents = @tool_calls
+          "#{@days} days: #{RecurringCostsResult.of(@transcripts, "transcript")}, " \
+            "#{RecurringCostsResult.of(calls, "tool call")}, #{by_subagents} of them by subagents, #{read}"
+        end
+      end
+
+      # So many of a thing, its name in the singular for one.
+      #: (Integer, String) -> String
+      def self.of(count, thing) = "#{count} #{thing}#{"s" unless count == 1}"
+
       # rows are each cost's count, how many of it came in subagents, latest time, shape and programs with their
-      # counts, the most first. tool_calls are how many the transcripts held, and how many of them subagents made.
-      # unread is what the time budget left unread, by its name in UNREAD; empty when all was read.
-      #: (days: Integer, transcripts: Integer, tool_calls: [Integer, Integer], unread: Array[Symbol],
+      # counts, the most first.
+      #: (window: Window,
       #|  rows: Array[[Integer, Integer, Time, String, Array[[String, Integer]]]]) -> Hash[String, untyped]
-      def listed(days:, transcripts:, tool_calls:, unread:, rows:)
-        left = unread.map { UNREAD.fetch(it) }.join(" and ")
-        read = left.empty? ? "all read" : "#{left} left unread at the time budget"
-        calls, by_subagents = tool_calls
+      def listed(window:, rows:)
         { "status" => "recurring_costs_listed",
-          "window" => "#{days} days: #{of(transcripts, "transcript")}, #{of(calls, "tool call")}, " \
-                      "#{by_subagents} of them by subagents, #{read}",
-          "rows" => rows.map { row(days, it) },
+          "window" => window.line,
+          "rows" => rows.map { row(window.days, it) },
           "question" => QUESTION,
+          "wrote" => [] }
+      end
+
+      # The calls counted under one shape, the oldest first, each by its time, whether a subagent made it, its session
+      # and the program it ran, or none for the person's own.
+      #: (window: Window, shape: String, calls: Array[[Time, bool, String, String?]]) -> Hash[String, untyped]
+      def calls(window:, shape:, calls:)
+        { "status" => "recurring_cost_calls_listed",
+          "window" => window.line,
+          "shape" => shape,
+          "calls" => calls.map { call(*it) },
           "wrote" => [] }
       end
 
@@ -53,9 +89,17 @@ module Principles
 
       private
 
-      # So many of a thing, its name in the singular for one.
+      #: (Time, bool, String, String?) -> String
+      def call(at, subagent, session, program)
+        "#{minute(at)}, #{subagent ? "subagent" : "main session"}, session #{session}: " \
+          "#{program || "the person's own, no command"}"
+      end
+
+      #: (Time) -> String
+      def minute(at) = at.utc.strftime("%m-%d %H:%M UTC")
+
       #: (Integer, String) -> String
-      def of(count, thing) = "#{count} #{thing}#{"s" unless count == 1}"
+      def of(count, thing) = RecurringCostsResult.of(count, thing)
 
       #: (Integer, [Integer, Integer, Time, String, Array[[String, Integer]]]) -> String
       def row(days, cost)
@@ -63,7 +107,7 @@ module Principles
         made = programs.first(PROGRAMS).map { |program, times| "#{program} #{times}" }.join(", ")
         from = made.empty? ? "" : ", from #{made}"
         "#{count} in #{days} days (#{count - subagents} main session, #{subagents} subagents), " \
-          "latest #{latest.utc.strftime("%m-%d %H:%M UTC")}: #{shape}#{from}"
+          "latest #{minute(latest)}: #{shape}#{from}"
       end
     end
   end

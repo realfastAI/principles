@@ -82,6 +82,10 @@ module Principles
                      .including("revision" => revision)
       end
 
+      # Whether this history holds commit, which a shallow or squashed clone may lack though a record names it.
+      #: (String) -> bool
+      def holds?(commit) = !@repository.commit_of(commit).nil?
+
       # Each file the commits after commit, a full sha, changed up to HEAD that the project still holds.
       #: (String) -> Array[String]
       def changed_after(commit) = @repository.changed_since(commit).select { |path| @files.file?(path) }

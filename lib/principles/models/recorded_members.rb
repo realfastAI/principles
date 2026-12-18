@@ -5,6 +5,7 @@ require_relative "accepted_loading"
 require_relative "member"
 require_relative "recorded_entry"
 require_relative "recorded_hashes"
+require_relative "text_within"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -56,6 +57,23 @@ module Principles
       #: (PrincipleMembers) -> Hash[String, String]
       def plugin_hashes(members)
         members.select(&:plugin_reference).to_h { [it.id, hash_for(it.key)] }.compact
+      end
+
+      # The most characters of a not-run reason show-answer-check --short gives, as many as a finding's problem.
+      REASON_IN_BRIEF = 120
+
+      # Each member's reported check result, by the id it is filed under: its exit status, or why it did not run,
+      # with line breaks read as spaces and cut on a whole word to REASON_IN_BRIEF characters.
+      #: () -> Array[Hash[String, untyped]]
+      def reported_checks
+        @entries.filter_map do |id, entry|
+          result = entry["check_result"] or next
+          next { "member_id" => id, "exit_status" => result.fetch("exit_status") } if result.key?("exit_status")
+
+          # A checked answer's result gives exactly one of the two, which ReportedCheck refuses otherwise.
+          reason = TextWithin.on_one_line(result.fetch("not_run_reason"), at_most: REASON_IN_BRIEF)
+          { "member_id" => id, "not_run_reason" => reason.by_words }
+        end
       end
 
       # The hash the record assessed for the member known by key, or nil when it assessed no such member.

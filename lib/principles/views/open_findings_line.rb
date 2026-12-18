@@ -61,9 +61,12 @@ module Principles
         def oldest = @fields.slice("principle", "finding_id")
       end
 
-      #: (Invocation) -> void
-      def initialize(invocation)
+      # principle_id is the one principle the line is asked for, which each command it prints keeps, or nil for every
+      # principle.
+      #: (Invocation, ?principle_id: String?) -> void
+      def initialize(invocation, principle_id: nil)
         @invocation = invocation
+        @principle_ids = [principle_id].compact #: Array[String]
         freeze
       end
 
@@ -103,9 +106,13 @@ module Principles
         Prompts.text("start-a-session/act-on-the-open-findings", whom: whom(waiting), **values)
       end
 
-      # The command listing every open finding, a line each.
+      # The command listing every open finding the line counts, a line each.
       #: () -> String
-      def all = @invocation.in_project("list-open-findings", options: ["--lines"])
+      def all = listing("--lines")
+
+      # The list-open-findings command printing the findings the line counts in the form option names.
+      #: (String) -> String
+      def listing(option) = @invocation.listed_in_project("list-open-findings", @principle_ids, options: [option])
 
       # Whom the findings the agent raises wait on, while some name someone, once it acts on those that wait on
       # itself: a person, and no one, if any names none, since nothing else will raise those either.
@@ -135,7 +142,7 @@ module Principles
       def resumed(findings, not_found)
         Prompts.text("start-a-session/see-the-earlier-line",
                      findings: findings, write_ups: write_ups(not_found),
-                     command: @invocation.in_project("list-open-findings", options: ["--short"]))
+                     command: listing("--short"))
       end
 
       # The sentence naming the write-ups that can no longer be found, the first by its principle and id, or

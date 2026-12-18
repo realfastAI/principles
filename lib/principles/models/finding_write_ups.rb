@@ -28,6 +28,14 @@ module Principles
         freeze
       end
 
+      # These findings but those whose id is in ids, such as prior findings an answer does not keep.
+      #: (Array[String]) -> FindingWriteUps
+      def except(ids) = FindingWriteUps.new(@project, @findings.reject { ids.include?(it.id) })
+
+      # The id of each finding, once, as the findings are left open whether written up or not.
+      #: () -> Array[String]
+      def ids = @findings.map(&:id).uniq
+
       # Each finding with its write_up_opening, as list-open-findings prints them.
       #: () -> Array[Hash[String, untyped]]
       def listed

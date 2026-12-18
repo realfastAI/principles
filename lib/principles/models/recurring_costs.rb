@@ -21,7 +21,8 @@ module Principles
       BUDGET = 5.0 #: Float
 
       # What the window held: its days, how many transcripts and tool calls it read, how many of those calls
-      # subagents made, each cost that recurred, and what its time budget left unread.
+      # subagents made, each cost that recurred, the calls counted under each shape, and what its time budget left
+      # unread.
       class Counted
         #: Integer
         attr_reader :days, :transcripts, :tool_calls, :subagent_calls
@@ -31,16 +32,21 @@ module Principles
         #: Array[Symbol]
         attr_reader :unread
 
-        #: (days: Integer, walks: Array[TranscriptWalk], rows: Array[RecurringCost], unread: Array[Symbol]) -> void
-        def initialize(days:, walks:, rows:, unread:)
+        #: (days: Integer, walks: Array[TranscriptWalk], tally: RecurringCostTally, unread: Array[Symbol]) -> void
+        def initialize(days:, walks:, tally:, unread:)
           @days = days
           @transcripts = walks.size #: Integer
           @tool_calls = walks.sum(&:calls) #: Integer
           @subagent_calls = walks.sum(&:subagent_calls) #: Integer
-          @rows = rows
+          @rows = tally.rows #: Array[RecurringCost]
+          @tally = tally
           @unread = unread
           freeze
         end
+
+        # Each call counted under shape, whether or not it recurred, the oldest first.
+        #: (String) -> Array[RecurringCost::Call]
+        def calls_of(shape) = @tally.calls_of(shape)
       end
 
       #: (Data::ClaudeCodeTranscripts) -> void
@@ -55,7 +61,7 @@ module Principles
         tally = RecurringCostTally.new
         in_time = TranscriptsInTime.new(@transcripts, TimeBudget.new(budget, clock:))
         walks = read(in_time, now - (days * 86_400), tally)
-        Counted.new(days:, walks:, rows: tally.rows, unread: in_time.unread)
+        Counted.new(days:, walks:, tally:, unread: in_time.unread)
       end
 
       private

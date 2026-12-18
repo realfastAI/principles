@@ -1,18 +1,20 @@
 Lists each finding that the last completed audit of principle ID, or of every principle when ID is left out, deferred or
-accepted. Each finding carries its principle, its `finding_id` in that audit, its `member_ids`, its `problem` as the
-assessment stated it at audit time, its `action` with the `reason` its answer gave, the `audited_at` of that audit, its
-`first_raised_at`, and `recorded_at`: where the agent wrote it up, which keeps why it waits. A `recorded_at` of null
-means it was never written up. `first_raised_at` is when the audit that first raised the finding was made, kept by each
-later audit that keeps the finding, so it shows how long the finding has waited. For a finding first raised before this
-tool kept the field, it is a lower bound: the time of the earliest audit that kept it, until a full audit's
-`still_holds` decision claims the earlier time with `raised_in`, the commit whose record first held the finding, as
-`start-audit --help` says. A finding dated that way also carries `raised_in`. A deferral whose audit said what it waits
-on also carries `waits_on`, that one line, and `waits_on_since`, when the audit that made that ask was made. It is what
-was asked then, and of whom; the next full audit asks the agent to confirm it, so check that it still holds before
-chasing it. `findings` is empty when none are open. Outside git, an audit whose assessment raised findings is saved as
-an open record until its correction completes, and that record keeps the last completed one: while it is open, this
-lists the findings that completed audit left open, not the open audit's own. A record a later copy wrote that this copy
-cannot read is refused as `newer_audit_record` when its ID is given; else `records_waiting_on_an_upgrade` names it.
+accepted. With FINDING_ID too, it lists only that finding, to read it whole without a script; `--short` refuses it, and
+one not open there is refused with `unknown_finding`. Each finding carries its principle, its `finding_id` in that
+audit, its `member_ids`, its `problem` as the assessment stated it at audit time, its `action` with the `reason` its
+answer gave, the `audited_at` of that audit, its `first_raised_at`, and `recorded_at`: where the agent wrote it up,
+which keeps why it waits. A `recorded_at` of null means it was never written up. `first_raised_at` is when the audit
+that first raised the finding was made, kept by each later audit that keeps the finding, so it shows how long the
+finding has waited. For a finding first raised before this tool kept the field, it is a lower bound: the time of the
+earliest audit that kept it, until a full audit's `still_holds` decision claims the earlier time with `raised_in`, the
+commit whose record first held the finding, as `start-audit --help` says. A finding dated that way also carries
+`raised_in`. A deferral whose audit said what it waits on also carries `waits_on`, that one line, and `waits_on_since`,
+when the audit that made that ask was made. It is what was asked then, and of whom; the next full audit asks the agent
+to confirm it, so check that it still holds before chasing it. `findings` is empty when none are open. Outside git, an
+audit whose assessment raised findings is saved as an open record until its correction completes, and that record keeps
+the last completed one: while it is open, this lists the findings that completed audit left open, not the open audit's
+own. A record a later copy wrote that this copy cannot read is refused as `newer_audit_record` when its ID is given;
+else `records_waiting_on_an_upgrade` names it.
 
 Open means deferred or accepted, as `action` says: not fixed, and waiting for the next full audit to decide it. A
 finding recorded as fixed or disagreed was decided; `show-audit ID` shows it. A record written before this tool kept
@@ -56,12 +58,14 @@ while an audit is left open outside git, and before any audit completed; with `u
 not open, `duplicate_finding` for one named twice, `invalid_answer` for a change without a `reason`, and
 `uncommitted_files` while its file differs from the last commit.
 
-`--lines` is for deciding whom to tell, as the session-start line asks, with no script over this JSON: it prints a line
-per open finding, its principle, id, `waits on:` its `waits_on`, `accepted` for one that waits on no one by design, its
-`next_move`, or `deferred:` its `reason`, and `open N days` since first raised. It cannot be given with `--short`. A
-deferred finding waiting on no one has a `next_move` only when its audit named the `check_to_add`: `add the check:` that
-check, which its next audit verifies. Without one, read its `reason` for whether it is ready and where its fix goes: its
-`member_ids` may not be the place. One whose record keeps no `reason` prints `waits on no one named`.
+`--lines` is for seeing what each finding is about and deciding whom to tell, as the session-start line asks, with no
+script over this JSON: it prints a line per open finding, each principle's in id order, F2 before F10, with its
+principle, id, its `problem` in a few words, cut on a whole word to at most 120 characters and marked `…`, or `problem
+not kept` for a record that keeps none, then `waits on:` its `waits_on`, `accepted` for one that waits on no one by
+design, its `next_move`, or `deferred:` its `reason`, and `open N days` since first raised. It cannot be given with
+`--short`. A deferred finding waiting on no one has a `next_move` only when its audit named the `check_to_add`: `add the
+check:` that check, which its next audit verifies. Without one, read its `reason` for whether it is ready and where its
+fix goes: its `member_ids` may not be the place. One whose record keeps no `reason` prints `waits on no one named`.
 
 `--short` is for a session-start hook, where an open finding would otherwise wait unseen until its principle's next full
 audit. It prints one line instead of JSON, and nothing at all when no deferred finding is open, exiting 0 either way:

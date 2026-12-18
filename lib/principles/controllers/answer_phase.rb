@@ -22,10 +22,33 @@ module Principles
       #: (Models::SubmittedAnswer) -> [untyped, Array[Models::AuditRecord]]
       def answered(submitted) = super # rubocop:disable Lint/UselessMethodDefinition
 
+      # Whether submit-answer --short holds every next step after output, the result of answering, so the submit
+      # show-answer-check prints names it: not unless the phase says so, since a correction's question and a completed
+      # audit's re-audits of other principles print only in full.
+      #: (untyped) -> bool
+      def short_submit?(_output) = false
+
       # The prior findings the request an answer's head names listed, once the phase has checked that request from
       # the head alone: none, unless the phase lists some.
       #: (Models::RequestId, Hash[String, untyped]) -> Models::PriorFindings?
       def checked_request(_request_id, _head) = nil
+
+      # Each finding the answer raises, by id with its problem in brief, which only an assessment raises.
+      #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
+      def raised_findings(_submitted) = []
+
+      # How many carried assessments the answer keeps as last judged, which only a full audit's assessment carries.
+      #: (Models::SubmittedAnswer) -> Integer
+      def carried_count(_submitted) = 0
+
+      # What the answer decides of each earlier finding, in brief: none, unless the phase decides some.
+      #: (Models::SubmittedAnswer) -> Array[Hash[String, String]]
+      def decided_findings(_submitted) = []
+
+      # Each check result the answer reports, by member id, from the record changes it makes, which only an assessment
+      # reports: a correction's record carries the assessment's results, not its own.
+      #: (Array[Models::AuditRecord]) -> Array[Hash[String, untyped]]
+      def reported_checks(_changes) = []
 
       # What each map entry a fix in the answer claims changed, which only a correction's fixes claim.
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]

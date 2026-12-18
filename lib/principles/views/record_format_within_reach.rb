@@ -6,8 +6,9 @@ module Principles
   module Views
     # One line in a full audit's index, where submitting an answer may raise the principle's audit record to a format
     # earlier releases cannot rewrite or audit, so the agent knows before it answers that submit-answer will ask first,
-    # and which route avoids that, and can ask its user about teammates' copies while it audits, or, where
-    # nobody can answer, knows not to raise it. A record no answer could raise that far prints nothing.
+    # and which route avoids that, and once it has judged and its answer would raise the record, asks its user about
+    # teammates' copies, or, where nobody can answer, knows not to raise it. A record no answer could raise that far
+    # prints nothing.
     class RecordFormatWithinReach
       # How the line names each field that raises the record, by its path in the record.
       BY = { "resolved_prior_findings" => "resolving a prior finding",
@@ -32,10 +33,10 @@ module Principles
         raises = @reach.map { |path, format| "to #{format} by #{BY.fetch(path)}" }.join(", or ")
         { "submit_may_raise_format" => "Submitting may raise #{@id}'s audit record from format #{@from} #{raises}, " \
                                        "which principles before #{@release} cannot rewrite or audit; submit-answer " \
-                                       "then asks for --raise-format#{keep_route}. If others use principles here " \
-                                       "and your user can answer, ask now whether everyone is on #{@release} or " \
-                                       "later, and carry on meanwhile. If nobody can answer now, do not raise it; " \
-                                       "submit-answer's refusal says how to finish." }
+                                       "then asks for --raise-format#{keep_route}. Once you have judged, if your " \
+                                       "answer does that and others use principles here, ask your user whether " \
+                                       "everyone is on #{@release} or later; if nobody can answer, do not raise " \
+                                       "it: submit-answer's refusal says how to finish." }
       end
 
       private

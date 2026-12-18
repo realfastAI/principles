@@ -8,6 +8,7 @@ require_relative "member_repairs"
 require_relative "prompts"
 require_relative "listed_principles"
 require_relative "records_waiting_on_an_upgrade"
+require_relative "visible_text"
 require_relative "../prose_list"
 
 module Principles
@@ -75,8 +76,9 @@ module Principles
       #: (Hash[String, untyped], String) -> Hash[String, untyped]
       def without_loads(shown, principle_id)
         asked = @invocation.in_project("show-principle", principle_id, usage: "--loads")
+        lines = @invocation.in_project("show-principle", principle_id, usage: "--lines")
         shown.merge("next_action" => "#{shown.fetch("next_action")}\nTo see when each member's file loads, and its " \
-                                     "size: #{asked}")
+                                     "size: #{asked}\nTo list each member on a line: #{lines}")
       end
 
       # list-principles: entries, what waits on an upgrade and how to update, as ListedPrinciples prints them.
@@ -89,6 +91,18 @@ module Principles
       # is mapped.
       #: (Array[String]) -> Lines
       def ids(ids) = Lines.new(stdout: ids.map { "#{it}\n" }.join, stderr: "", status: 0)
+
+      # show-principle --lines: each member on a line of tab-separated fields, its id, the lines it spans, or its
+      # freshness where it spans none, and what it carries in brief, each written through VisibleText so a member
+      # stays on its own line. members holds each one's id, in_brief, freshness and any first_line and last_line.
+      #: (Array[Hash[String, untyped]]) -> Lines
+      def member_lines(members)
+        text = members.map do |member|
+          where = member["first_line"] ? "#{member["first_line"]}-#{member["last_line"]}" : member.fetch("freshness")
+          "#{[member.fetch("id"), where, member.fetch("in_brief")].map { VisibleText.new(it).to_s }.join("\t")}\n"
+        end
+        Lines.new(stdout: text.join, stderr: "", status: 0)
+      end
 
       # Each of list-principles' entries with its principle's open findings, a line each, for --open-findings. open
       # maps each principle id to its findings' plain fields, as list-open-findings --lines takes them.

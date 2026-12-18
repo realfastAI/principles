@@ -29,11 +29,11 @@ module Principles
         { "findings" => findings.map { with_move(it) }, "scope" => SCOPE, "next_action" => next_action(findings) }
       end
 
-      # list-open-findings --lines: each finding on a line, its principle, id, whom it waits on and the whole days it
-      # has been open, so the agent can see which to raise, and how long each has waited, without a script over the
-      # list. Free text is escaped, and its line breaks read as spaces, so each finding stays on its
-      # own line. findings holds each one's principle, finding_id, action, days_open and any waits_on, reason and
-      # next_move.
+      # list-open-findings --lines: each finding on a line, its principle, id, problem in a few words, whom it waits on
+      # and the whole days it has been open, so the agent can see what each is about, which to raise, and how long each
+      # has waited, without a script over the list. Free text is escaped, and its line breaks read as spaces, so each
+      # finding stays on its own line. findings holds each one's principle, finding_id, action, days_open and any
+      # problem_in_brief, waits_on, reason and next_move.
       #: (Array[Hash[String, untyped]]) -> Lines
       def lines(findings)
         text = findings.map { |finding| "#{line(finding)}\n" }.join
@@ -51,8 +51,15 @@ module Principles
 
       #: (Hash[String, untyped]) -> String
       def line(finding)
-        "#{finding.fetch("principle")}\t#{one_line(finding.fetch("finding_id"))}\t#{move_or_wait(finding)}\t" \
-          "#{days_open(finding)}"
+        "#{finding.fetch("principle")}\t#{one_line(finding.fetch("finding_id"))}\t#{problem_in_brief(finding)}\t" \
+          "#{move_or_wait(finding)}\t#{days_open(finding)}"
+      end
+
+      # What finding is about in a few words, or that its record keeps no problem.
+      #: (Hash[String, untyped]) -> String
+      def problem_in_brief(finding)
+        brief = finding["problem_in_brief"]
+        brief ? one_line(brief) : "problem not kept"
       end
 
       # finding as the full list gives it, its next_move, when it has one, worded.
@@ -92,7 +99,7 @@ module Principles
       end
 
       #: (String) -> String
-      def one_line(text) = VisibleText.new(text.gsub(/\s+/, " ")).to_s
+      def one_line(text) = VisibleText.on_one_line(text).to_s
 
       #: (Array[Hash[String, untyped]]) -> String
       def next_action(findings)

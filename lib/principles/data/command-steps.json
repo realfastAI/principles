@@ -89,8 +89,8 @@
       ]
     },
     {
-      "name": "show-principle", "usage": "show-principle ID [--loads] [--member MEMBER_ID]", "group": "read",
-      "options": ["loads", "member"],
+      "name": "show-principle", "usage": "show-principle ID [--loads | --member MEMBER_ID | --lines]", "group": "read",
+      "options": ["loads", "member", "lines"],
       "summary": "Each member, where it is and whether it changed.",
       "help": "learn-what-a-command-does/show-principle",
       "steps": [
@@ -110,13 +110,13 @@
       ]
     },
     {
-      "name": "list-open-findings", "usage": "list-open-findings [ID] [--lines | --short [--session-start SOURCE]]", "group": "read", "options": ["short", "session-start", "lines"],
+      "name": "list-open-findings", "usage": "list-open-findings [ID [FINDING_ID]] [--lines | --short [--session-start SOURCE]]", "group": "read", "options": ["short", "session-start", "lines"],
       "summary": "The findings the last audit of each principle deferred or accepted, and where each is written up.",
       "help": "learn-what-a-command-does/list-open-findings",
       "steps": [
         { "id": "read-open-findings", "actor": "cli",
           "does": "Reads the last completed audit record of principle ID, or of every principle, and lists each deferred or accepted finding; --lines and --short print them as lines.",
-          "refuses_like": ["read-map", "read-audit"] },
+          "refuses": ["unknown_finding"], "refuses_like": ["read-map", "read-audit"] },
         { "id": "follow-up-each-finding", "actor": "agent",
           "does": "Read each finding where its recorded_at points, and decide each one at its principle's next full audit.",
           "cannot_check": "whether a deferred or accepted finding still holds; this tool keeps only its members and action.",
@@ -151,7 +151,7 @@
       ]
     },
     {
-      "name": "show-answer-check", "usage": "show-answer-check [REQUEST_ID] --file FILE|- [--as template]", "group": "read", "options": ["file", "as"], "requires": ["file"],
+      "name": "show-answer-check", "usage": "show-answer-check [REQUEST_ID] --file FILE|- [--as template|--short]", "group": "read", "options": ["file", "as", "short"], "requires": ["file"],
       "summary": "Check an answer without submitting it.",
       "help": "learn-what-a-command-does/show-answer-check",
       "steps": [
@@ -280,8 +280,8 @@
       ]
     },
     {
-      "name": "list-recurring-costs", "usage": "list-recurring-costs [--short]", "group": "read", "options": ["short"],
-      "summary": "List the costs that keep recurring in this project's recent Claude Code sessions.",
+      "name": "list-recurring-costs", "usage": "list-recurring-costs [--short | --calls SHAPE]", "group": "read", "options": ["short", "calls"],
+      "summary": "List the costs that keep recurring in this project's recent work.",
       "help": "learn-what-a-command-does/list-recurring-costs",
       "steps": [
         { "id": "count-recurring-costs", "actor": "cli",
@@ -298,7 +298,7 @@
       "help": "learn-what-a-command-does/turn-on-transcript-reading",
       "steps": [
         { "id": "ask-the-person", "actor": "agent",
-          "does": "Ask your person, on its own and with your recommendation, whether principles may read this project's Claude Code transcripts, printing only kinds of cost, counts, times and program names, never their text. Run this only on a yes.",
+          "does": "Ask your person, on its own and with your recommendation, whether principles may read this project's Claude Code transcripts, printing only kinds of cost, counts, times, program names and session ids, never their text. Run this only on a yes.",
           "cannot_check": "whether the person said yes." },
         { "id": "write-transcript-reading-marker", "actor": "cli",
           "does": "Writes the marker in the repository's common git folder, making its folder when it is not there, and lists it under `wrote`. Refuses outside git.",
@@ -499,7 +499,7 @@
       "steps": [
         { "id": "snapshot-members", "actor": "cli",
           "does": "Refuses an empty map or, in git, an uncommitted map or member file; bases the audit on HEAD. Fill --as template's output with your own judgement; its left_as_printed_rule says how a field left as printed is read.",
-          "refuses": ["map_has_no_members", "uncommitted_files", "unknown_instruction", "unknown_part", "replaced_option", "no_completed_audit"], "refuses_like": ["read-map", "locate-text", "rewrite-audit"],
+          "refuses": ["map_has_no_members", "uncommitted_files", "unknown_instruction", "unknown_part", "template_beside_parts", "replaced_option", "no_completed_audit"], "refuses_like": ["read-map", "locate-text", "rewrite-audit"],
           "next": [{ "to": "assess-every-member", "when": "you passed no --member or --open-findings" },
                    { "to": "start-acknowledgement", "when": "you passed --member" },
                    { "to": "start-deciding-open-findings", "when": "you passed --open-findings" }] },
@@ -524,7 +524,7 @@
       ]
     },
     {
-      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|- [--raise-format|--keep-format]", "group": "write-audit-record", "options": ["file", "raise-format", "keep-format"], "requires": ["file"],
+      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|- [--raise-format|--keep-format]", "group": "write-audit-record", "options": ["file", "raise-format", "keep-format", "short"], "requires": ["file"],
       "summary": "Give the answer a request asked for.",
       "help": "learn-what-a-command-does/submit-answer",
       "steps": [

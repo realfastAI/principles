@@ -28,28 +28,32 @@ module Principles
       # The part saying how far the listed members' text reached the logged requests, or why
       # nothing shows it: the folder unguarded, which is asked first since every other read of it refuses then; none
       # captured; or a tool the scan runs missing. Unless scanned, the scan itself does not run, and the part holds
-      # nothing.
+      # nothing; and where no request was ever logged, there is no part, since it would only offer to turn logging on
+      # and no audit since 0.1.8 recorded this part changing an assessment.
       # window is the logged requests the agent chose the scan reads, or that it chose none yet.
-      #: (scanned: bool, window: Models::LoggedRequestsWindow) -> Views::RequestPart
+      #: (scanned: bool, window: Models::LoggedRequestsWindow) -> Views::RequestPart?
       def part(scanned:, window:)
         logging = @project.request_logging
         evidence = Views::LoggedRequestsEvidence.new(invocation)
         refusal = logging.unguarded_refusal
         return evidence.unread(refusal.payload) if refusal
-        return none_kept(logging, evidence, window) if logging.none_captured?
+        return none_kept(logging, evidence, window, scanned:) if logging.none_captured?
 
         scanned_part(logging, evidence, scanned, window)
       end
 
       private
 
-      # The part where no request is kept: how to capture them, or, where some were and are gone, how many, since the
-      # last completed audit or, where none of those was, ever.
-      #: (Models::RequestLogging, Views::LoggedRequestsEvidence, Models::LoggedRequestsWindow) -> Views::RequestPart
-      def none_kept(logging, evidence, window)
+      # The part where no request is kept: where some were and are gone, how many, since the last completed audit or,
+      # where none of those was, ever; or, asked for when none ever was, how to capture them.
+      #: (Models::RequestLogging, Views::LoggedRequestsEvidence, Models::LoggedRequestsWindow, scanned: bool)
+      #|   -> Views::RequestPart?
+      def none_kept(logging, evidence, window, scanned:)
         captured = logging.captured
         gone = [window.counts_removed_after, nil].map { gone(captured, it) }.find { !it.to_h.empty? }
-        gone ? evidence.none_kept(gone) : evidence.none_captured
+        return evidence.none_kept(gone) if gone
+
+        evidence.none_captured if scanned
       end
 
       # How many of captured's requests sent after time, or ever when nil, were removed.

@@ -72,7 +72,7 @@ module Principles
 
       # The part saying how far the listed members' text reached the logged requests, or why nothing shows it; unless
       # scanned, the scan itself does not run.
-      #: (bool, Models::LoggedRequestsWindow) -> Views::RequestPart
+      #: (bool, Models::LoggedRequestsWindow) -> Views::RequestPart?
       def logged_requests_part(scanned, window)
         handed(LoggedRequestsPart, audit: @audit, listing: @listing).part(scanned:, window:)
       end
@@ -151,14 +151,19 @@ module Principles
         map.members.package_parts(hooks) { |member| @project.member_text(member.locator) }
       end
 
-      # The part listing the prior findings, in git with each evidence item saying whether its text changed since the
-      # commit the audit that left them open was based on, and whether it is found now; nil when there are
-      # none.
+      # The part listing the prior findings, in git with each evidence item saying whether it is found now and, where
+      # this history holds the commit the audit that left them open was based on, whether its text changed since;
+      # nil when there are none.
       #: (Models::PriorFindings) -> Views::RequestPart?
       def prior_findings_part(prior)
-        shown = prior.shown { |item, base| Models::EvidenceLinesSince.of(item, since: base, project: @project).facts }
+        base = prior.last_audited_commit
+        held = base.nil? || @history.holds?(base)
+        shown = prior.shown do |item, since|
+          facts = Models::EvidenceLinesSince.of(item, since:, project: @project).facts
+          held ? facts : facts.except("changed_since_last_audit")
+        end
         Views::PriorFindingsResult.new(shown, placeholders: Models::PriorDecisionFields::TEMPLATE_PLACEHOLDERS,
-                                              last_audited_commit: prior.last_audited_commit).part
+                                              last_audited_commit: base, base_held: held).part
       end
 
       # The part listing what the last completed audit fixed or resolved, and what earlier ones did as the record's

@@ -6,6 +6,7 @@ require_relative "../models/audit"
 require_relative "../models/correction_answer"
 require_relative "../models/declared_map_changes"
 require_relative "../models/finding_write_ups"
+require_relative "../models/given_dispositions"
 require_relative "../models/request_id"
 require_relative "../views/correction_request"
 require_relative "audit_completion"
@@ -45,6 +46,11 @@ module Principles
           [started_from(Models::CorrectionBasis.new(response.fetch("basis")), audit, changes), audit.map]
         end
       end
+
+      # What each of the answer's dispositions decides, in brief, once the answer is checked.
+      # @override
+      #: (Models::SubmittedAnswer) -> Array[Hash[String, String]]
+      def decided_findings(submitted) = Models::GivenDispositions.new(submitted.response.fetch("dispositions")).in_brief
 
       # Each finding the completed record leaves deferred with recorded_at null.
       # @override

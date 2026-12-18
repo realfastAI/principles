@@ -12,6 +12,11 @@ module Principles
       # Text up to its last whole word.
       WORDS = /\A.*(?=\s)/
 
+      # text on one line, its line breaks and each run of spaces read as one space, cut to at most at_most
+      # characters, as a one-line brief prints it.
+      #: (String, at_most: Integer) -> TextWithin
+      def self.on_one_line(text, at_most:) = new(text.gsub(/\s+/, " "), at_most:)
+
       #: (String, at_most: Integer) -> void
       def initialize(text, at_most:)
         @text = text

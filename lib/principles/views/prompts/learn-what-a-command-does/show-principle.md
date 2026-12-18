@@ -6,6 +6,12 @@ members. A member from an installed plugin carries `source`, with `read_only: tr
 `plugin_unresolved`, with its `reason` and no `repair_with`. `--member MEMBER_ID` prints that member alone, its
 `last_assessment` and any `last_acknowledgement` since; an unknown id is `unknown_member`. A `name` leads its member.
 
+To find every place that carries a principle, as before changing it everywhere it is stated, give `--lines` rather
+than reading or scripting over this JSON: it prints one member a line, with tab-separated fields, its id, which names
+its file and its heading or passage, the lines it spans now, or its freshness where it spans none, such as
+`locator_lost`, and its `name`, or for a member with none its `role` cut on a whole word to 120 characters and marked
+`…`. Control and invisible characters are written as `\uXXXX`. It cannot be given with `--member` or `--loads`.
+
 `--loads` adds each member's `loads` and the rest below. Each member's `loads` says, for each host this tool derives,
 when that host loads the member's file into the agent's context. Only `claude_code` is derived; Codex is not yet. It
 follows Claude Code's documented loading by path, for a session at the project root, not what loaded in one:

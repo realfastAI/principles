@@ -34,9 +34,6 @@ module Principles
       # makes: the commits a recent decision may be in.
       PRINTED_IN_THE_INDEX = [CommitsUnderThePrinciple::PART].freeze #: Array[String]
 
-      # What the index adds to a carried member's entry when a fact fires on it, so its part is read, not skipped.
-      FIRES = { "fact_fires" => true }.freeze #: Hash[String, bool]
-
       # Each member's lines now, by id, one string each, as the request's parts print them and the whole request does
       # not: in the member's part, or, for each member apart names, in a part of its own.
       class MemberTexts
@@ -67,7 +64,8 @@ module Principles
 
       # The members whose text prints in a part of its own in the full audit of principle_id, each part printed by a
       # command as invocation runs it, and when the request says to read each of them whole, by id, in read_whole:
-      # "judged", as a step of judging it, or "flagged", if a carried member a fact fires on is judged again.
+      # "judged", as a step of judging it, "acknowledged", where its acknowledged edits or a change elsewhere could
+      # leave a line stale, or "flagged", if a carried member a fact fires on is judged again.
       class TextsApart
         #: (Array[String], Invocation, principle_id: String, ?read_whole: Hash[String, String]) -> void
         def initialize(ids, invocation, principle_id:, read_whole: {})
@@ -100,9 +98,12 @@ module Principles
         # The prompt saying when to read a text part whole, by when_read, as read_whole gives it.
         #: (String) -> String
         def read_whole(when_read)
-          return Prompts.text("assess-every-member/read-a-flagged-member-s-text-whole") if when_read == "flagged"
-
-          Prompts.text("assess-every-member/read-a-judged-member-s-text-whole")
+          case when_read
+          when "flagged" then Prompts.text("assess-every-member/read-a-flagged-member-s-text-whole")
+          when "acknowledged"
+            Prompts.text("assess-every-member/read-an-acknowledged-member-s-text-where-it-could-be-stale")
+          else Prompts.text("assess-every-member/read-a-judged-member-s-text-whole")
+          end
         end
       end
 
@@ -114,7 +115,7 @@ module Principles
         @context = request.context #: Hash[String, untyped]
         @instruction_fields = request.instruction_fields #: Array[String]
         @template = request.template #: Hash[String, untyped]
-        @fired = request.fired #: Array[String]
+        @fired = request.fired #: Hash[String, Array[String]]
         @texts = texts
         @optional = optional
         freeze
@@ -244,12 +245,13 @@ module Principles
         member.merge("acknowledged_since_last_audit" => since.merge("member_lines" => lines), "text" => text)
       end
 
-      # What this audit does with member: carries its last assessment forward, saying when a fact fires on it, or
-      # judges it, with why when given.
+      # What this audit does with member: carries its last assessment forward, naming in fact_fires each fact that
+      # fires on it, so its part is read, not skipped; or judges it, with why when given.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
       def judged(member)
         if member["carried_forward"]
-          return { "this_audit" => "carries_forward", **(@fired.include?(member.fetch("id")) ? FIRES : {}) }
+          fired = @fired[member.fetch("id")]
+          return { "this_audit" => "carries_forward", **(fired ? { "fact_fires" => fired } : {}) }
         end
 
         { "this_audit" => "judges", **member.slice("judge_because") }

@@ -5,6 +5,7 @@ require_relative "../prose_list"
 require_relative "assessment_request"
 require_relative "context_parts"
 require_relative "invocation"
+require_relative "json_on_one_line"
 require_relative "answer_in_a_file"
 require_relative "shell_word"
 require_relative "trimmed_instructions_note"
@@ -21,10 +22,10 @@ module Principles
       # The part name standing for every part the agent judges from, so the index names their read short.
       TO_JUDGE = "to_judge" #: String
 
-      # How to read the parts after the bare index.
-      READ_NEXT = "Run #{READ_WITH} to read every part you judge from in one run, or part_command with parts as " \
-                  "printed, several in a run, each after its own --part; skipping a member marked carries_forward " \
-                  "without fact_fires is fine, unless you judge it again.".freeze #: String
+      # How to read the parts after the bare index: one read, the one every other step names, so the agent meets no
+      # two instructions that disagree.
+      READ_NEXT = "Run #{READ_WITH}: it prints this index again with every part you judge from; skipping a member " \
+                  "marked carries_forward without fact_fires is fine, unless you judge it again.".freeze #: String
 
       # How to read any other part after the index printed with every part judged from.
       READ_HERE = "This read prints every part you judge from beside the index; read any other with part_command, " \
@@ -46,7 +47,7 @@ module Principles
         request_id = index.fetch("request_id")
         listed(index, request.principle_id, request.bytes_unknown)
           .merge(TrimmedInstructionsNote.new(request.trimmed_instruction_fields).to_h)
-          .merge("answer_with" => @invocation.submit_answer(request_id),
+          .merge("answer_with" => @invocation.check_answer(request_id),
                  "next_action" => next_action(request, request_id))
       end
 
@@ -67,7 +68,7 @@ module Principles
                                                                        file: @invocation.answer_file(principle_id,
                                                                                                      "correction"))
         whole = @invocation.in_project("start-audit", principle_id, options: ["--as", "request"])
-        printed.merge("answer_with" => @invocation.submit_answer(correction_id),
+        printed.merge("answer_with" => @invocation.check_answer(correction_id),
                       "next_action" => "This audit's correction is open: answer it, not the assessment.\n#{fill}\n" \
                                        "If submit-answer refuses that correction with stale_map or undeclared_move, " \
                                        "as the map changed during this audit, answer the assessment instead, from " \
@@ -108,18 +109,21 @@ module Principles
       # The index under its request id, after the command that prints a part named after it, each entry's part as a
       # shell reads it, quoted where a shell would split or expand it, so it runs as printed; the answer's template
       # names each member by its id unquoted. One command rather than one an entry, since an entry's would repeat it
-      # and cost more than reading the whole request. Each part bytes_unknown names gives why it has no bytes instead.
+      # and cost more than reading the whole request. Each part bytes_unknown names gives why it has no bytes instead,
+      # and counts for none in the total printed before the index, so an agent sees the request's size first. Each entry
+      # prints compact on a line of its own, so the whole index reads from the request's first lines.
       #: (Hash[String, untyped], String, Hash[String, String]) -> Hash[String, untyped]
       def listed(index, principle_id, bytes_unknown)
         entries = index.fetch("index").map do |entry|
           part = entry.fetch("part")
           sized = bytes_unknown.key?(part) ? entry.except("bytes").merge("bytes_unknown" => bytes_unknown[part]) : entry
-          sized.merge("part" => ShellWord.new(part).to_s)
+          JsonOnOneLine[sized.merge("part" => ShellWord.new(part).to_s)]
         end
         { "request_id" => index.fetch("request_id"),
           "part_command" => @invocation.in_project("start-audit", principle_id, options: ["--part"]),
+          "total_bytes" => entries.sum { it.fetch("bytes", 0) },
           "index" => entries,
-          READ_WITH => @invocation.in_project("start-audit", principle_id, options: ["--part", TO_JUDGE]) }
+          READ_WITH => @invocation.full_audit(principle_id) }
       end
     end
   end

@@ -6,6 +6,23 @@ Its `next_action` ends with `submit-answer`, giving the same `--file` value agai
 the answer for raising the audit record past what older copies can audit: then `submit_raises_format` names the raise,
 `upgrade_steps` is for you to relay, and `next_action` says whom to ask and which option to give.
 
+A full audit's and a correction's next step run it with `--short`, which prints the verdict as lines, with no script to
+cut the result:
+- the status and the files submitting would write;
+- a `Check of` line for each check result a full audit's assessment reports, its exit status or `not run:` and the
+  reason as given, so a check never run cannot read as run;
+- once, a `Keeps as last judged` line counting the carried assessments left as printed, each kept as it was;
+- a `Decides` line for each earlier finding the answer decides, its id and the assessment's decision, with the id it
+  is `raised_again as` or the action a `still_holds` one keeps, or the correction's action;
+- a `Raises` line for each finding the answer raises, its id and its problem cut to 120 characters as
+  `list-open-findings --lines` cuts it;
+- the findings it leaves open and the map entries it changes, by id, then `next_action`.
+
+It leaves out the correction's route and `correction_recovery`, which `submit-answer` prints when its answer opens a
+correction; give it without `--as template`, which prints another form.
+Its `submit-answer` carries `--short` where that result holds every next step: an acknowledgement, and an assessment
+with no finding.
+
 The same current-ID history checks apply to assessment/correction answers with a Git base. For their
 `stale_request` and `git_history_unavailable` conditions and repairs:
 %{executable} submit-answer --help

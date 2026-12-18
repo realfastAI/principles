@@ -5,6 +5,7 @@ require_relative "member_row"
 require_relative "visible_text"
 require_relative "invocation"
 require_relative "prompts"
+require_relative "problem_next_action"
 
 module Principles
   # What this tool prints, from plain values a controller hands it. views/CLAUDE.md owns the boundary.
@@ -15,7 +16,8 @@ module Principles
     # list-member-problems --short, for a commit hook or heartbeat that acts on an exit status and short lines
     # alone: one tab-separated line per changed member on stdout, then one per plugin member no installed plugin
     # gives, then one per principle counting its members no audit has assessed, exit 3 when a changed member's row
-    # or a count asks for action, and on stderr what to do next and anything an empty stdout would hide.
+    # or a count asks for action, and what to do next and anything an empty stdout would hide, on stderr until
+    # for_an_agent moves it after the rows.
     class ProblemLines
       # The exit status that says a member's own text changed since an audit or acknowledgement assessed it, or that
       # no audit has assessed a member; 1 and 2 already mean refused and usage error.
@@ -32,12 +34,13 @@ module Principles
       # report is list-member-problems' JSON result: its "members", "counts" and "next_action".
       # assessed_change says whether a member an audit assessed changed, and never_assessed counts, by principle,
       # the members no audit has assessed; the model decides both, so the status follows from them alone.
-      # names_a_command says whether next_action names one, as ProblemResult says.
+      # next_action is report's next step as ProblemResult hands it, saying whether it names a command; its line
+      # asking to commit first is left for for_an_agent and at_session_start to print before everything else.
       #: (Hash[String, untyped], nothing_changed: String, assessed_change: bool,
-      #|  never_assessed: Hash[String, Integer], names_a_command: bool) -> Lines
-      def short(report, nothing_changed:, assessed_change:, never_assessed:, names_a_command:)
+      #|  never_assessed: Hash[String, Integer], next_action: ProblemNextAction) -> Lines
+      def short(report, nothing_changed:, assessed_change:, never_assessed:, next_action:)
         Lines.new(stdout: rows(report, never_assessed).map { "#{it}\n" }.join,
-                  stderr: notes(report, nothing_changed, names_a_command).map { |note| "#{note}\n" }.join,
+                  stderr: notes(report, nothing_changed, next_action).map { |note| "#{note}\n" }.join,
                   status: assessed_change || !never_assessed.empty? ? CHANGED : 0)
       end
 
@@ -52,25 +55,44 @@ module Principles
                   status: short.status)
       end
 
-      # short's lines with one stderr line first saying what each last field its changed members' rows end with asks
-      # for, so an agent can tell an acknowledgement from an audit; unchanged when no row does. A row waiting
-      # on an upgrade asks nothing yet, as stderr's update sentence says.
-      #: (Lines, Hash[String, untyped]) -> Lines
-      def explaining_rows(short, report)
+      # short's lines with stderr led by commit_first, the line asking to commit files before any audit, when given,
+      # so an agent acting top-down commits before it audits, then one line saying what each last field its changed
+      # members' rows end with asks for, so an agent can tell an acknowledgement from an audit, unless no row does. A
+      # row waiting on an upgrade asks nothing yet, as stderr's update sentence says.
+      #: (Lines, Hash[String, untyped], ?commit_first: String?) -> Lines
+      def explaining_rows(short, report, commit_first: nil)
+        lead = [commit_first, rows_ask(report)].compact
+        Lines.new(stdout: short.stdout, stderr: lead.map { "#{it}\n" }.join + short.stderr, status: short.status)
+      end
+
+      # The line saying what each last field report's changed members' rows end with asks for, in the rows' order, but
+      # a waiting row's; nil when none asks.
+      #: (Hash[String, untyped]) -> String?
+      def rows_ask(report)
         ending = report.fetch("members").reject { it["waiting_on_an_upgrade"] }.map { it.dig("since", "baseline") }
         asks = ending.uniq.filter_map { row_asks(it) }
-        return short if asks.empty?
+        asks.join(" ") unless asks.empty?
+      end
 
-        Lines.new(stdout: short.stdout, stderr: "#{asks.join(" ")}\n#{short.stderr}", status: short.status)
+      # short's lines as an agent running plain --short reads them: what the rows' last fields ask for and what to do
+      # next on stdout after the rows, so an agent reading stdout alone reads them, in the order a merged stream
+      # shows; then, when nothing is printed, that nothing changed among report's members, on stderr. The session-start
+      # lines keep what to do next on stderr, since their stdout is spent in every session.
+      #: (Lines, Hash[String, untyped], ?commit_first: String?) -> Lines
+      def for_an_agent(short, report, commit_first: nil)
+        explained = explaining_rows(short, report, commit_first:)
+        guided = Lines.new(stdout: explained.stdout + explained.stderr, stderr: "", status: explained.status)
+        saying_nothing_changed(guided, members: report.fetch("counts").values.sum)
       end
 
       # short's lines for a session-start hook: on stdout, one line for each principle with a changed member an
       # audit or acknowledgement assessed, as session_start_lines says, from changed, in place of the rows and
-      # never-assessed counts, which an always-loaded carrier cannot afford; stderr and the status kept.
-      #: (Lines, changed: Hash[String, Integer]) -> Lines
-      def at_session_start(short, changed:)
-        Lines.new(stdout: session_start_lines(changed:).map { "#{it}\n" }.join, stderr: short.stderr,
-                  status: short.status)
+      # never-assessed counts, which an always-loaded carrier cannot afford; stderr led by commit_first, the line asking
+      # to commit files before any audit, when given, and the status kept.
+      #: (Lines, changed: Hash[String, Integer], ?commit_first: String?) -> Lines
+      def at_session_start(short, changed:, commit_first: nil)
+        Lines.new(stdout: session_start_lines(changed:).map { "#{it}\n" }.join,
+                  stderr: [*commit_first].map { "#{it}\n" }.join + short.stderr, status: short.status)
       end
 
       # at_session_start's stdout: for one principle with changed audited members, a line saying how many, why that
@@ -132,13 +154,13 @@ module Principles
       # What the agent does next, and what an empty stdout would otherwise hide: no maps, or, in next_action,
       # each principle's members with no baseline to compare with and what gives them one, and each
       # principle waiting on an upgrade, whose members are not counted, so they leave counts empty.
-      #: (Hash[String, untyped], String, bool) -> Array[String]
-      def notes(report, nothing_changed, names_a_command)
+      #: (Hash[String, untyped], String, ProblemNextAction) -> Array[String]
+      def notes(report, nothing_changed, next_action)
         no_maps = report.fetch("counts").empty? && !report.key?("empty_maps") &&
                   !report.key?("records_waiting_on_an_upgrade")
-        action = report.fetch("next_action")
-        [(NO_MAPS if no_maps), (project_line if names_a_command),
-         (action unless action == nothing_changed)].compact
+        action = next_action.after_commit
+        [(NO_MAPS if no_maps), (project_line if next_action.names_a_command?),
+         (action unless action.empty? || action == nothing_changed)].compact
       end
 
       # The project once, before the first command stderr prints, where they run since they leave out --project,

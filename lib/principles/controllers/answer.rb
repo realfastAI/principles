@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "../models/finding_write_ups"
 require_relative "../models/request_id"
 require_relative "../models/submitted_answer"
+require_relative "../views/short_answer_result"
 require_relative "acknowledgement"
 require_relative "acknowledgements"
 require_relative "audit_record_writes"
@@ -34,7 +35,7 @@ module Principles
           when "show-answer-check"
             next correction_to_fill(submitted(options)) if options["as"]
 
-            check_answer(submitted(options), options.fetch("file"))
+            check_answer(submitted(options), options.fetch("file"), short: options["short"] == true)
           else unknown(command)
           end
         end
@@ -65,12 +66,14 @@ module Principles
       end
 
       # Accepts the answer and writes the record changes it makes, at the lowest format they need; --keep-format
-      # leaves out what would raise the stored record's format, and --raise-format agrees to a raise.
+      # leaves out what would raise the stored record's format, and --raise-format agrees to a raise; --short keeps only
+      # the verdict and one next step.
       #: (Models::SubmittedAnswer, Hash[String, untyped]) -> untyped
       def submit_answer(submitted, options)
         output, changes = judged(submitted)
         wrote, format = record_writes(submitted).written(changes, options)
-        audit_result.present(output).merge(format, "wrote" => wrote)
+        result = audit_result.present(output).merge(format, "wrote" => wrote)
+        options["short"] ? Views::ShortAnswerResult.new(result).submit_fields : result
       end
 
       # What writes the record changes an answer makes.
@@ -83,13 +86,38 @@ module Principles
       # Runs every check submit-answer would, says what it would write and each fact to confirm first, such as a
       # write-up pointer it drops, writing nothing; its submit command gives answer_file, the --file value it was
       # checked from, again. An assessment with findings also gives the
-      # correction's answer it leads to, to fill.
-      #: (Models::SubmittedAnswer, String) -> untyped
-      def check_answer(submitted, answer_file)
+      # correction's answer it leads to, to fill; --short prints instead the verdict and next_action as lines, leaving
+      # that route to the submit, which prints it.
+      #: (Models::SubmittedAnswer, String, short: bool) -> untyped
+      def check_answer(submitted, answer_file, short:)
         output, changes = judged(submitted)
-        sound = acceptable(submitted, answer_file, changes).merge(record_writes(submitted).refused_for_a_raise(changes))
-        checked = to_confirm(sound, submitted, changes)
+        checked = checked_result(submitted, answer_file, output, changes)
+        return short_check(submitted, checked, changes) if short
+
         audit_result.with_correction_to_fill(checked, output, answer_file: answer_file).merge("wrote" => [])
+      end
+
+      # What submitting the answer would write, given output, the result of answering, and changes, the record
+      # changes it makes, with each fact to confirm first, as show-answer-check prints it before any correction's
+      # answer to fill.
+      #: (Models::SubmittedAnswer, String, untyped, Array[Models::AuditRecord]) -> Hash[String, untyped]
+      def checked_result(submitted, answer_file, output, changes)
+        short_submit = phase(submitted.request_id).short_submit?(output)
+        sound = acceptable(submitted, answer_file, changes, short_submit:)
+                .merge(record_writes(submitted).refused_for_a_raise(changes))
+        to_confirm(sound, submitted, changes)
+      end
+
+      # show-answer-check --short's lines for checked, naming each check result the answer reports, how many carried
+      # assessments it keeps, what it decides of each earlier finding and each finding it raises.
+      #: (Models::SubmittedAnswer, Hash[String, untyped], Array[Models::AuditRecord]) -> Views::Lines
+      def short_check(submitted, checked, changes)
+        answering = phase(submitted.request_id)
+        Views::ShortAnswerResult.new(checked).check_lines(left_open: left_open(submitted, changes).ids,
+                                                          checks: answering.reported_checks(changes),
+                                                          carried: answering.carried_count(submitted),
+                                                          decided: answering.decided_findings(submitted),
+                                                          raised: answering.raised_findings(submitted))
       end
 
       # The acceptable result with each fact to confirm before submitting named first in its next_action: a write-up
@@ -113,27 +141,34 @@ module Principles
                           "Check it without --as template, which says what submitting it would write.")
       end
 
-      # The answer passed every check: what submitting it would write, and its submit command.
-      #: (Models::SubmittedAnswer, String, Array[Models::AuditRecord]) -> Hash[String, untyped]
-      def acceptable(submitted, answer_file, changes)
+      # The answer passed every check: what submitting it would write, and its submit command, with --short when
+      # short_submit.
+      #: (Models::SubmittedAnswer, String, Array[Models::AuditRecord], short_submit: bool) -> Hash[String, untyped]
+      def acceptable(submitted, answer_file, changes, short_submit:)
         # Only a correction's fixed dispositions claim map entries; for any other answer this is empty, read from
         # no map, and left out.
-        audit_result.acceptable(submitted.request_id.to_s,
-                                changes.map { |record| @audit_records.file(record.principle_id) },
-                                answer_file:, open_findings_will_print: open_findings_will_print(submitted, changes),
-                                map_entry_changes: claimed_map_entry_changes(submitted))
+        sound = audit_result.acceptable(submitted.request_id.to_s,
+                                        changes.map { |record| @audit_records.file(record.principle_id) },
+                                        answer_file:, short_submit:)
+        audit_result.previewing(sound, open_findings_will_print: open_findings_will_print(submitted, changes),
+                                       map_entry_changes: claimed_map_entry_changes(submitted))
       end
 
       # Each written-up finding the record changes leave open, as list-open-findings will print its write-up, or nil
-      # when there is none. An assessment that raises a finding is written as an open record, which keeps the last
-      # completed one's findings, so each the answer does not keep is left out: none will print under its id once the
-      # audit completes.
+      # when there is none.
       #: (Models::SubmittedAnswer, Array[Models::AuditRecord]) -> Array[Hash[String, untyped]]?
       def open_findings_will_print(submitted, changes)
+        written_up = left_open(submitted, changes).written_up
+        written_up unless written_up.empty?
+      end
+
+      # The findings the record changes leave open. An assessment that raises a finding is written as an open record,
+      # which keeps the last completed one's findings, so each the answer does not keep is left out: none will print
+      # under its id once the audit completes.
+      #: (Models::SubmittedAnswer, Array[Models::AuditRecord]) -> Models::FindingWriteUps
+      def left_open(submitted, changes)
         not_kept = phase(submitted.request_id).prior_findings_not_kept(submitted)
-        written_up = Models::FindingWriteUps.of(@project, changes).written_up
-        left = written_up.reject { not_kept.include?(it.fetch("finding_id")) }
-        left unless left.empty?
+        Models::FindingWriteUps.of(@project, changes).except(not_kept)
       end
 
       # What each map entry a fix in the answer claims changed, which only a correction's fixes claim.

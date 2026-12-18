@@ -11,7 +11,8 @@ module Principles
     # A command a refusal's repair names for values it holds, such as a member id, left unquoted, since a model
     # cannot quote: the controller prints it through Views::Invocation, the one owner of shell quoting, after its
     # purpose and a colon, on a line of its own. options are flags with their values, quoted the same
-    # way; usage is this tool's own placeholder text, such as "--role ROLE", left for the agent to fill.
+    # way; usage is this tool's own text, printed unquoted: a placeholder such as "--role ROLE", left for the agent
+    # to fill, or a redirect to a file the controller quoted, such as where an answer to fill is saved.
     class RepairCommand
       #: String
       attr_reader :purpose, :command

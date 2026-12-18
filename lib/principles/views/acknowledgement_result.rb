@@ -33,7 +33,7 @@ module Principles
                          "question" => Prompts.text("acknowledge-a-change/say-whether-the-change-keeps-the-meaning"),
                          **asked.fetch(:change).to_h, **asked.fetch(:context) },
           "response_template" => answer_to_fill(request_id:, asked:),
-          "answer_with" => @invocation.submit_answer(request_id),
+          "answer_with" => @invocation.submit_answer(request_id, short: true),
           "next_action" => to_fill([principle_id], [asked.fetch(:change).member_id], request_id:, file: answer_file) }
       end
 
@@ -60,7 +60,7 @@ module Principles
                          "question" => Prompts.text("acknowledge-a-change/say-whether-each-change-keeps-its-meaning"),
                          "members" => shown(members) },
           "response_template" => several_to_fill(request_id:, members:),
-          "answer_with" => @invocation.submit_answer(request_id),
+          "answer_with" => @invocation.submit_answer(request_id, short: true),
           "next_action" => to_fill([principle_id], members.map { it.fetch(:change).member_id },
                                    request_id:, file: answer_file) }
       end
@@ -85,7 +85,7 @@ module Principles
           "context" => { "question" => across_question, "principles" => shown_once(principles),
                          **deferred_findings_kept(keeping_deferred) },
           "response_template" => across_to_fill(request_id:, principles:),
-          "answer_with" => @invocation.submit_answer(request_id),
+          "answer_with" => @invocation.submit_answer(request_id, short: true),
           "next_action" => to_fill(principles.keys.uniq.sort, across_member_ids(principles),
                                    request_id:, file: answer_file) }
       end

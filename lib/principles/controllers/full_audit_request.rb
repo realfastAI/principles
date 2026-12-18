@@ -9,6 +9,8 @@ require_relative "../models/member_texts"
 require_relative "../models/meta_principle"
 require_relative "../models/part_named"
 require_relative "../models/recent_decision"
+require_relative "../models/template_part_alone"
+require_relative "../views/answer_in_a_file"
 require_relative "../views/assessment_request"
 require_relative "../views/parts_index_result"
 require_relative "audit_index"
@@ -90,6 +92,7 @@ module Principles
       # logged_requests part reads.
       #: (Array[String], ?window: String?) -> Hash[String, untyped]
       def part(names, window: nil)
+        names = alone_or_refused(names)
         request = asked(scanned: names.intersect?(SCANNED), window:)
         parts = request_parts(request)
         named = PartsOfARequest.new(parts, request, principle_id: @id).named(names)
@@ -110,6 +113,14 @@ module Principles
       end
 
       private
+
+      # names, the answer to fill once where it is the one part named, refused beside other parts with a call for
+      # each, before the request is built.
+      #: (Array[String]) -> Array[String]
+      def alone_or_refused(names)
+        Models::TemplatePartAlone.new(names, template: Views::ContextParts::TEMPLATE, principle_id: @id,
+                                             save: Views::AnswerInAFile.new(invocation).save_assessment(@id)).names
+      end
 
       # The parts of request that --part prints, each member's with its text now, or with that text in a part of its
       # own where MemberTexts says.

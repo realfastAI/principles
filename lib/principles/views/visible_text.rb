@@ -9,6 +9,10 @@ module Principles
     # cannot hide. cli.rb escapes printed JSON without control characters, since JSON already escapes them
     # inside strings and its own newlines must stay; so the two are not one rule to fold together.
     class VisibleText
+      # text on one line, its line breaks and each run of spaces read as one space, so a field stays on its line.
+      #: (String) -> VisibleText
+      def self.on_one_line(text) = new(text.gsub(/\s+/, " "))
+
       #: (String) -> void
       def initialize(text)
         @text = text

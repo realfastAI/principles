@@ -79,6 +79,14 @@ module Principles
       #: () -> KeptPriorFinding
       def kept = KeptPriorFinding.new(@decision, @finding, @members)
 
+      # The decision in brief, as show-answer-check --short names it: the finding's id and the decision, with the id
+      # it is raised again as, or the action it keeps when it still holds.
+      #: () -> Hash[String, String]
+      def in_brief
+        detail = kind == "raised_again" ? { "as" => raised_as } : { "action" => kept_action }.compact
+        { "finding_id" => @id, "decision" => kind, **detail }
+      end
+
       # The earlier first_raised_at this decision claims, if any, to check against the record it cites.
       #: () -> FirstRaisedClaim
       def first_raised_claim = FirstRaisedClaim.new(@decision, @finding)

@@ -19,6 +19,10 @@ module Principles
       # How long a wait for a result may last before it is a cost, in seconds.
       LONG_WAIT = 120 #: Integer
 
+      # The session a record without one is counted in. Claude Code writes sessionId on every record, so this only
+      # keeps such a record countable, and no spec holds it.
+      UNKNOWN_SESSION = "unknown" #: String
+
       # How many tool calls the transcript made in the window.
       #: Integer
       attr_reader :calls
@@ -35,14 +39,14 @@ module Principles
         @failed_last = {} #: Hash[String, Symbol?]
         @calls = 0 #: Integer
         @subagent_calls = 0 #: Integer
-        @subagent = false #: bool
+        @origin = RecurringCost::Origin.new(subagent: false, session: UNKNOWN_SESSION) #: RecurringCost::Origin
       end
 
       # Takes one record, as the host wrote it, and counts what it shows.
       #: (Hash[String, untyped]) -> void
       def take(record)
         at = time(record["timestamp"]) or return
-        @subagent = record["isSidechain"] == true
+        made_in(record)
         count(CORRECTION, at, nil) if PersonMessage.new(record).correction?
         content = record.dig("message", "content")
         return unless content.is_a?(Array)
@@ -55,15 +59,23 @@ module Principles
 
       private
 
+      # Notes where the record in hand was made, as the host marks it: in a subagent or the main session, and in
+      # which session.
+      #: (Hash[String, untyped]) -> void
+      def made_in(record)
+        @origin = RecurringCost::Origin.new(subagent: record["isSidechain"] == true,
+                                            session: record["sessionId"]&.to_s || UNKNOWN_SESSION)
+      end
+
       # Counts a cost of the record in hand, on the side that made it: the host marks each record of a subagent's.
       #: (String, Time, String?) -> void
-      def count(shape, at, program) = @tally.count(shape, at, program, subagent: @subagent)
+      def count(shape, at, program) = @tally.count(shape, at, program, @origin)
 
       #: (ToolCall) -> void
       def made(call)
         @made[call.id] = call
         @calls += 1
-        @subagent_calls += 1 if @subagent
+        @subagent_calls += 1 if @origin.subagent
         scripted = call.scripted_over
         count("script written over principles output", call.at, scripted) if scripted
         retried = @failed_last[call.digest] == :cost

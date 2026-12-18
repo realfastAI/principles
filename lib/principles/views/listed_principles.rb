@@ -47,9 +47,11 @@ module Principles
       #: () -> Array[String]
       def show_or_audit
         readable = @entries.reject { it.key?("state") }.map { it.fetch("id") }
-        show = "To see a principle's members: #{@invocation.in_project("show-principle", usage: "ID")}"
+        show = "To see a principle's members, a line each (each whole without --lines): " \
+               "#{@invocation.in_project("show-principle", usage: "ID --lines")}"
         audit = "To audit it: #{@invocation.in_project("start-audit", usage: "ID --as read-to-judge")}"
-        [(show if readable.any?), (audit if (readable - @waiting.principles).any?)].compact
+        ids = "To list only their ids, a line each: #{@invocation.in_project("list-principles", usage: "--lines")}"
+        [(show if readable.any?), ids, (audit if (readable - @waiting.principles).any?)].compact
       end
 
       # The principles whose audits wait on an upgrade, then how to update, which the maps' own update says where a map

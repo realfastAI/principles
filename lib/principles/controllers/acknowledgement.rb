@@ -19,6 +19,11 @@ module Principles
     # A one-member audit: start-audit ID --member MEMBER asks whether a committed change keeps that member's
     # meaning, and submit-answer moves its baseline in the audit record when the answer holds.
     class Acknowledgement < AnswerPhase
+      # An acknowledgement opens no correction and completes no audit, so its short result holds every next step.
+      # @override
+      #: (untyped) -> bool
+      def short_submit?(_output) = true
+
       # The request for principle id's member.
       #: (String, String) -> Hash[String, untyped]
       def start(id, member_id)

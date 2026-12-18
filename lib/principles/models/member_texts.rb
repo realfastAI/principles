@@ -1,7 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative "whole_file_member_read"
+require_relative "member_text_read"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
@@ -24,13 +24,13 @@ module Principles
         @map.members.to_h { [it.id, @project.member_file(it.path).lines_of(it.locator).map(&:chomp)] }
       end
 
-      # The id of each member whose text prints in a part of its own, as WholeFileMemberRead decides.
+      # The id of each member whose text prints in a part of its own, as MemberTextRead decides.
       #: () -> Array[String]
       def apart_ids
         @map.members.select { read(it).text_apart? }.map(&:id)
       end
 
-      # When the request says to read each member's text part whole, by id, as WholeFileMemberRead#read_whole says.
+      # When the request says to read each member's text part whole, by id, as MemberTextRead#read_whole says.
       #: () -> Hash[String, String]
       def read_whole
         @map.members.filter_map { |member| (when_read = read(member).read_whole) && [member.id, when_read] }.to_h
@@ -38,8 +38,8 @@ module Principles
 
       private
 
-      #: (Member) -> WholeFileMemberRead
-      def read(member) = WholeFileMemberRead.new(whole_file: member.whole_file?, listed: @listed.fetch(member.id))
+      #: (Member) -> MemberTextRead
+      def read(member) = MemberTextRead.new(whole_file: member.whole_file?, listed: @listed.fetch(member.id))
     end
   end
 end

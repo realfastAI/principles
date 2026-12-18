@@ -7,8 +7,6 @@ module Principles
   # The options that choose which audit start-audit begins, --member or --open-findings, and the form
   # --as prints it in, and what is wrong with them as given, which CommandLine refuses as a usage error.
   class StartAuditOptions
-    # The part that prints the answer to fill bare, saved as it stands, so no other part may print beside it.
-    TEMPLATE_PART = "response_template" #: String
     # Each form --as prints a full audit in: the answer alone, the whole request, every part at once, or the index with
     # every part the agent judges from, read at once.
     FORMS = %w[template request read-to-judge].freeze #: Array[String]
@@ -31,8 +29,7 @@ module Principles
       @audits = AUDITS.reject { |key, _| options.value(key).nil? }.values #: Array[String]
       @form = options.value("as") #: String?
       @instruction = !options.value("instruction").nil? #: bool
-      @parts = options.value("part") || [] #: Array[String]
-      @part = !@parts.empty? #: bool
+      @part = !(options.value("part") || []).empty? #: bool
       freeze
     end
 
@@ -78,11 +75,7 @@ module Principles
       return unless @part
 
       other = other_audit || ("the whole field --instruction prints" if @instruction)
-      return "--part prints one part of a full audit's request, not of #{other}" if other
-
-      return unless @parts.include?(TEMPLATE_PART) && @parts.size > 1
-
-      "--part #{TEMPLATE_PART} prints the bare answer to save as it stands; give it alone"
+      "--part prints one part of a full audit's request, not of #{other}" if other
     end
 
     # --instruction prints one field of a full audit's request whole; nil when nothing beside it prints

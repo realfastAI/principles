@@ -63,12 +63,23 @@ module Principles
       def full_audit(principle_id) = in_project("start-audit", principle_id, options: ["--as", "read-to-judge"])
 
       # The command that answers request request_id in this project: from file, the --file value an answer was
-      # checked from, as given, or before there is one, from a FILE the agent names.
-      #: (String, ?file: String?) -> String
-      def submit_answer(request_id, file: nil)
-        return in_project("submit-answer", request_id, usage: "--file FILE") unless file
+      # checked from, as given, or before there is one, from a FILE the agent names. short adds --short, for an answer
+      # whose short result holds every next step, as an acknowledgement's does.
+      #: (String, ?file: String?, ?short: bool) -> String
+      def submit_answer(request_id, file: nil, short: false)
+        flags = short ? ["--short"] : []
+        return in_project("submit-answer", request_id, options: flags, usage: "--file FILE") unless file
 
-        in_project("submit-answer", request_id, options: ["--file", file])
+        in_project("submit-answer", request_id, options: [*flags, "--file", file])
+      end
+
+      # The command that checks the answer to request request_id saved in file, or before there is one in a FILE the
+      # agent names, writing nothing, printing its verdict as lines that end on the command that submits it.
+      #: (String, ?file: String?) -> String
+      def check_answer(request_id, file: nil)
+        return in_project("show-answer-check", request_id, options: ["--short"], usage: "--file FILE") unless file
+
+        in_project("show-answer-check", request_id, options: ["--short", "--file", file])
       end
 
       # The file to save an answer for principle_id in, by its full path in temp_directory, so every shell that runs

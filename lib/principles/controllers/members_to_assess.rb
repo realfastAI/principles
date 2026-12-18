@@ -8,7 +8,7 @@ require_relative "../models/check_since_last_audit"
 require_relative "../models/member_assessments"
 require_relative "../models/reported_check"
 require_relative "../models/open_findings_elsewhere"
-require_relative "../models/whole_file_member_read"
+require_relative "../models/member_text_read"
 require_relative "../views/acknowledged_since_last_audit"
 require_relative "../views/assessed_members"
 require_relative "../views/read_the_change"
@@ -91,8 +91,9 @@ module Principles
       def member_listed(fields, carried, elsewhere, current)
         member = Models::Member.new(fields)
         judged = carried(member, carried, elsewhere)
-        located(member, current).merge(checked(member), acknowledged(fields), judged,
-                                       changed_since(fields, judged, current), shared_lines(member, elsewhere))
+        changed = changed_since(fields, judged, current)
+        located(member, current).merge(checked(member), acknowledged(fields, changed["read_the_change"]), judged,
+                                       changed, shared_lines(member, elsewhere))
       end
 
       # What a member's entry says justifies it, led by its name, which output shows first, and its reason, null
@@ -131,8 +132,8 @@ module Principles
 
       # The member's last assessment carried forward, with whether any evidence it cited changed since and, in git,
       # whether its file changed since the last full audit's base commit, outside the member, whose own text did not;
-      # or why it is judged again. These are facts: the agent may re-judge any carried member. flagged says
-      # whether any fires, or another principle leaves a finding open on its lines, so the request prints the member
+      # or why it is judged again. These are facts: the agent may re-judge any carried member. fact_fires names
+      # those that fire, another principle's finding open on its lines among them, so the request prints the member
       # whole rather than compactly.
       #: (Models::Member, Models::CarriedAssessments, Models::OpenFindingsElsewhere) -> Hash[String, untyped]
       def carried(member, carried, elsewhere)
@@ -183,25 +184,26 @@ module Principles
 
         paths = principle_history(@principle_id).paths_from(base, member.key, fields)
         lines = member.traced_lines(paths, current.of(member.id).lines)
-        { "read_the_change" => Views::ReadTheChange.new(since: base, paths:, lines:).to_s,
+        { "read_the_change" => Views::ReadTheChange.new(since: base, paths:, lines:, held: @history.holds?(base)).to_s,
           **changed_lines(member, judged, base) }
       end
 
       # The changed lines of a whole-file member judged for its text changing since base, with no context, as
-      # WholeFileMemberRead says, beside the text it reads apart; nothing for another member, or one whose lines at
+      # MemberTextRead says, beside the text it reads apart; nothing for another member, or one whose lines at
       # base cannot be found.
       #: (Models::Member, Hash[String, untyped], String) -> Hash[String, untyped]
       def changed_lines(member, judged, base)
-        return {} unless Models::WholeFileMemberRead.new(whole_file: member.whole_file?, listed: judged).changed_lines?
+        return {} unless Models::MemberTextRead.new(whole_file: member.whole_file?, listed: judged).changed_lines?
 
         lines = @project.member_lines(member.locator, since: base) or return {}
         { "changed_lines" => lines.regions(context: 0) }
       end
 
       # The edits to member acknowledged since the last full audit, which this audit judges together, with
-      # its lines then and now; its read_the_change shows the whole change.
-      #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def acknowledged(fields)
+      # its lines then and now, the old changed lines printed whatever their length, naming read_the_change, the
+      # member's, which shows the whole change, for any still left out.
+      #: (Hash[String, untyped], String?) -> Hash[String, untyped]
+      def acknowledged(fields, read_the_change)
         last = @completed or return {}
 
         member = Models::Member.new(fields)
@@ -209,7 +211,8 @@ module Principles
         return {} if made.empty?
 
         base = last.base_commit.to_s
-        lines = @project.member_lines_since_last_audit(member.locator, since: base).shown
+        lines = @project.member_lines_since_last_audit(member.locator, since: base)
+                        .shown(read_instead: read_the_change, leave_sides_out: false)
         since = Views::AcknowledgedSinceLastAudit.new(last_audited_commit: base, member_lines: lines,
                                                       acknowledgements: made)
         { "acknowledged_since_last_audit" => since.to_h }

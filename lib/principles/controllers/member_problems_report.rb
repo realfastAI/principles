@@ -75,14 +75,15 @@ module Principles
       #: (String?, session_start: String?, named: bool) -> Views::Lines
       def short(id, session_start:, named:)
         printing = named ? invocation : invocation.without_project
-        problems, (report, names_a_command) = checked(id, printing)
+        problems, (report, next_action) = checked(id, printing)
         view = Views::ProblemLines.new(printing)
         lines = view.short(report, nothing_changed: Views::ProblemResult::NOTHING_CHANGED,
                                    assessed_change: problems.assessed_change?,
-                                   never_assessed: problems.never_assessed, names_a_command:)
-        return view.at_session_start(lines, changed: problems.assessed_changes) if session_start
+                                   never_assessed: problems.never_assessed, next_action:)
+        commit_first = next_action.commit_first
+        return view.at_session_start(lines, changed: problems.assessed_changes, commit_first:) if session_start
 
-        view.saying_nothing_changed(view.explaining_rows(lines, report), members: report.fetch("counts").values.sum)
+        view.for_an_agent(lines, report, commit_first:)
       end
 
       # list-member-problems' JSON result for map id, or every map, without the files it wrote.
@@ -92,7 +93,7 @@ module Principles
       # The problems of map id, or every map, and list-member-problems' JSON result for them, with whether its
       # next_action names a command, naming each principle whose record a later copy wrote as waiting on an upgrade,
       # its members compared read-only. printing is the invocation its commands name.
-      #: (String?, ?Views::Invocation) -> [Models::ProblemReport, [Hash[String, untyped], bool]]
+      #: (String?, ?Views::Invocation) -> [Models::ProblemReport, [Hash[String, untyped], Views::ProblemNextAction]]
       def checked(id, printing = invocation)
         waiting = waiting(id)
         problems = Models::ProblemReport.for(@project, id)
@@ -116,7 +117,7 @@ module Principles
       # The result for problems, every member of map id or of every map that is broken or whose own text changed,
       # and each principle waiting on an upgrade.
       #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade, Views::Invocation)
-      #|  -> [Hash[String, untyped], bool]
+      #|  -> [Hash[String, untyped], Views::ProblemNextAction]
       def member_problems(problems, waiting, printing)
         report = problems.checked do |map_id, member, baseline, now, mapping|
           @project.principle_history(map_id, mapping: mapping).member_history(member, baseline: baseline, now: now)

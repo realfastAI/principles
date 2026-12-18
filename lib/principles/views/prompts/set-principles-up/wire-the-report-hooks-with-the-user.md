@@ -10,8 +10,9 @@ failed to start. Codex runs them only once the user trusts them in /hooks.
 On Claude Code, one entry points, after a resume or a compaction, to the costs that recurred in recent work, which
 principles reads from this project's transcripts only with the user's yes. Once the user agrees to the hooks, ask that
 on its own too, with your recommendation, unless they have already answered it: a transcript holds their words and the
-session's whole work; yes has principles read the last 7 days of them, printing only kinds of cost, counts, times and
-program names, never their text; no leaves this entry silent. On a yes, run `principles turn-on-transcript-reading`.
+session's whole work; yes has principles read the last 7 days of them, printing only kinds of cost, counts, times,
+program names and session ids, never their text; no leaves this entry silent. On a yes, run
+`principles turn-on-transcript-reading`.
 
 The entries run what the principles plugin's hooks run. To remove them, as when the principles plugin is enabled and
 the reports would come twice, delete the entries whose command starts `principles report-` or

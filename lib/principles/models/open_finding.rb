@@ -165,11 +165,12 @@ module Principles
           "days_open" => ((now - first_raised_time) / 86_400).floor, **present("waits_on", @finding.waits_on) }
       end
 
-      # The finding as list-open-findings --lines gives it: as waited_at does, with why it was left open and its next
-      # move when it has one.
+      # The finding as list-open-findings --lines gives it: as waited_at does, with its problem in a few words, why it
+      # was left open and its next move when it has one.
       #: (Time) -> Hash[String, untyped]
       def moving_at(now)
-        { **waited_at(now), **present("reason", @finding.reason), **present("next_move", next_move) }
+        { **waited_at(now), **present("problem_in_brief", @finding.problem_in_brief),
+          **present("reason", @finding.reason), **present("next_move", next_move) }
       end
 
       # The move that closes it now, when it is deferred and waits on no one named: adding the check its audit said it

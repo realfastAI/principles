@@ -8,6 +8,7 @@ require_relative "maps_needing_members_or_audit"
 require_relative "members_too_short_to_scan"
 require_relative "principles_with_no_completed_audit"
 require_relative "problem_facts"
+require_relative "problem_next_action"
 require_relative "records_waiting_on_an_upgrade"
 
 module Principles
@@ -37,19 +38,19 @@ module Principles
         checked_naming_commands(report, facts).first
       end
 
-      # The same result, and whether its next_action names a command, before which --short names the project once,
-      # so no view reads the action's text to find one. too_short are the members to widen, as MembersTooShortToScan
-      # takes them.
+      # The same result, and its next step as values, saying whether it names a command, before which --short names
+      # the project once, and holding apart the line asking to commit files first, so no view reads the action's text
+      # to find either. too_short are the members to widen, as MembersTooShortToScan takes them.
       #: (Hash[String, untyped], ?ProblemFacts, ?too_short: Array[Hash[String, String]])
-      #|  -> [Hash[String, untyped], bool]
+      #|  -> [Hash[String, untyped], ProblemNextAction]
       def checked_naming_commands(report, facts = ProblemFacts.new, too_short: [])
         unless facts.not_read.empty?
           report = report.merge("not_read" => facts.not_read.map { { "file" => it, "because" => OLDER_STATE } })
         end
         report = report.merge("records_waiting_on_an_upgrade" => facts.waiting.to_a) unless facts.waiting.empty?
         widening = MembersTooShortToScan.new(@invocation, too_short)
-        action, commands = next_action(report, facts, widening.lines)
-        [report.merge(widening.field, "next_action" => action), commands]
+        action = next_action(report, facts, widening.lines)
+        [report.merge(widening.field, "next_action" => action.in_full(NOTHING_CHANGED)), action]
       end
 
       # report, with each member's history leaving out its commits unless history, which an agent asks for with
@@ -76,27 +77,28 @@ module Principles
 
       private
 
-      # What to do next for report, given facts and the lines widening members, each kind of action on lines of its
-      # own, or NOTHING_CHANGED when none applies, and whether it names a command: every changed, unaudited, mapping
-      # and widening action does, a no-baseline one as it says, and neither the mapping notice nor a waiting
-      # principle's update sentence does.
-      #: (Hash[String, untyped], ProblemFacts, Array[String]) -> [String, bool]
+      # What to do next for report, given facts and the lines widening members: the line asking to commit files
+      # first, apart, then each other kind of action on lines of its own, empty when none applies, and
+      # whether it names a command: every changed, unaudited, mapping and widening action does, a no-baseline one as
+      # it says, and neither the mapping notice nor a waiting principle's update sentence does.
+      #: (Hash[String, untyped], ProblemFacts, Array[String]) -> ProblemNextAction
       def next_action(report, facts, widening)
         mapping = MapsNeedingMembersOrAudit.new(@invocation, report: report, files_to_commit: facts.no_baseline_files,
                                                              waiting: facts.waits)
+        commit = commit_first(report, facts)
         commanding = commanding_actions(report, facts)
         no_baseline = no_baseline_actions(report, facts.no_baseline_files)
-        action = [*commanding, mapping.notice, *no_baseline.map(&:to_s), *mapping.actions,
-                  *widening, *facts.waiting.lines].compact.join("\n")
-        [action.empty? ? NOTHING_CHANGED : action, names_a_command?(commanding + widening, no_baseline, mapping)]
+        after = [*commanding, mapping.notice, *no_baseline.map(&:to_s), *mapping.actions, *widening,
+                 *facts.waiting.lines]
+        ProblemNextAction.new(commit_first: commit, after_commit: after,
+                              names_a_command: names_a_command?(commit, commanding + widening, no_baseline, mapping))
       end
 
-      # The actions for report that name a command each, given facts: the audits of changed members, after the
-      # files to commit before them, then the audits of members no audit has assessed.
+      # The actions for report that name a command each, given facts: the audits of changed members, then the
+      # audits of members no audit has assessed.
       #: (Hash[String, untyped], ProblemFacts) -> Array[String]
       def commanding_actions(report, facts)
-        [commit_first(report, facts), changed_action(report, facts.acknowledgeable, facts.waits),
-         unaudited_action(report, facts.waits)].compact
+        [changed_action(report, facts.acknowledgeable, facts.waits), unaudited_action(report, facts.waits)].compact
       end
 
       # The line asking to commit, before the audits of report's changed members, the files facts names an audit of
@@ -111,10 +113,11 @@ module Principles
           "that differs from the last commit."
       end
 
-      # Whether any of the actions that may name a command does.
-      #: (Array[String], Array[MembersWithNoBaseline], MapsNeedingMembersOrAudit) -> bool
-      def names_a_command?(commanding, no_baseline, mapping)
-        !commanding.empty? || no_baseline.any?(&:names_a_command?) || !mapping.actions.empty?
+      # Whether any of the actions that may name a command does, counting the line asking to commit first, commit, as
+      # one that does.
+      #: (String?, Array[String], Array[MembersWithNoBaseline], MapsNeedingMembersOrAudit) -> bool
+      def names_a_command?(commit, commanding, no_baseline, mapping)
+        !commit.nil? || !commanding.empty? || no_baseline.any?(&:names_a_command?) || !mapping.actions.empty?
       end
 
       # For each principle with a changed member, its audits, each command ending its own line: where acknowledgeable
