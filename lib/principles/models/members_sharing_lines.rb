@@ -74,6 +74,19 @@ module Principles
         MembersElsewhere.new((maps.ids - [except]).flat_map { |id| sharing_in(maps, id) })
       end
 
+      # Each member of every map but the located one, a member of principle_id's map with its id, whose text shares
+      # a line with it, with its map's id and where it is found now. A map that cannot be read is left out.
+      #: (String) -> Array[[String, Member, LocatedText]]
+      def across_maps(principle_id)
+        maps = @project.principles
+        maps.ids.flat_map do |id|
+          members = maps.find(id).members.to_a
+          sharing(id == principle_id ? others(members) : members).map { |member, found| [id, member, found] }
+        rescue Error
+          []
+        end
+      end
+
       private
 
       # The members of map id sharing a line with the located member, or none when that map cannot be read.

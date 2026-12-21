@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "member_row"
+require_relative "passages_edited_beside"
 require_relative "visible_text"
 require_relative "invocation"
 require_relative "prompts"
@@ -59,11 +60,14 @@ module Principles
       # so an agent acting top-down commits before it audits, then one line saying what each last field its changed
       # members' rows end with asks for, so an agent can tell an acknowledgement from an audit, unless no row does;
       # acknowledging says whether the commands below offer an acknowledgement, else a row ending audit asks only for
-      # the audit. A row waiting on an upgrade asks nothing yet, as stderr's update sentence says.
+      # the audit. A row waiting on an upgrade asks nothing yet, as stderr's update sentence says. Last, after the
+      # commands, what a line naming a passage edited beside asks, with its principle's audit, when a row names one.
       #: (Lines, Hash[String, untyped], acknowledging: bool, ?commit_first: String?) -> Lines
       def explaining_rows(short, report, acknowledging:, commit_first: nil)
         lead = [commit_first, rows_ask(report, acknowledging)].compact
-        Lines.new(stdout: short.stdout, stderr: lead.map { "#{it}\n" }.join + short.stderr, status: short.status)
+        beside = PassagesEditedBeside.of(report.fetch("members")).asks(@invocation).map { "#{it}\n" }.join
+        Lines.new(stdout: short.stdout, stderr: lead.map { "#{it}\n" }.join + short.stderr + beside,
+                  status: short.status)
       end
 
       # The line saying what each last field report's changed members' rows end with asks for, in the rows' order, but

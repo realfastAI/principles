@@ -9,6 +9,7 @@ require_relative "../models/list_member_problems_check"
 require_relative "../models/listed_members"
 require_relative "../models/problem_report"
 require_relative "../models/member"
+require_relative "../models/passages_edited_beside"
 require_relative "../views/member_change_since_baseline"
 require_relative "../views/printed_json"
 require_relative "../views/one_member_check_result_template"
@@ -60,7 +61,7 @@ module Principles
         baseline, lines = since_baseline
         check = check_template
         change = change_since(baseline, lines, check)
-        { change:, context: { **@acknowledgement.open_findings, **instruction_for(check) },
+        { change:, context: { **@acknowledgement.open_findings, **instruction_for(check), **edited_beside(baseline) },
           placeholders: MemberAcknowledgement.placeholders(
             check&.to_h, change, file_unchanged: @acknowledgement.file_unchanged_since?(baseline, @project)
           ) }
@@ -97,6 +98,14 @@ module Principles
       def listed(acknowledging)
         check = own_listing
         check && Models::ProblemReport.for(@project, check.principle_id).listed(principle_id: @id, acknowledging:)
+      end
+
+      # The passages the member's edit since baseline changed beside, on their own lines, as edited_beside, which an
+      # agent acknowledging it for this principle reads before it answers; none when it changed none.
+      #: (Models::Placement) -> Hash[String, Array[String]]
+      def edited_beside(baseline)
+        names = Models::PassagesEditedBeside.new(@project, @member, principle_id: @id).named(since: baseline.commit)
+        names.empty? ? {} : { "edited_beside" => names }
       end
 
       # The request's check_instruction for a checked member, how to run and report its check; none without one.

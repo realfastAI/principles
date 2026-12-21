@@ -61,9 +61,11 @@ module Principles
         stop("member_not_found", commit) unless before
       end
 
+      # Where the walk stopped: why, at which commit, abbreviated as listed, and its full sha, which the history
+      # is read at and is not printed.
       #: (String, Hash[String, String]) -> Hash[String, String]
       def stop(reason, commit)
-        { "reason" => reason, "commit" => commit.fetch("commit") }
+        { "reason" => reason, "commit" => commit.fetch("commit"), "sha" => commit.fetch("sha") }
       end
     end
   end

@@ -5,6 +5,7 @@ require_relative "command"
 require_relative "members_a_commit_changed"
 require_relative "../models/member_problems"
 require_relative "../models/members_in_logged_requests"
+require_relative "../models/passages_edited_beside"
 require_relative "../models/problem_report"
 require_relative "../views/records_waiting_on_an_upgrade"
 require_relative "../views/problem_result"
@@ -33,7 +34,7 @@ module Principles
       #: (Models::ProblemReport, String) -> Array[String]
       def session_start_lines(problems, source)
         printing = invocation.without_project
-        report, = member_problems(problems, waiting(nil), printing)
+        report, = member_problems(problems, waiting(nil), printing, naming_beside: false)
         lines = changed_lines(Views::ProblemLines.new(printing), problems)
         lines + not_checked_lines(problems, report, printing, source)
       end
@@ -125,17 +126,40 @@ module Principles
 
       # The result for problems, every member of map id or of every map that is broken or whose own text changed,
       # and each principle waiting on an upgrade.
-      #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade, Views::Invocation)
+      # naming_beside says whether each changed member's entry names the passages its edit changed beside; the
+      # session-start lines count members alone, so a session starts with no read for them.
+      #: (Models::ProblemReport, Views::RecordsWaitingOnAnUpgrade, Views::Invocation, ?naming_beside: bool)
       #|  -> [Hash[String, untyped], Views::ProblemNextAction]
-      def member_problems(problems, waiting, printing)
-        report = problems.checked do |map_id, member, baseline, now, mapping|
-          @project.principle_history(map_id, mapping: mapping).member_history(member, baseline: baseline, now: now)
-        end
+      def member_problems(problems, waiting, printing, naming_beside: true)
+        report = with_histories(problems, naming_beside:)
         facts = Views::ProblemFacts.new(not_read: @project.unread_older_files,
                                         no_baseline_files: problems.files_to_commit(@principles),
                                         audit_files: problems.audit_files_to_commit(@principles),
                                         acknowledgeable: offered(problems, waiting), waiting:)
         Views::ProblemResult.new(printing).checked_naming_commands(report, facts, too_short:)
+      end
+
+      # problems' report, each changed member with the history of the commits that changed it since its baseline,
+      # naming the passages they edited beside while naming_beside.
+      #: (Models::ProblemReport, naming_beside: bool) -> Hash[String, untyped]
+      def with_histories(problems, naming_beside:)
+        problems.checked do |map_id, member, baseline, now, mapping|
+          history = @project.principle_history(map_id, mapping:).member_history(member, baseline:, now:)
+          stopped = history.fetch("stopped_at")
+          shown = history.merge("stopped_at" => stopped.except("sha"))
+          naming_beside ? with_passages_beside(shown, map_id, member, since: stopped["sha"]) : shown
+        end
+      end
+
+      # history, member of map_id's, with the passages its commits edited beside on their own lines named, since
+      # the newest commit it found matching the member's baseline; as it was when the walk stopped for another
+      # reason, or they edited none.
+      #: (Hash[String, untyped], String, Models::Member, since: String?) -> Hash[String, untyped]
+      def with_passages_beside(history, map_id, member, since:)
+        return history unless since && history.dig("stopped_at", "reason") == "baseline_matched"
+
+        names = Models::PassagesEditedBeside.new(@project, member, principle_id: map_id).named(since:)
+        names.empty? ? history : history.merge("edited_beside" => names)
       end
 
       # While requests are logged here, each member of the project's own files too short to find in one, by its

@@ -1,6 +1,7 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative "passages_edited_beside"
 require_relative "visible_text"
 
 module Principles
@@ -19,19 +20,24 @@ module Principles
         freeze
       end
 
+      # The row, then a line for each passage its commits edited beside, as PassagesEditedBeside gives its fields.
       #: () -> String
       def to_s
         history = @member.fetch("history", {})
         newest = history.fetch("commits", []).first
-        joined([*head, newest ? described(newest, history) : "not committed yet", *tail])
+        with_beside(joined([*head, newest ? described(newest, history) : "not committed yet", *tail]))
       end
 
       # The row without the commit's subject, which repeats on every row one commit changed and which
-      # list-member-problems' JSON keeps.
+      # list-member-problems' JSON keeps, then the lines naming the passages beside.
       #: () -> String
-      def short = joined([*head, *tail])
+      def short = with_beside(joined([*head, *tail]))
 
       private
+
+      # row, then a line for each passage named in the member's history as edited beside.
+      #: (String) -> String
+      def with_beside(row) = [row, *PassagesEditedBeside.of([@member]).rows.map { joined(it) }].join("\n")
 
       # The principle, id and newest commit that changed the member, or "uncommitted", or for a plugin's member, which
       # no commit changes, the version installed now.

@@ -55,7 +55,7 @@ may give `evidence`. `--as template` adds each `finding_problem`. Results: `prio
 Use `--member MEMBER` when one member was edited but still says the same thing, as `list-member-problems --help`
 describes. It shows `baseline_commit`, `member_lines` (or a large member's `changed_region` or `changed_regions`,
 `context_lines`, `from_line`, `unchanged_lines_skipped` or `read_instead`), `first_changed_lines`, `read_the_change`,
-`check_instruction`, its `deferred_findings` and `accepted_findings`, with `deferred_findings_kept` and
+`check_instruction`, `edited_beside`, its `deferred_findings` and `accepted_findings`, with `deferred_findings_kept` and
 `change_shown_under` across principles; its `question` asks for `meaning_kept`; `--as template` adds `role` (or `roles`)
 and `answer_with` to read. This tool checks both quotes. A near-miss id gets `unknown_member` and `did_you_mean`. A
 one-member audit writes the record once its answer is accepted, keeping the edit in `acknowledgements`; commit it. It is

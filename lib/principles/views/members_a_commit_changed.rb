@@ -4,6 +4,7 @@
 require "json"
 require_relative "invocation"
 require_relative "member_row"
+require_relative "passages_edited_beside"
 require_relative "problem_lines"
 require_relative "prompts"
 require_relative "records_waiting_on_an_upgrade"
@@ -70,11 +71,12 @@ module Principles
 
       private
 
-      # The members to audit, as rows, then the command that shows what each needs before the next commit.
+      # The members to audit, as rows, then what a line naming a passage edited beside asks, with its principle's
+      # audit, when a row names one, then the command that shows what each needs before the next commit.
       #: (Array[Hash[String, untyped]], StillListed) -> Array[String]
       def to_audit(changed, others)
         [Prompts.text("report-after-a-commit/the-commits-changed-these-members"), *rows(changed),
-         *others.lines, before_the_next_commit]
+         *PassagesEditedBeside.of(changed).asks(@invocation), *others.lines, before_the_next_commit]
       end
 
       # The other changed members still listed, and the command that shows each, or nothing when none is.

@@ -13,6 +13,17 @@ The agent's mechanics are the means, never the lead: do not open with "An agent 
 
 ## Unreleased
 
+## [0.1.13] - 2026-12-21
+
+### Added
+
+- **Your agent now checks a principle whose sentence had text added beside it, instead of passing it as unchanged.** When a commit adds text on the same line as a sentence `principles` tracks, outside that sentence, the after-commit report and `principles list-member-problems` name that sentence and its principle under the change that lists the edit, say that acknowledging that change does not cover it, and give `principles start-audit PRINCIPLE --as read-to-judge` to re-check it; the one-member page of `principles start-audit ID --member MEMBER` asks the same. Each name costs a line of 159 to 188 bytes (one replayed after-commit report grew from 926 to 2817 bytes), and an early user, shown it in their own project, said they would audit both principles. Nothing is marked changed or audited for you.
+  - Not covered: text on the next line, which was 6 of the 19 edits in this project's history that bore on such a sentence; and text added where no tracked place lists the change.
+  - The name shows until the change is audited again. Pages acknowledging several members ask nothing about it, the session-start hook does not name it, and a change waiting on an upgrade gets no re-check command in the after-commit report.
+  - The audit it sends you to lists the sentence as carried forward unchanged, so your agent has to choose to judge it again.
+  - Older, still so: the next full audit may give the wrong reason for judging a member again; `principles list-member-problems --short` exits 0 when its only rows ask to widen members; and the session-start hook says to raise waiting findings in your next reply, where a question can go unanswered, so ask each on its own.
+  - Tried by hand, in real work here and by one early user who added text only before a sentence; not through an installed plugin or in a linked worktree.
+
 ## [0.1.12] - 2026-12-18
 
 ### Added

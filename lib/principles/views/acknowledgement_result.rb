@@ -4,6 +4,7 @@
 require_relative "answer_in_a_file"
 require_relative "invocation"
 require_relative "member_change_since_baseline"
+require_relative "passages_edited_beside"
 require_relative "prompts"
 
 module Principles
@@ -30,7 +31,7 @@ module Principles
       def request(request_id:, principle_id:, asked:, answer_file:)
         { "status" => "agent_judgement_required", "request_id" => request_id, "phase" => "acknowledgement",
           "context" => { "principle_id" => principle_id,
-                         "question" => Prompts.text("acknowledge-a-change/say-whether-the-change-keeps-the-meaning"),
+                         "question" => question(asked.fetch(:context).fetch("edited_beside", [])),
                          **asked.fetch(:change).to_h, **asked.fetch(:context) },
           "response_template" => answer_to_fill(request_id:, asked:),
           "answer_with" => @invocation.submit_answer(request_id, short: true),
@@ -102,6 +103,17 @@ module Principles
       end
 
       private
+
+      # The one-member question: whether the change keeps the meaning, then, when the edit changed passages beside on
+      # their own lines, named "PRINCIPLE: MEMBER_ID", whether each needs its principle's audit, with that audit.
+      #: (Array[String]) -> String
+      def question(edited_beside)
+        kept = Prompts.text("acknowledge-a-change/say-whether-the-change-keeps-the-meaning")
+        audits = PassagesEditedBeside.new(edited_beside).audits(@invocation)
+        return kept if audits.empty?
+
+        [kept, "", Prompts.text("acknowledge-a-change/judge-each-passage-edited-beside"), *audits].join("\n")
+      end
 
       # One entry per member the principles' requests ask about, by its id, with every field any principle's template
       # prints for it, the first principle's text where two print the same field, its placeholders naming its position.
