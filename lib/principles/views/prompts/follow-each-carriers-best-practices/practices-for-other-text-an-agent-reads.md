@@ -34,6 +34,6 @@ must always hold have a mechanism, not louder words?
 - Text is weighed, not obeyed. A rule that must fire every time needs a hook, a permission denial or a build that fails without it. Another model's verdict, a prompt or agent hook's included, informs a person; it does not gate the work.
 - Corrected twice on the same rule, change the mechanism, not the sentence.
 
-Sources: [best practices](https://code.claude.com/docs/en/best-practices),
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/best-practices.md,
 [prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices),
 [context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents).

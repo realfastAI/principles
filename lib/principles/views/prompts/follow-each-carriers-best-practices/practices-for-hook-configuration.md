@@ -10,8 +10,9 @@ once?
 
 ## What reaches context, and when
 - On session start and prompt submission, plain stdout and `additionalContext` are added as context the agent reads. Session start runs every session and after each compaction, so its output is an always-loaded carrier: keep it short, and put static text in the instructions file instead. Prompt-submission output is paid again on every turn. (both)
-- Output over the host's cap is saved to a file and the agent gets a preview. Do not rely on the agent reading the rest. (both)
+- Output over the host's cap is saved to a file, and the agent gets only a preview. (both)
 - A pre-compaction hook's stdout instructs the summariser, not the agent; to brief the resumed agent, use session start with the `compact` source. (both)
+- Session start reports its source: `startup`, `resume`, `clear`, `compact`, and from Claude Code 2.1.214 `fork` for a forked session, which older versions report as `resume`. A matcher must name each source it needs. (Claude Code)
 - On other events, stdout on exit 0 is mostly not shown to the agent, and stderr on exit 0 never is. (Claude Code)
 - Stop expects JSON on exit 0; plain text there is invalid. (Codex)
 
@@ -37,6 +38,6 @@ once?
 - Never block compaction: blocked at the context limit, the request fails. (Claude Code)
 - Command hooks time out after ten minutes by default, and prompt-submission hooks after 30 seconds. Set a short `timeout`: a slow hook stalls the session. (Claude Code)
 
-Sources: [hooks reference](https://code.claude.com/docs/en/hooks),
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/hooks.md,
 [hooks guide](https://code.claude.com/docs/en/hooks-guide),
 [Codex hooks](https://developers.openai.com/codex/hooks).

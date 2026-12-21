@@ -34,7 +34,8 @@ this checklist and work it:
       If no principle carries the rule, edit the guidance, then map it as Start below says.
 - [ ] Edit every member the change touches, so they still agree; finish the whole related set before going on.
       Before judging or editing an instruction file, rule, skill, subagent, hook configuration or hook script,
-      run `principles show-carrier-practices KIND` and follow its page; KIND is `instructions`, `rule`, `skill`,
+      read your host's current guidance for that kind first; where it says nothing, run
+      `principles show-carrier-practices KIND` and follow its page; KIND is `instructions`, `rule`, `skill`,
       `subagent`, `hook_configuration`, `hook_script` or `none`.
       If the rule must always hold, give it a member that enforces it: a failing check, or a hook on an event that
       can block. Written guidance alone is advice.

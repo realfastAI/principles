@@ -51,6 +51,11 @@ module Principles
       # The page's opening paragraph after its title, its lines joined, as a request prints it.
       #: () -> String
       def check = body.split(/\n{2,}/).fetch(1).gsub(/\s*\n\s*/, " ")
+
+      # The host's own guidance for the kind, to search for what an edit changes: the first of the sources its Sources
+      # line lists, one a line, a plain URL where the host serves one, the page covering what the host omits (048).
+      #: () -> String
+      def host_guidance = body.split(/^Sources[^\n]*?: /).fetch(1).split(",\n").first.to_s.strip.delete_suffix(".")
     end
   end
 end

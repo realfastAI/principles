@@ -12,3 +12,5 @@ enabled or disabled. Keep credentials out of shared settings and diagnostic outp
   the selected resource separately if it reaches context.
 - Check what happens when a setting is missing or malformed. Do not silently broaden project
   resource loading to make a check pass.
+
+Sources, long, so search them for what you change; this page covers what they omit: Pi's `docs/configuration.md`, in its installed package.

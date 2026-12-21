@@ -10,6 +10,7 @@ out or a tool it calls is missing?
 ## What it prints
 - Silence is the default. A line printed when nothing needs doing teaches the agent to skim every later line.
 - Print the fact and the next action, in one or two lines: the file, the check that failed, the command to run. Not a banner, a preamble or a restatement of the instructions file.
+- Word what reaches context as facts, not orders: "2 files fail `rake lint`", not "You must fix lint now". Text that reads as outside orders can trip injection defences and be shown to the person instead. (Claude Code)
 - On session start, every byte is paid in every session and again after each compaction. Point to a command or file the agent can read when needed rather than inlining a page. (both)
 - Plain text and JSON are read differently. Print exactly one JSON object, with nothing else on stdout, or plain text, never a mix. (Claude Code)
 - Diagnostics go to stderr or a log. On exit 0 the agent never sees stderr. (Claude Code)
@@ -31,5 +32,5 @@ out or a tool it calls is missing?
 - With blocking on failure set, a crash on a Stop or completion event keeps the agent looping on a hook it cannot repair. Test that path. (Claude Code)
 - Test the script by running the real trigger and reading what reached the agent, not only by running it by hand.
 
-Sources: [hooks reference](https://code.claude.com/docs/en/hooks),
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/hooks.md,
 [Codex hooks](https://developers.openai.com/codex/hooks).

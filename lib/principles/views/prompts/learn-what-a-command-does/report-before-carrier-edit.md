@@ -15,8 +15,9 @@ as `cat` or `grep`, is not stopped.
 When the file is in the project and of a carrier kind a host loads by itself, `instructions`, `rule`, `skill`,
 `subagent` or `hook_configuration`, and this context has not been asked about that kind yet, it prints the hook's JSON
 with `hookSpecificOutput.permissionDecision` `deny` and a `permissionDecisionReason` that carries the kind's check
-inline, names `show-carrier-practices KIND` for more, and asks for the same edit again. It leaves an empty marker for
-that context and kind under `principles-carrier-pages` in the temporary folder, outside the project, so the retry and
-every later edit of that kind go through, by any of the three tools. Any other call, input it cannot read, and a
-folder it cannot write print nothing, and the edit goes through. A script a hook runs is not recognised here, since
-the path alone does not show it.
+inline, gives Claude Code's guidance for the kind as a plain URL to search for the setting or field changed, since it
+is long, names `show-carrier-practices KIND` for where the host cannot be reached or says nothing, and says the same
+edit retried goes through. It leaves an empty marker for that context and kind under `principles-carrier-pages` in
+the temporary folder, outside the project, so the retry and every later edit of that kind go through, by any of the
+three tools. Any other call, input it cannot read, and a folder it cannot write print nothing, and the edit goes
+through. A script a hook runs is not recognised here, since the path alone does not show it.

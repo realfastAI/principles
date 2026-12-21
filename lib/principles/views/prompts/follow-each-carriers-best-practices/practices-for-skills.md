@@ -31,5 +31,5 @@ rather than shout? Is this a skill at all, or a hook or a rule?
 - Procedural knowledge applied while working: a skill. A side effect that must always fire: a hook, which does its own work and never starts a skill. A heavy isolated job: a subagent or a forked skill. A rule for every session: the instructions file. (Claude Code)
 - Prove a change with a trigger test recorded before and after: it fires on the missed case and stays quiet on near misses.
 
-Sources: [skills](https://code.claude.com/docs/en/skills),
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/skills.md,
 [skill authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices).

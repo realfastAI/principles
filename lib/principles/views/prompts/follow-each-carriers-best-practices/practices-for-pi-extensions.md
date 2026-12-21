@@ -11,3 +11,5 @@ runs in the trusted project; its source is not automatically part of the model's
 - Run the real event in a scratch project. If the extension adds a message, inspect what reaches
   the session and check that other calls stay quiet.
 - Verify that the extension can be disabled or removed without leaving a duplicate event handler.
+
+Sources, long, so search them for what you change; this page covers what they omit: Pi's `docs/extensions.md`, in its installed package.

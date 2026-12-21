@@ -29,7 +29,8 @@ isolation set deliberately?
 - Grant only the tools the job needs; the host enforces the list, so text cannot widen it. A worker cannot ask the person a question; decisions that belong to a person come back to the parent. A background worker loses most built-in tools. (Claude Code)
 - No field limits which paths a worker may write. A write fence is either a file list in the brief or a pre-tool hook. (Claude Code)
 - A model passed at spawn beats the file's `model`. Set `model` in the definition where the job depends on it, and do not override it by habit. (Claude Code)
-- A worktree-isolated worker starts from the default branch, not the parent's head, and an unchanged worktree is removed. Move it to the right branch first. (Claude Code)
+- A worktree-isolated worker starts from the default branch unless `worktree.baseRef` makes it start from the local head, which carries unpushed commits; otherwise move it to the right branch first. An unchanged worktree is removed. (Claude Code)
 
-Sources: [subagents](https://code.claude.com/docs/en/sub-agents),
-[extension overview](https://code.claude.com/docs/en/features-overview).
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/sub-agents.md,
+[extension overview](https://code.claude.com/docs/en/features-overview),
+[worktrees](https://code.claude.com/docs/en/worktrees).

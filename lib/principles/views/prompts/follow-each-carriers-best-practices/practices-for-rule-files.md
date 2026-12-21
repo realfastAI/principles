@@ -30,6 +30,6 @@ it?
 - Record the reason for a rule's scope in the commit message, not in a comment in the file.
 - Rules are guidance, and a scoped one can be summarised away until its next matching file. A rule that must always hold needs a hook on an event that can block, a permission or a failing check.
 
-Sources: [memory and rules](https://code.claude.com/docs/en/memory),
+Sources, long, so search them for what you change; this page covers what they omit: https://code.claude.com/docs/en/memory.md,
 [context window](https://code.claude.com/docs/en/context-window),
 [hooks](https://code.claude.com/docs/en/hooks).

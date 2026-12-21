@@ -134,11 +134,11 @@
     },
     {
       "name": "report-before-carrier-edit", "usage": "report-before-carrier-edit", "group": "read", "options": [],
-      "summary": "Stops a context's first edit of each carrier kind once, naming its practices page.",
+      "summary": "Stops a context's first edit of each carrier kind once, with its check and sources.",
       "help": "learn-what-a-command-does/report-before-carrier-edit",
       "steps": [
         { "id": "report-before-carrier-edit", "actor": "cli",
-          "does": "Reads the PreToolUse hook's JSON on stdin and always exits 0. When the call would edit a file in the project of a carrier kind a host loads by itself, and this session has not been pointed at that kind's page yet, prints the hook's JSON denying the call once, its reason naming show-carrier-practices KIND and asking for the same edit again, and leaves a marker for that session and kind in the temporary folder; otherwise prints nothing, and the edit goes through." }
+          "does": "Reads the PreToolUse hook's JSON on stdin and always exits 0. When the call would edit a file in the project of a carrier kind a host loads by itself, and this context has not yet been held for that kind, prints the hook's JSON denying the call once, its reason carrying the kind's check, then Claude Code's guidance as a URL to search for the setting or field changed, then show-carrier-practices KIND for where the host cannot be reached or says nothing, and saying the same edit retried goes through, and leaves a marker for that session and kind in the temporary folder; otherwise prints nothing, and the edit goes through." }
       ]
     },
     {

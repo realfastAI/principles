@@ -13,6 +13,22 @@ The agent's mechanics are the means, never the lead: do not open with "An agent 
 
 ## Unreleased
 
+## [0.1.14] - 2026-12-22
+
+### Changed
+
+- **When your agent first edits a skill, a rule, a subagent definition, a hook configuration or an instruction file such as CLAUDE.md, `principles` now points it at Claude Code's own current guidance for that kind of file, beside the check it already gave.** The note stops the edit once and gives the check first, then Claude Code's page as a plain address, saying it is long and costs less searched for the setting being changed than read whole, then says that where Claude Code cannot be reached or says nothing about the setting, `principles show-carrier-practices` prints our page for that kind of file. It stops the first such edit once in your session, once in each subagent, and again after a compaction or `/clear`; the same edit retried goes through. The note grew by 246 to 259 bytes, and each stop cost 6.5 to 21.7 s more, median 8.6 s, measured before its last rewording.
+  - In a test, 1 of the 4 edits that needed a practice only Claude Code states applied it with the note, against 0 of 4 without it, measured on the note before its last rewording.
+  - Not every write is stopped: a write whose path a script works out, such as `ruby -e`, a directory destination, a path held in a variable or a folder reached through a variable or `~`, or a file outside the project goes through unasked.
+  - A script a hook runs is edited without the note; only the hook's configuration is stopped.
+  - A stopped first write of a long file is written again: one file of about 42 KB took about 95 s more.
+  - In this project's own work the note stopped one edit to a rule sentence, which changed no setting, so Claude Code's page went unopened; no edit has yet searched it through the note.
+  - Checked on Claude Code only, by hand in this project's main checkout inside the sandbox and once through this project's own hook: not on Codex or Pi, through the installed plugin, in a second working copy made with `git worktree`, or in a copied project.
+- **`principles`' own guidance pages now state the practices only Claude Code's pages had.** Among them: a subagent's isolated worktree starts from the default branch unless `worktree.baseRef` makes it start from your local head, and in a 200K context window a file Claude Code loads only when needed is cut past 40,000 characters. `principles show-carrier-practices` prints each page.
+  - The note names these pages last, so they reach your agent only through the page or that command, and each sits on its own kind's page: a skill edit that starts an isolated subagent does not meet the worktree advice. When three test edits were run again on these pages, 1 of 3 applied its practice, and no early user has read them yet.
+- **Older, still so: `principles list-recurring-costs --refusals-per-audit --short` prints the recurring-costs summary, not the list of refusals.** Give `--refusals-per-audit` without `--short`.
+- **Older, still so: when your agent answers an audit finding as fixed but leaves part of it open, it cannot attach a new check to the open part.** The step suggests it, and `principles` refuses the answer; put that check in a finding of its own.
+
 ## [0.1.13] - 2026-12-21
 
 ### Added
