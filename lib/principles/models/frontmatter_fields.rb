@@ -28,6 +28,9 @@ module Principles
       # A node inside a flow collection that starts with an anchor, an alias or a tag.
       FLOW_INDIRECT = /[\[{,:]\s*[&*!]/ #: Regexp
 
+      # The repair of a query that names no one field.
+      ONE_FIELD = "Name one top-level field, such as $.description, or $['allowed-tools'] for a name with a hyphen."
+
       #: (path: String, lines: Array[String]) -> void
       def initialize(path:, lines:)
         @path = path
@@ -115,8 +118,7 @@ module Principles
       #: (String) -> bot
       def refuse_query(query)
         raise Error.new("unsupported_query", "#{query.inspect} is not a supported frontmatter query",
-                        "Name one top-level field, such as $.description, or $['allowed-tools'] for a name " \
-                        "with a hyphen.", @path)
+                        ONE_FIELD, @path)
       end
 
       #: (String) -> bot

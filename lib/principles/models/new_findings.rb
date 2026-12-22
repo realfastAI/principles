@@ -38,7 +38,14 @@ module Principles
 
       # The findings the answer raises: each but one sent back as the template printed it.
       #: () -> Array[untyped]
-      def raised = @findings.reject { it == TEMPLATE }
+      def raised = raised_by_index.values
+
+      # Each finding the answer raises, by its index in the answer, where a refusal of it points.
+      #: () -> Hash[Integer, untyped]
+      def raised_by_index
+        @findings.each_with_index.to_h { |finding, index| [index, finding] }
+                 .reject { |_index, finding| finding == TEMPLATE }
+      end
 
       # Each raised finding's id and its problem cut as list-open-findings --lines cuts it, for show-answer-check
       # --short to name each, so the auditor confirms what it raised without the full result.
@@ -53,8 +60,8 @@ module Principles
       # field, with its pointer, which the answer refuses with every other judgement left so.
       #: () -> Hash[String, String]
       def left_as_printed
-        @findings.each_with_index.flat_map do |finding, index|
-          next [] if !finding.is_a?(Hash) || finding == TEMPLATE
+        raised_by_index.flat_map do |index, finding|
+          next [] unless finding.is_a?(Hash)
 
           TEXT.to_h.keys.select { TEXT.left?(it, finding[it]) }
               .map { ["Finding #{index + 1} #{it}", "/findings/#{index}/#{it}"] }

@@ -91,9 +91,25 @@ module Principles
         return stopped(call) if result.hook_stop?
 
         count(CORRECTION, result.at, nil) if result.refused_by_person?
-        cost = result.cost(call)
-        @failed_last[call.digest] = cost && :cost
-        count(cost, call.at, call.program) if cost
+        @failed_last[call.digest] = failed?(call, result) ? :cost : nil
+      end
+
+      # Counts what the result of call shows, each principles refusal or else its error, and whether call failed by it.
+      #: (ToolCall, ToolResult) -> bool
+      def failed?(call, result)
+        refusals = result.refusals(call)
+        return error?(call, result) if refusals.empty?
+
+        @tally.count_refusals(call, refusals, @origin)
+        result.error?
+      end
+
+      # Counts the error the result of call is, if it is one that costs, and whether it is.
+      #: (ToolCall, ToolResult) -> bool
+      def error?(call, result)
+        error = result.error_class(call) or return false
+        count("tool error, #{error}", call.at, call.program)
+        true
       end
 
       #: (ToolCall, ToolResult) -> void

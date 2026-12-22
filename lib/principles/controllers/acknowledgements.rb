@@ -3,9 +3,9 @@
 
 require "time"
 require_relative "acknowledgement"
+require_relative "members_to_acknowledge"
 require_relative "../models/acknowledgements"
 require_relative "../models/acknowledgements_across"
-require_relative "../models/members_across_principles"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -19,7 +19,7 @@ module Principles
       #: (String, Array[String], to_fill: bool) -> Hash[String, untyped]
       def several(id, member_ids, to_fill:)
         naming_the_executable(rerun: one_member_audit(id)) do
-          members = member_ids.map { of(id, it) }
+          members = members_of(id, member_ids, to_fill:)
           request = several_of(id, members).request_id
           request_id = request.to_s
           asked = members.map(&:asked)
@@ -36,7 +36,7 @@ module Principles
       def across(ids, member_ids, to_fill:)
         naming_the_executable(rerun: across_audit(ids, member_ids)) do
           @principles.refuse_unknown_beside_members(ids)
-          by_principle = members_by_principle(ids, member_ids)
+          by_principle = named(ids, member_ids, to_fill:).by_principle
           request = across_of(by_principle).request_id
           principles = by_principle.transform_values { it.map(&:asked) }
           next across_to_fill(request, principles) if to_fill
@@ -115,7 +115,7 @@ module Principles
       def answering_across(basis, request_id)
         ids = basis.fetch("principle_ids")
         ids.each { @audit_records.refuse_newer(it, version: @tool.version) }
-        by_principle = members_by_principle(ids, basis.fetch("member_ids"))
+        by_principle = named(ids, basis.fetch("member_ids")).by_principle
         across = across_of(by_principle)
         stale(ids, basis.fetch("member_ids")) unless across.request_id == request_id
         [across, by_principle]
@@ -125,7 +125,7 @@ module Principles
       #: (Models::SubmittedAnswer) -> [Models::Acknowledgements, Array[MemberAcknowledgement]]
       def answering_several(submitted)
         id = submitted.request_id.principle_id
-        members = submitted.response.fetch("basis").fetch("member_ids").map { of(id, it) }
+        members = members_of(id, submitted.response.fetch("basis").fetch("member_ids"))
         several = several_of(id, members)
         stale(id, members.map { it.member.id }) unless several.request_id == submitted.request_id
         [several, members]
@@ -151,29 +151,24 @@ module Principles
         Models::AcknowledgementsAcross.new(by_principle.to_h { |id, members| [id, several_of(id, members)] }, checked:)
       end
 
-      # Each of the principles ids names, in id order, with those of member_ids it maps, as MembersAcrossPrinciples
-      # refuses them.
-      #: (Array[String], Array[String]) -> Hash[String, Array[MemberAcknowledgement]]
-      def members_by_principle(ids, member_ids)
-        mapped_across(ids, member_ids).by_principle.to_h { |id, mapped| [id, mapped.map { of(id, it) }] }
-      end
-
       # The request across principles ids for member_ids, with the first member none of them maps replaced by member,
       # as a refusal naming a near miss leads its repair with.
       #: (Array[String], Array[String]) -> ^(String) -> String
       def across_audit(ids, member_ids)
         lambda do |member|
-          missing = mapped_across(ids, member_ids).unmapped
+          missing = named(ids, member_ids).unmapped
           named = member_ids.map { it == missing ? member : it }
           invocation.listed_in_project("start-audit", ids.uniq.sort, options: named.flat_map { ["--member", it] })
         end
       end
 
-      # member_ids as the principles ids names map them.
-      #: (Array[String], Array[String]) -> Models::MembersAcrossPrinciples
-      def mapped_across(ids, member_ids)
-        Models::MembersAcrossPrinciples.new(ids.map { @principles.find(it) }, member_ids)
-      end
+      # The members the call or the answer names, as MembersToAcknowledge finds and refuses them.
+      #: (Array[String], Array[String], ?to_fill: bool) -> MembersToAcknowledge
+      def named(ids, member_ids, to_fill: false) = handed(MembersToAcknowledge, ids:, member_ids:, to_fill:)
+
+      # Those of principle id's members that member_ids names.
+      #: (String, Array[String], ?to_fill: bool) -> Array[MemberAcknowledgement]
+      def members_of(id, member_ids, to_fill: false) = named([id], member_ids, to_fill:).by_principle.fetch(id)
 
       # The acknowledgements of several of principle id's members, each under its member's id, in one request.
       #: (String, Array[MemberAcknowledgement]) -> Models::Acknowledgements

@@ -4,12 +4,14 @@
 require "digest"
 require "json"
 require_relative "bash_program"
+require_relative "principles_runs"
 
 module Principles
   # The domain logic, and the mediation of persistence. models/CLAUDE.md owns the boundary.
   module Models
     # One tool call an agent made, as its transcript records it: the tool, when, and a digest of its input, which
-    # tells an identical call again from a different one without keeping the input.
+    # tells an identical call again from a different one without keeping the input. It keeps only a shell command that
+    # names principles, read when a result shows a refusal: reading each as it came took a fifth of the week's read.
     class ToolCall
       # The host's own tools, which a row may name.
       TOOLS = %w[Bash Read Edit Write Grep Glob Monitor TaskOutput TaskStop TaskCreate TaskUpdate TaskList TaskGet
@@ -51,12 +53,13 @@ module Principles
         @digest = Digest::SHA256.hexdigest(JSON.generate([tool, input])) #: String
         @program = named(input, subcommands) #: String
         @scripted_over = shell(input, subcommands)&.scripted #: String?
+        @principles = PrinciplesRuns.new(command(input), subcommands:) #: PrinciplesRuns
         freeze
       end
 
-      # Whether this call ran principles.
-      #: () -> bool
-      def principles? = @program.start_with?("principles")
+      # Each principles command this call ran, wherever it stood in it, as PrinciplesRuns names them; nil when none.
+      #: () -> String?
+      def principles = @principles.name
 
       # Whether waiting on this call was asked for, rather than time lost.
       #: () -> bool
@@ -80,8 +83,15 @@ module Principles
       # The shell command a Bash call ran; nil for another tool.
       #: (untyped, Array[String]) -> BashProgram?
       def shell(input, subcommands)
-        BashProgram.new(input.fetch("command", "").to_s, subcommands:) if @tool == "Bash" && input.is_a?(Hash)
+        BashProgram.new(command(input), subcommands:) if shell?(input)
       end
+
+      #: (untyped) -> bool
+      def shell?(input) = @tool == "Bash" && input.is_a?(Hash)
+
+      # The text a Bash call runs, empty for another tool's.
+      #: (untyped) -> String
+      def command(input) = shell?(input) ? input.fetch("command", "").to_s : ""
     end
   end
 end

@@ -46,11 +46,13 @@ module Principles
         super(project, tool: tool)
         @id = principle_id
         @member = Models::Member.new(@principles.find(principle_id).member(member_id)) #: Models::Member
-        @base = @history.base_commit(principle_id, [@principles.file(principle_id), @member.path]) #: String?
+        files = [@principles.file(principle_id), @member.path]
+        @base = @history.base_commit(principle_id, files, [@member.id]) #: String?
         @acknowledgement = Models::Acknowledgement.new(
           principle_id:, member: @member, record: @audit_records.find(principle_id),
           now_sha256: @project.located_text(@member.locator).sha256, history: @history
         ) #: Models::Acknowledgement
+        @since_baseline = nil #: [Models::Placement, Models::MemberLines]?
       end
 
       # The member's part of its request: its change since its baseline, as the request shows it, the context
@@ -77,6 +79,13 @@ module Principles
         _baseline, lines = since_baseline
         @acknowledgement.accepted(response, lines, at:, into:, listed: listed(acknowledging))
       end
+
+      # The member's baseline, the oldest commit from the one it was last judged at that holds the text the audit
+      # record vouches for, placed as that commit's map placed it or as it is placed now, and its own
+      # lines there and now, which the answer's quotes are checked against; found once, and refused where the member
+      # cannot be acknowledged.
+      #: () -> [Models::Placement, Models::MemberLines]
+      def since_baseline = @since_baseline ||= found_since_baseline
 
       private
 
@@ -156,11 +165,8 @@ module Principles
         { "baseline" => baseline.commit, "base" => @base.to_s, **(audit_base ? { "audit_base" => audit_base } : {}) }
       end
 
-      # The member's baseline, the oldest commit from the one it was last judged at that holds the text the audit
-      # record vouches for, placed as that commit's map placed it or as it is placed now, and its own
-      # lines there and now, which the answer's quotes are checked against.
       #: () -> [Models::Placement, Models::MemberLines]
-      def since_baseline
+      def found_since_baseline
         baseline = @acknowledgement.baseline(@acknowledgement.placements_in(@project))
         lines = @project.member_lines(@member.locator, since: baseline.commit, then_locator: baseline.locator)
         [baseline, @acknowledgement.compared(lines)]

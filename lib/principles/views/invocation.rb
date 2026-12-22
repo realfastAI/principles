@@ -109,6 +109,17 @@ module Principles
         [@executable, named_project, command, *words, *flags, usage].compact.join(" ")
       end
 
+      # The command as the agent gave it, for a repair that has it run again: options are its own by their keys, in the
+      # order given, a flag's value being true and a repeated option's a list.
+      #: (String, Array[String], Hash[String, untyped]) -> String
+      def repeating(command, values, options)
+        words = options.flat_map do |key, value|
+          flag = "--#{key.tr("_", "-")}"
+          value == true ? [flag] : Array(value).flat_map { [flag, it] }
+        end
+        listed_in_project(command, values, options: words)
+      end
+
       #: () -> String
       def project_option
         "--project #{shell_word(@project)}"

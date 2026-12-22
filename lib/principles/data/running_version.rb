@@ -12,7 +12,7 @@ module Principles
     class RunningVersion
       # git archive writes the short sha of the commit it archives here, since .gitattributes marks this file
       # export-subst; a checkout keeps the placeholder as written.
-      ARCHIVED_COMMIT = "7d37cbc19" #: String
+      ARCHIVED_COMMIT = "c75569ad0" #: String
 
       #: (?String, release: String, ?built: String?, ?archived_commit: String) -> void
       def initialize(checkout = File.expand_path("../../..", __dir__), release:, built: nil,

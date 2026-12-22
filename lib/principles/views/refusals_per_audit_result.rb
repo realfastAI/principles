@@ -16,6 +16,17 @@ module Principles
                     no_transcript_read: "no transcript read in the window",
                     few_audits: "under %d audits completed in the window" }.freeze #: Hash[Symbol, String]
 
+      # A line of in_short, with its count or without: the principles commands refused, then the code.
+      COMMAND_AND_CODE = /\A(?:\d+ )?(principles(?! refused,).*), code ([a-z_]+)\z/ #: Regexp
+
+      # The commands and the code a line of in_short names, or nil for any other line.
+      #: (String) -> Array[String?]?
+      def self.refusal_in(line) = COMMAND_AND_CODE.match(line)&.captures
+
+      # What a line of in_short says past its count: the principles commands refused, then the code.
+      #: (String, String) -> String
+      def self.line(command, code) = "#{command}, code #{code}"
+
       # refusals are each the call refused and its code, the oldest first; audits is how many completed in the window,
       # and per_audit the refusals per audit, or its name in NOT_KNOWN; known_from is the fewest audits it is known for.
       #: (window: RecurringCostsResult::Window, refusals: Array[[CountedCall, String]],
@@ -41,13 +52,15 @@ module Principles
           "wrote" => [] }
       end
 
-      # The rate and what it was counted from, then how often each command was refused with each code, the most first.
-      #: () -> Lines
-      def in_short
-        rate = not_known ? "Refusals per audit #{not_known}." : "#{@per_audit} refusals per audit, a floor:"
+      # The rate and what it was counted from, then rows, how often a command was refused with a code, then how
+      # many more rows were left_out and the refusals they hold, and listing, the command that lists each refusal in
+      # the same window.
+      #: (rows: Array[[Integer, String, String]], left_out: [Integer, Integer], listing: String) -> Lines
+      def in_short(rows:, left_out:, listing:)
+        rate = not_known ? "Refusals per audit #{not_known}." : "#{@per_audit} refusals per audit, an estimate:"
         counted = "#{RecurringCostsResult.of(@refusals.size, "refusal")}, " \
                   "#{RecurringCostsResult.of(@audits, "audit")} completed."
-        lines = ["#{rate} #{counted} #{@window.line}", *by_command_and_code]
+        lines = ["#{rate} #{counted} #{@window.line}", *by_command_and_code(rows, left_out, listing)]
         Lines.new(stdout: "#{lines.join("\n")}\n", stderr: "", status: 0)
       end
 
@@ -60,14 +73,22 @@ module Principles
         "not known: #{format(NOT_KNOWN.fetch(per_audit), @known_from)}" if per_audit.is_a?(Symbol)
       end
 
-      # A line for each command and code met, then how to see each refusal; none when nothing was refused.
-      #: () -> Array[String]
-      def by_command_and_code
-        return [] if @refusals.empty?
+      # A line for each row, then what was left out, if any, and how to see each refusal; none when nothing was refused.
+      #: (Array[[Integer, String, String]], [Integer, Integer], String) -> Array[String]
+      def by_command_and_code(rows, left_out, listing)
+        return [] if rows.empty?
 
-        counts = @refusals.map { |call, code| "#{call.program}, code #{code}" }.tally
-        [*counts.sort_by { |met, count| [-count, met] }.map { |met, count| "#{count} #{met}" },
-         "Each by its time and session: drop --short."]
+        [*rows.map { |count, command, code| "#{count} #{self.class.line(command, code)}" },
+         "#{not_shown(*left_out)}Each refusal by its time and session: #{listing}"]
+      end
+
+      # How many rows were left out and the refusals they hold; nothing when none was.
+      #: (Integer, Integer) -> String
+      def not_shown(rows, refusals)
+        return "" if rows.zero?
+
+        "#{RecurringCostsResult.of(rows, "more row")} not shown, holding " \
+          "#{RecurringCostsResult.of(refusals, "refusal")}. "
       end
     end
   end

@@ -3,6 +3,7 @@
 
 require_relative "command"
 require_relative "../models/finding_write_ups"
+require_relative "../models/pointers_not_placed"
 require_relative "../models/request_id"
 require_relative "../models/submitted_answer"
 require_relative "../views/short_answer_result"
@@ -175,9 +176,14 @@ module Principles
       #: (Models::SubmittedAnswer) -> Array[Hash[String, untyped]]
       def claimed_map_entry_changes(submitted) = phase(submitted.request_id).map_entry_changes(submitted)
 
-      # The result of answering, and each record change the answer makes, not yet written.
+      # The result of answering, and each record change the answer makes, not yet written; an answer refused for one
+      # pointer that finds no one place in the project is refused for every such pointer it gives.
       #: (Models::SubmittedAnswer) -> [untyped, Array[Models::AuditRecord]]
-      def judged(submitted) = phase(submitted.request_id).answered(submitted)
+      def judged(submitted)
+        phase(submitted.request_id).answered(submitted)
+      rescue Error => e
+        raise Models::PointersNotPlaced.new(submitted.response) { snapshot(it) }.beside(e)
+      end
 
       # The controller of the phase request_id names, which answers for it.
       #: (Models::RequestId) -> AnswerPhase

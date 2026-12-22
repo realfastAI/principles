@@ -4,6 +4,7 @@
 require_relative "../error"
 require_relative "../data/transcript_reading_marker"
 require_relative "../data/claude_code_transcripts"
+require_relative "agreed_window"
 require_relative "recurring_costs"
 
 module Principles
@@ -53,10 +54,11 @@ module Principles
 
         raise Error.new("transcript_reading_off",
                         "Reading this project's Claude Code transcripts is off until your person says yes.",
-                        "Ask your person, on its own and with your recommendation, whether principles may read this " \
-                        "project's Claude Code transcripts, printing only kinds of cost, counts, times, program " \
-                        "names and session ids, never their text; a no leaves this command refusing. On a yes, run " \
-                        "#{Error::EXECUTABLE} turn-on-transcript-reading, then this again.")
+                        "Ask your person, on its own and with your recommendation, whether principles may read the " \
+                        "last #{AgreedWindow::DAYS} days of this project's Claude Code transcripts, printing only " \
+                        "kinds of cost, counts, times, program names and session ids, never their text; a no " \
+                        "leaves this command refusing. On a yes, run #{Error::EXECUTABLE} " \
+                        "turn-on-transcript-reading, then this again.")
       end
 
       private

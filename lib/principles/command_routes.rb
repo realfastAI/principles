@@ -10,6 +10,7 @@ require_relative "controllers/mapping"
 require_relative "controllers/meta_principle_setup"
 require_relative "controllers/member_entries"
 require_relative "controllers/audit"
+require_relative "controllers/audit_request"
 require_relative "controllers/answer"
 require_relative "controllers/open_correction"
 require_relative "controllers/first_audit_brief"
@@ -77,7 +78,7 @@ module Principles
       "change-member-check" => Route.new(Controllers::MemberEntries, %w[id member]),
       "remove-member-check" => Route.new(Controllers::MemberEntries, %w[id member]),
       "remove-member" => Route.new(Controllers::MemberEntries, %w[id member]),
-      "start-audit" => Route.new(Controllers::Audit, %w[id other_ids?...]),
+      "start-audit" => Route.new(Controllers::AuditRequest, %w[id other_ids?...]),
       "submit-answer" => Route.new(Controllers::Answer, %w[request_id?]),
       "show-answer-check" => Route.new(Controllers::Answer, %w[request_id?]),
       "show-open-correction" => Route.new(Controllers::OpenCorrection, %w[id]),

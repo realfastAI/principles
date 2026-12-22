@@ -293,13 +293,13 @@
       ]
     },
     {
-      "name": "list-recurring-costs", "usage": "list-recurring-costs [--calls SHAPE | [--short] [--refusals-per-audit [--since TIME]]]", "group": "read", "options": ["short", "calls", "refusals-per-audit", "since"],
+      "name": "list-recurring-costs", "usage": "list-recurring-costs [(--calls SHAPE | --refusals-per-audit) [--since TIME]] [--short]", "group": "read", "options": ["short", "calls", "refusals-per-audit", "since"],
       "summary": "List costs that recur.",
       "help": "learn-what-a-command-does/list-recurring-costs",
       "steps": [
         { "id": "count-recurring-costs", "actor": "cli",
           "does": "Writes nothing. Refuses until the person has agreed that principles may read this project's Claude Code transcripts. Otherwise reads the transcripts of the last 7 days and lists each cost that recurred, by its shape, its count in the main session and subagents, its latest time and the program each command ran first, never text from a transcript.",
-          "refuses": ["transcript_reading_off"] },
+          "refuses": ["transcript_reading_off", "longer_than_agreed", "no_such_cost"] },
         { "id": "pick-one-harness-change", "actor": "agent",
           "does": "Judge the counts, pick at most one harness change that would stop a cost recurring, file it as meta work citing its row by shape, finish it beside your task and tell your person in one line; or say none earns one, and why.",
           "cannot_check": "what any transcript said, since it prints no text from one." }
@@ -311,7 +311,7 @@
       "help": "learn-what-a-command-does/turn-on-transcript-reading",
       "steps": [
         { "id": "ask-the-person", "actor": "agent",
-          "does": "Ask your person, on its own and with your recommendation, whether principles may read this project's Claude Code transcripts, printing only kinds of cost, counts, times, program names and session ids, never their text. Run this only on a yes.",
+          "does": "Ask your person, on its own and with your recommendation, whether principles may read the last 7 days of this project's Claude Code transcripts, printing only kinds of cost, counts, times, program names and session ids, never their text. Run this only on a yes.",
           "cannot_check": "whether the person said yes." },
         { "id": "write-transcript-reading-marker", "actor": "cli",
           "does": "Writes the marker in the repository's common git folder, making its folder when it is not there, and lists it under `wrote`. Refuses outside git.",

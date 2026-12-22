@@ -109,13 +109,24 @@ module Principles
         UncommittedFiles.new(uncommitted([path])).refuse_write_up(path) if @repository.inside?
       end
 
-      # The commit an audit of id is based on: HEAD, refused while any of files, or a file their links lead to,
-      # differs from it. nil outside git.
-      #: (String, Array[String]) -> String?
-      def base_commit(id, files)
+      # Refuses an audit of each principle whose files are given under its id, asked about member_ids or in full, while
+      # any of them, or a file their links lead to, differs from HEAD, naming every one. Nothing outside git.
+      #: (Hash[String, Array[String]], ?Array[String]) -> void
+      def refuse_uncommitted(files, member_ids = [])
         return unless @repository.inside?
 
-        UncommittedFiles.new(uncommitted(files)).refuse_audit(id)
+        differing = files.transform_values { uncommitted(it) }.reject { |_id, paths| paths.empty? }
+        UncommittedFiles.new(differing.values.flatten.uniq)
+                        .refuse_audit(differing.keys, asked: files.keys, member_ids:)
+      end
+
+      # The commit an audit of id, or of its member_ids, is based on: HEAD, refused while files are uncommitted, as
+      # refuse_uncommitted says. nil outside git.
+      #: (String, Array[String], ?Array[String]) -> String?
+      def base_commit(id, files, member_ids = [])
+        return unless @repository.inside?
+
+        refuse_uncommitted({ id => files }, member_ids)
         head
       end
 

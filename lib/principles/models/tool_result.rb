@@ -36,11 +36,10 @@ module Principles
       # for the call again if it still fits.
       HOST_HOLD = /\A(?:<tool_use_error>)?This call has not run, because a message for you came first/ #: Regexp
 
-      # A line printing a principles refusal, as Error and FailureRefusal write it: its status, then its code.
-      PRINCIPLES_REFUSAL = /^\{"status":"(?:refused|usage_error)","code":"([a-z_]+)"/ #: Regexp
-
-      # What the shape of a principles refusal opens with, its code following.
-      REFUSED = "principles refused, code " #: String
+      # A principles refusal in an output, as Error and FailureRefusal write it: its status, then its code. It may
+      # stand anywhere, since what ran before it can leave its line unended, but not as a value inside another object,
+      # which an object's key, an array's opening or its last entry comes right before.
+      PRINCIPLES_REFUSAL = /(?<!":|\[|\},)\{"status":"(?:refused|usage_error)","code":"([a-z_]+)"/ #: Regexp
 
       #: String
       attr_reader :call_id
@@ -85,15 +84,12 @@ module Principles
       #: () -> bool
       def refused_by_person? = @error && PERSON_REFUSAL.match?(@text)
 
-      # The shape of the cost this result of call shows, as a row names it: a principles refusal by its code, or a
-      # tool error by its class; nil when it shows none.
-      #: (ToolCall) -> String?
-      def cost(call)
-        code = @text[PRINCIPLES_REFUSAL, 1] if @error && call.principles?
-        return "#{REFUSED}#{code}" if code
-
-        error = error_class(call)
-        "tool error, #{error}" if error
+      # The code of each principles refusal this result of call shows, in order, whether or not the call ended in an
+      # error; none when the call ran no principles, and so only read one back.
+      #: (ToolCall) -> Array[String]
+      def refusals(call)
+        codes = @text.scan(PRINCIPLES_REFUSAL).flatten
+        codes.any? && call.principles ? codes : []
       end
 
       # The class of this error of call, "other" when it matches none, or nil for a result that is not an error or

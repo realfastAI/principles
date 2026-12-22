@@ -10,6 +10,18 @@ module Principles
     # Why a one-member audit cannot judge a member's change, as the audit record finds it: each sends the agent
     # to the full audit, but a member whose text is the one last judged needs nothing at all.
     class AcknowledgementRefusal
+      # The refusal as raised, holding what it refuses, so a call for several members can gather each one's.
+      class Raised < Error
+        #: AcknowledgementRefusal
+        attr_reader :refusal
+
+        #: (AcknowledgementRefusal, String, String) -> void
+        def initialize(refusal, message, repair)
+          super("cannot_acknowledge", message, repair)
+          @refusal = refusal
+        end
+      end
+
       # Why a one-member audit cannot judge member's change against record, or nil when it can: the record must
       # be completed and have assessed the member, the member's text must differ from the one it assessed, it must
       # be the project's, since a one-member audit reads its change from git, which holds no plugin's file, its check
@@ -72,6 +84,20 @@ module Principles
         freeze
       end
 
+      #: String
+      attr_reader :principle_id
+
+      #: () -> String
+      def member_id = @member.id
+
+      # Whether the member needs nothing, its text being the one last judged.
+      #: () -> bool
+      def unchanged? = @reason == :unchanged
+
+      # Whether the principle's audit is open, waiting on its correction.
+      #: () -> bool
+      def open? = @reason == :open
+
       # Whether the refusal is that history lacks the commit the member was last judged at, as in a shallow clone.
       #: () -> bool
       def not_in_history? = @reason == :not_in_history
@@ -79,8 +105,8 @@ module Principles
       # Refuses the member's acknowledgement for why, sending the agent to its principle's full audit instead.
       #: (String) -> bot
       def refuse(why)
-        raise Error.new("cannot_acknowledge", "#{@member.id} cannot be acknowledged: #{why}",
-                        "For a full audit instead: #{Error::EXECUTABLE} start-audit #{@principle_id}")
+        raise Raised.new(self, "#{@member.id} cannot be acknowledged: #{why}",
+                         "For a full audit instead: #{Error::EXECUTABLE} start-audit #{@principle_id}")
       end
 
       # Raises it.
@@ -116,26 +142,23 @@ module Principles
       # run, after which the member is acknowledged if it still differs from what that audit judged.
       #: () -> bot
       def open_audit
-        raise Error.new("cannot_acknowledge",
-                        "#{@member.id} cannot be acknowledged: #{@principle_id} has a full audit open, waiting on " \
-                        "its correction",
-                        "Submit that correction to complete the audit; then acknowledge this member if it is still " \
-                        "listed as changed.")
-                   .ending_with([Error::RepairCommand.new(purpose: "To start the full audit again instead",
-                                                          command: "start-audit", values: [@principle_id],
-                                                          options: ["--as", "read-to-judge"])])
+        again = Error::RepairCommand.new(purpose: "To start the full audit again instead", command: "start-audit",
+                                         values: [@principle_id], options: ["--as", "read-to-judge"])
+        raise Raised.new(self, "#{@member.id} cannot be acknowledged: #{@principle_id} has a full audit open, " \
+                               "waiting on its correction",
+                         "Submit that correction to complete the audit; then acknowledge this member if it is still " \
+                         "listed as changed.").ending_with([again])
       end
 
       # A member whose text is the one last judged, as after a pure move, needs nothing: not an acknowledgement, and
       # not the full audit the other refusals send the agent to.
       #: () -> bot
       def nothing_to_acknowledge
-        raise Error.new("cannot_acknowledge",
-                        "#{@member.id}'s text is the one last judged, so there is nothing to acknowledge",
-                        "Nothing needs doing.")
-                   .ending_with([Error::RepairCommand.new(purpose: "After a committed edit changes it, acknowledge it",
-                                                          command: "start-audit", values: [@principle_id],
-                                                          options: ["--member", @member.id])])
+        after = Error::RepairCommand.new(purpose: "After a committed edit changes it, acknowledge it",
+                                         command: "start-audit", values: [@principle_id],
+                                         options: ["--member", @member.id])
+        raise Raised.new(self, "#{@member.id}'s text is the one last judged, so there is nothing to acknowledge",
+                         "Nothing needs doing.").ending_with([after])
       end
     end
   end

@@ -93,14 +93,14 @@ module Principles
 
       #: () -> Array[untyped]
       def checked_findings
-        findings = NewFindings.new(@fields.array(@response.fetch("findings", []), "findings")).raised
-        finding_ids = findings.each_with_index.map { |finding, index| finding_id(finding, index) }
+        raised = NewFindings.new(@fields.array(@response.fetch("findings", []), "findings")).raised_by_index
+        finding_ids = raised.map { |index, finding| finding_id(finding, index) }
         unless finding_ids.uniq == finding_ids
           raise Error.new("duplicate_finding", "Finding ids repeat",
                           "Give each finding a unique id.")
         end
 
-        findings
+        raised.values
       end
 
       # The id of finding, once its fields, members and evidence have been checked.

@@ -54,6 +54,14 @@ module Principles
       #: (Integer, String) -> String
       def self.of(count, thing) = "#{count} #{thing}#{"s" unless count == 1}"
 
+      # A row as printed, its shape between its latest time and the programs it names.
+      ROW = /\A\d+ in \d+ days \([^)]*\), latest [\d: -]+ UTC: (.*?)(?:, from .*)?\z/ #: Regexp
+
+      # The shape a line of the rows, or of --refusals-per-audit --short, names past its counts and time; the line
+      # itself when it is a shape alone.
+      #: (String) -> String
+      def self.shape_in(line) = line[ROW, 1] || line.sub(/\A\d+ /, "")
+
       # rows are each cost's count, how many of it came in subagents, latest time, shape and programs with their
       # counts, the most first.
       #: (window: Window,
