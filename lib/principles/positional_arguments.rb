@@ -32,6 +32,10 @@ module Principles
     #: () -> bool
     def too_many? = !repeats? && @values.length > @names.length
 
+    # What command takes, as a refusal of too many says it.
+    #: (String) -> String
+    def taken_by(command) = "#{command} takes #{@names.empty? ? "no arguments" : shown}"
+
     # The command's positional arguments as usage shows them, optional ones in brackets.
     #: () -> String
     def shown = @names.map { |name| name.end_with?("?") ? "[#{name.chomp("?").upcase}]" : name.upcase }.join(" ")

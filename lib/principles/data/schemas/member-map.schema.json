@@ -9,6 +9,42 @@
     "format": { "type": "integer", "description": "The oldest map format that can read this map without losing what it says. Missing means 1. This tool writes it only when a member uses a field from a later format, and refuses a map whose format is newer than it knows." },
     "description": { "type": "string", "minLength": 1 },
     "former_ids": { "type": "array", "items": { "type": "string", "pattern": "\\A[a-z0-9]+(?:-[a-z0-9]+)*\\z" }, "description": "The ids this principle had before change-principle-id renamed it, oldest first, so a command given one refuses it naming this map's id. Its map version leaves them out, since they say nothing of the principle." },
+    "sources": {
+      "type": "object",
+      "description": "Each package this principle was ported from, by the package's id, as add-source recorded it. The map version leaves them out, since they say nothing of what the principle asks, so recording one has no member judged again.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "publisher", "placed", "left_out", "not_covered"],
+        "properties": {
+          "version": { "type": "string", "minLength": 1 },
+          "publisher": { "type": "string", "minLength": 1 },
+          "placed": { "type": "object", "description": "For each kind of place put here, the key of each member it is in.", "additionalProperties": { "type": "array", "items": { "type": "string", "minLength": 1 } } },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "reason"],
+              "properties": {
+                "kind": { "type": "string", "minLength": 1 },
+                "name": { "type": "string", "minLength": 1, "description": "What the package calls the kind, for an audit that does not have the package." },
+                "reason": { "type": "string", "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z", "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters" }
+              }
+            }
+          },
+          "not_covered": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "reason"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "reason": { "type": "string", "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z", "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters" }
+              }
+            }
+          }
+        }
+      }
+    },
     "activation": {
       "type": "object",
       "description": "When the principle's work is in hand, as the agent declared it with change-activation: when files matching one of its globs are read or changed, when its work is invoked, or always. change-activation writes files only with when files; a hand-edited map is not yet checked for that.",

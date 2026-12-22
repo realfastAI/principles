@@ -119,6 +119,11 @@ module Principles
         moments == ["session_start"]
       end
 
+      # Whether this tool can tell when the file loads. It cannot for a file no facility loads by itself, which another
+      # that loads may import.
+      #: () -> bool
+      def determined? = !moments.intersect?(%w[no_known_carrier not_determined])
+
       # When Claude Code loads the file, by its facility, with the size of what loads.
       #: () -> Hash[String, untyped]
       def claude_code

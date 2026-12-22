@@ -21,10 +21,10 @@ carries `check_since_last_audit`, and `check_hidden_characters` if its check hid
 principles' members on its lines, judged by `mapped_elsewhere_instruction`, with `open_finding_ids` from
 `open_findings_elsewhere`, whose `evidence` items say `shares_lines_with`, `shares_no_lines`, `whole_file` or
 `not_located`, or which says `evidence_not_kept`. In git, `context.uncommitted_files_outside_the_map` lists up to ten
-changed or untracked files, `not_named` the rest. A meta-principle audit adds `package_since_last_audit`,
-`passage_changed`, `other_principles_with_unjudged_changes` and `always_loaded_bytes`, its `total` in `bytes`; a project
-that ships skills under `plugin/skills/` gets `shipped_skill_descriptions` there too, outside `total`, as the plugin's
-users pay them. `logged_requests` bare lists `windows`, read by `--logged-requests`; the index lists it once a request
+changed or untracked files, `not_named` the rest; `context.ported_packages` what ports left out. A meta-principle audit
+adds `package_since_last_audit`, `passage_changed`, `other_principles_with_unjudged_changes` and `always_loaded_bytes`,
+its `total` in `bytes`; a project with skills under `plugin/skills/` gets `shipped_skill_descriptions` there too,
+outside `total`. `logged_requests` bare lists `windows`, read by `--logged-requests`; the index lists it once a request
 is logged. After a full audit, a member carries `carried_forward`, its `assessed_at`, an observed one's `observed_at`
 (or `observed_at_from_assessed_at`), `evidence_changed` and, in git, `file_changed_outside_member` or
 `file_change_unknown`, or `judge_because` with `read_the_change`, a whole file's text change `changed_lines`, a moved
@@ -34,7 +34,7 @@ one `moved_from`; `carried_forward_instruction` and `judge_because_instruction` 
 and `review_basis_since`, kept if left as printed, a changed one `last_run_review_basis`. A plugin member has `source`.
 When the principle's activation is a set of files, `context.loads_to_check_against_activation` lists each member whose
 file Claude Code loads at session start, with its `loads` and `listed_for`, for you to weigh; this tool compares no
-globs, and `not_listed_no_known_carrier` names those with no known carrier. Decide each row in `loading_decisions` as
+globs, and `not_listed_no_known_carrier` names those with none. Decide each row in `loading_decisions` as
 `context.loads_to_check_instruction` explains, or it is refused as `incomplete_loading_decisions`. An accepted decision
 is kept as `loading_accepted`, which the next audit shows as `last_accepted`, with `last_accepted.since_accepted` and
 whether `member_text` or `loading` changed. Not listed yet: members loading on files, skills or agents, ones a hook

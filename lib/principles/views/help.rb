@@ -98,20 +98,22 @@ module Principles
           freeze
         end
 
-        #: (?pi_section: String?) -> String
-        def to_s(pi_section: nil)
+        # packages is what a page that names them says of the packages that came with this copy.
+        #: (?pi_section: String?, ?packages: String) -> String
+        def to_s(pi_section: nil, packages: "")
           numbered = @steps.each_with_index.map { |step, index| "#{index + 1}. #{step_text(step)}" }
-          ["# #{@executable} #{@usage}", command_prompt(pi_section), @writes, "## Steps",
+          ["# #{@executable} #{@usage}", command_prompt(pi_section, packages), @writes, "## Steps",
            numbered.join("\n"), "A step that fails prints a refusal with its code and a repair.",
            Prompts.text("learn-what-a-command-does/select-the-project-root")].join("\n\n")
         end
 
         private
 
-        #: (String?) -> String
-        def command_prompt(pi_section)
+        #: (String?, String) -> String
+        def command_prompt(pi_section, packages)
           note = "#{Prompts.markdown(pi_section)}\n\n" if pi_section
-          Prompts.markdown(@prompt, executable: @executable, pi_section: note.to_s)
+          named = "#{packages}\n\n" unless packages.empty?
+          Prompts.markdown(@prompt, executable: @executable, pi_section: note.to_s, packages: named.to_s)
         end
 
         #: (Step) -> String

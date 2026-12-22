@@ -18,6 +18,10 @@ module Principles
         freeze
       end
 
+      # Whether it is a whole file, which shares a line with every passage in it.
+      #: () -> bool
+      def whole_file? = @whole_file
+
       # Whether the two spans share a line.
       #: (LineSpan) -> bool
       def shares_a_line_with?(other)

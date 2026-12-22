@@ -49,16 +49,18 @@ module Principles
       end
 
       # The members sharing a line with the located one, beside map, its own: those in map, those of them on exactly
-      # its lines, and those in the other maps, as plain values, with whether the agent should check the text where
-      # one of those holds the other's lines without being a whole file.
+      # its lines, and those in the other maps, as plain values, with those of the last that share them as one passage
+      # with another, by principle, and whether the agent should check the text where one of those holds the other's
+      # lines without being a whole file.
       #: (Principle)
       #|  -> { overlaps: Array[String], same_lines_as: Array[String], mapped_elsewhere: Array[Hash[String, untyped]],
-      #|       text_check: bool }
+      #|       already_mapped_by: Hash[String, Array[String]], text_check: bool }
       def facts_beside(map)
         others = elsewhere(except: map.id)
         members = map.members.to_a
         { overlaps: ids_in(members), same_lines_as: same_lines_ids_in(members),
-          mapped_elsewhere: others.shown, text_check: others.text_check_needed? }
+          mapped_elsewhere: others.shown, already_mapped_by: others.passages_by_principle,
+          text_check: others.text_check_needed? }
       end
 
       # Each member of a map other than except whose text shares a line with the located member, with its map, its

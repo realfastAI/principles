@@ -52,10 +52,13 @@ module Principles
     #: (String) -> bool
     def audit?(flag) = @audits.include?(flag)
 
-    # Several principle ids, which only an acknowledgement of members they each map spans; nil otherwise.
+    # Several principle ids, which only an acknowledgement of members they each map spans; nil otherwise. Beside --part
+    # or --instruction the ids after the first are likelier more values for it, which the parser left as ids.
     #: () -> String?
     def several_ids_fault
       return unless @several_ids && !audit?("--member")
+      return "--part takes one principle id, and each part needs its own flag: --part PART --part PART" if @part
+      return "--instruction takes one principle id and one FIELD; run it again for each other field" if @instruction
 
       "several principle ids start one acknowledgement of the members they map, with --member; give one id for " \
         "any other audit"

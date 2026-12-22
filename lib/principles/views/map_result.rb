@@ -28,6 +28,9 @@ module Principles
                 "--starting-at, and --ending-at for more than one line. Add one member per command. Leave out the " \
                 "material the members govern."
 
+      # What a result opens with, unless it asks something the agent must not miss.
+      ASKS = { "status" => "question" }.freeze #: Hash[String, untyped]
+
       # in_git says whether the project is in git, where a committed map is each member's baseline until its first
       # full audit.
       #: (Invocation, in_git: bool) -> void
@@ -81,10 +84,10 @@ module Principles
       #|  -> Hash[String, untyped]
       def member_added(principle, added:, shared: LinesSharedWithMember.new, joined: MapAddedTo.new,
                        cues: [])
-        member = AddedMember.new(added, principle: principle.id, shared: shared, cues: cues)
+        member = AddedMember.new(added, principle: principle.id, shared:, cues:, invocation: @invocation)
         after = joined.after_member(principle, member: member.id, invocation: @invocation, in_git: @in_git)
-        question(principle, "#{member.opening}#{after}".rstrip,
-                 add_member_command(principle.id), shown: { "member_count" => principle.members.length })
+        question(principle, "#{member.opening}#{after}".rstrip, add_member_command(principle.id),
+                 leading: member.leading || ASKS, shown: { "member_count" => principle.members.length })
           .merge("added" => member.to_h.merge(joined.added_facts))
       end
 
@@ -167,10 +170,12 @@ module Principles
       private
 
       # shown is what the result prints of the map: the whole map unless the caller names less, as add-member
-      # does.
-      #: (PrintedPrinciple, String, String, ?shown: Hash[String, untyped]) -> Hash[String, untyped]
-      def question(principle, text, answer_with, shown: { "map" => principle.map })
-        { "status" => "question", "principle_id" => principle.id, "map_file" => principle.file, **shown,
+      # does; leading is what it opens with, its status first.
+      #: (PrintedPrinciple, String, String, ?leading: Hash[String, untyped], ?shown: Hash[String, untyped])
+      #|  -> Hash[String, untyped]
+      def question(principle, text, answer_with, leading: ASKS, shown: { "map" => principle.map })
+        { **leading,
+          "principle_id" => principle.id, "map_file" => principle.file, **shown,
           "question" => text, "answer_with" => answer_with }
       end
 

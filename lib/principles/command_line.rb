@@ -5,6 +5,7 @@ require "optparse"
 require_relative "invocation_options"
 require_relative "after_commit_hook_options"
 require_relative "session_start_options"
+require_relative "list_member_problems_options"
 require_relative "list_open_findings_options"
 require_relative "record_format_options"
 require_relative "show_answer_check_options"
@@ -18,6 +19,7 @@ require_relative "logged_requests_window_options"
 require_relative "models/command_steps"
 require_relative "prose_list"
 require_relative "positional_arguments"
+require_relative "usage_repair"
 
 module Principles
   # One invocation's words: the command, its positional arguments and its options, refused with an
@@ -123,7 +125,8 @@ module Principles
       missing = positionals.missing + missing_options(name)
       return if missing.empty?
 
-      raise UsageRefusal.new("missing argument: #{name} needs #{ProseList.new(missing)}", help_repair(name))
+      raise UsageRefusal.new("missing argument: #{name} needs #{ProseList.new(missing)}",
+                             UsageRepair.new(name, executable: @executable).for_a_missing_argument)
     end
 
     # The options command name requires and was not given, as a refusal names them.
@@ -133,13 +136,15 @@ module Principles
       required.reject { |option| @options.value(option) }.map { |option| REQUIRED_OPTION_WORDS.fetch(option) }
     end
 
-    # Too many arguments; check_missing has refused too few.
+    # Too many arguments; check_missing has refused too few. Where one flag was given several values, those after the
+    # first are the ones too many, so the refusal says that too.
     #: (String) -> void
     def check_arguments(name)
       return unless positionals.too_many?
 
-      takes = "#{name} takes #{positionals.shown}".strip.sub(/ takes\z/, " takes no arguments")
-      raise OptionParser::InvalidArgument, takes
+      takes = positionals.taken_by(name)
+      several = InvocationOptions.fault_of_several_values(@words) or raise OptionParser::InvalidArgument, takes
+      raise UsageRefusal.new("#{takes}, and #{several}", help_repair(name))
     end
 
     # An option a command does not take is refused, so a mistyped command never runs as something else.
@@ -193,7 +198,8 @@ module Principles
     # The sets of options that belong to one command each, checked last, built only for command name.
     #: (String) -> Array[untyped]
     def one_command_sets(name)
-      [ListPrinciplesOptions, ShowPrincipleOptions, ListRecurringCostsOptions].filter_map { for_command(it, name) }
+      [ListPrinciplesOptions, ShowPrincipleOptions, ListRecurringCostsOptions, ListMemberProblemsOptions]
+        .filter_map { for_command(it, name) }
     end
 
     # The options options_class checks, built only when name is the one command they belong to.
@@ -223,13 +229,7 @@ module Principles
     #: (String) -> Models::CommandSteps::Command?
     def steps(name) = Models::CommandSteps.load.command(name)
 
-    # The command's usage, which names every option it takes, so a near-miss such as --heading for --section shows
-    # beside the refusal, then where to see what each takes. The usage leaves out the executable, so it is not
-    # read as a command to run as printed.
     #: (String) -> String
-    def help_repair(name)
-      usage = steps(name)&.usage or return "To see what it takes: #{@executable} #{name} --help"
-      "Usage: #{usage}\nTo see what each takes: #{@executable} #{name} --help"
-    end
+    def help_repair(name) = UsageRepair.new(name, executable: @executable).to_s
   end
 end

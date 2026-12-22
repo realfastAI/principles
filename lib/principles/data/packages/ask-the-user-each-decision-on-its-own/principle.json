@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "ask-the-user-each-decision-on-its-own",
+  "version": "3",
+  "publisher": "Principles",
+  "license": "Apache-2.0",
+  "description": "When something is the user's to decide, ask it on its own, never at the end of a report: what it is and why it is theirs, each option with its consequence, the recommendation first, and the exact step that answers it.",
+  "why": "Asks buried at the end of status reports, in jargon, waited hours and then had to be asked again one at a time.",
+  "boundaries": [
+    "A request for a plain fact, a file or an input is not a decision, and nor is a signal that work is ready or a hand-over.",
+    "Approval of a plan, a draft or a list is a decision when the work stops for it or changes with it; otherwise it is a review, and not a place.",
+    "A batch put to the user may hold one decision that is theirs: that one is a place, and the rest is not.",
+    "An ask that must carry no recommendation, such as one gathering the user's own unprompted view, is a place; its text says why it has none."
+  ],
+  "kinds": [
+    {
+      "id": "rule",
+      "name": "The rule, where every session loads it",
+      "must": "State the rule, and name which decisions are the user's in this project.",
+      "because": "Any session may need to ask the user something, and without the rule asks get buried in reports.",
+      "met_when": "One passage in a file every session loads says to ask each decision on its own, never at a report's end, and says whose decisions they are. The finer points may be there or in a file that passage links.",
+      "cost": 350
+    },
+    {
+      "id": "choice",
+      "name": "Each point where a procedure or tool has the agent ask the user to choose",
+      "must": "Make that ask as the rule says.",
+      "because": "The rule is read once, but the user meets the ask itself.",
+      "met_when": "The text has the agent ask that decision on its own, recommend one option and say why, give what each answer leads to, and give the step that answers it where one is needed.",
+      "find_by": ["ask the user", "choose", "confirm", "approve", "decide", "which option", "sign-off"],
+      "example": "Ask the user, on its own, which to do first. Recommend one, saying why: A reaches a result sooner; B takes longer before any."
+    },
+    {
+      "id": "consent",
+      "name": "Each act on something of the user's, or in their name, and the ask that should come before it",
+      "must": "Say exactly what will be read, written, deleted or sent, and what a no leaves, before doing it.",
+      "because": "A yes to a half account of what happens is not the user's, and an act with no ask gives them none.",
+      "met_when": "The ask names what and where, what is kept, and what a no leaves, and nothing happens before the yes.",
+      "find_by": ["send", "post", "publish", "push", "deploy", "delete", "overwrite", "permission"]
+    },
+    {
+      "id": "waiting-cue",
+      "name": "A cue at session start for open items that wait on the user",
+      "must": "Tell the agent to raise each waiting item with the user, one at a time, with a recommendation.",
+      "because": "An item waiting on a person needs a clear ask, or it waits for ever.",
+      "met_when": "The cue prints only while such an item exists. A project that shows its agents nothing of its own at session start leaves this kind out."
+    },
+    {
+      "id": "check-on-new-text",
+      "name": "Whatever reviews new procedures, skills or prompts before they land",
+      "must": "Ask whether each new ask of the user follows the rule.",
+      "because": "Text written after the port brings new asks, and nothing else holds them to the rule.",
+      "met_when": "A review prompt, checklist or command that new text passes through names the rule and what to look for."
+    }
+  ]
+}

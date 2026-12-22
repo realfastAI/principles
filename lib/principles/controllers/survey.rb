@@ -30,7 +30,7 @@ module Principles
 
       #: (Array[String]) -> Views::JsonWithEntriesOnLines
       def show_candidate_outlines(paths)
-        found = @project.candidate_outlines(paths)
+        found = @project.survey.outlines(paths)
                         .within_budget { |inventory| Views::CandidateOutlinesResult.new(inventory.to_h).result.text.bytesize }
         Views::CandidateOutlinesResult.new(found.to_h).result
       end
@@ -42,11 +42,16 @@ module Principles
         mapped = mapped_principles
         commit = @history.commit_named(after) if after
         entries = handed(RootEntries).entries
-        selected = { also: options.fetch("also", []), only: options.fetch("only", []) }
-        found = @project.candidate_files(after: commit, running_in_pi: @tool.runs_from.reports_run_by_pi_extension?,
-                                         **selected)
+        found = @project.survey.candidates(after: commit, **selected(options))
                         .within_budget { |inventory| candidate_files_result(inventory, mapped, entries).text.bytesize }
         candidate_files_result(found, mapped, entries)
+      end
+
+      # Which files options and the host running this choose, for the survey.
+      #: (Hash[String, untyped]) -> { also: Array[String], only: Array[String], running_in_pi: bool }
+      def selected(options)
+        { also: options.fetch("also", []), only: options.fetch("only", []),
+          running_in_pi: @tool.runs_from.reports_run_by_pi_extension? }
       end
 
       # The principles the project maps already, which the survey compares with its candidates; a newer map's refusal

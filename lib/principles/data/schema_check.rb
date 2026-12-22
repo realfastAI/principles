@@ -15,7 +15,8 @@ module Principles
     # a schema that uses another, and a conformance spec compares its verdicts with json_schemer's.
     class SchemaCheck
       # The keywords a schema may use, besides annotations such as title and description.
-      KEYWORDS = %w[type properties required additionalProperties items minLength pattern enum const].freeze
+      KEYWORDS = %w[type properties required additionalProperties items maxItems minLength pattern enum
+                    const].freeze
       # This tool's own schema keyword, on an object that refuses fields it does not name: for a field an agent
       # may put there by mistake, where it belongs instead, which its refusal adds, as {field => text}.
       UNREAD_FIELD_ADVICE = "x-unread-field-advice"
@@ -148,8 +149,15 @@ module Principles
 
       #: (Hash[String, untyped], Array[untyped], String, Array[Hash[String, String]]) -> void
       def check_items(schema, value, pointer, found)
+        found << problem(pointer, "must hold at most #{schema["maxItems"]} items") if too_many?(schema, value)
         items = schema["items"] or return
         value.each_with_index { |each, index| check(items, each, child(pointer, index.to_s), found) }
+      end
+
+      #: (Hash[String, untyped], Array[untyped]) -> bool
+      def too_many?(schema, value)
+        maximum = schema["maxItems"]
+        maximum ? value.length > maximum : false
       end
 
       # The pointer to key inside pointer, escaped as RFC 6901 asks.

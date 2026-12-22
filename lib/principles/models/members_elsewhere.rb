@@ -21,6 +21,12 @@ module Principles
       #: () -> Array[Hash[String, untyped]]
       def shown = @members.map(&:to_h)
 
+      # Those sharing lines with the located member as one passage with another, by the principle that maps them.
+      #: () -> Hash[String, Array[String]]
+      def passages_by_principle
+        @members.select(&:between_passages?).group_by(&:principle_id).transform_values { it.map(&:member_id) }
+      end
+
       # Whether one of them holds the located member's lines, or lies within them, without either being a whole file.
       #: () -> bool
       def text_check_needed? = @members.any?(&:text_check_needed?)

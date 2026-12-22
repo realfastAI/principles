@@ -2,9 +2,11 @@
 # frozen_string_literal: true
 
 require_relative "../models/command_steps"
+require_relative "../models/principle_package"
 require_relative "../models/project"
 require_relative "command"
 require_relative "../views/help"
+require_relative "../views/packages_here"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -46,10 +48,14 @@ module Principles
 
         Views::Help::CommandPage.new(usage: command.usage, prompt: command.help, writes: @steps.writes(command),
                                      steps: command.steps.map { |step| page_step(command, step) },
-                                     executable: @tool.executable).to_s(pi_section: pi_section(name, pi_placement))
+                                     executable: @tool.executable)
+                                .to_s(pi_section: pi_section(name, pi_placement), packages: packages_here)
       end
 
       private
+
+      #: () -> String
+      def packages_here = Views::PackagesHere.new(Models::PrinciplePackage.shipped_folders).to_s
 
       #: (String, bool?) -> String?
       def pi_section(name, include_pi)

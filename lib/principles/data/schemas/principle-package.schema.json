@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "principle-package.schema.json",
+  "title": "Principle package",
+  "description": "A principle as its publisher packages it, principle.json in a folder of its own: what the principle is and each kind of place that carries it, never how to port it.",
+  "type": "object",
+  "required": [
+    "format",
+    "id",
+    "version",
+    "publisher",
+    "license",
+    "description",
+    "why",
+    "boundaries",
+    "kinds"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1,
+      "description": "The shape of this file. Raise it for any new field, an optional one too: a field this schema does not name is refused, so a misspelt optional one is not silently dropped, and a version that reads only this format would call a package with the new field invalid rather than newer."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "\\A(?=.{1,100}\\z)[a-z0-9]+(?:-[a-z0-9]+)*\\z",
+      "x-unmatched-advice": "must be lower-kebab-case, of at most 100 characters"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,100}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 100 characters, not blank, with no control or invisible characters",
+      "description": "Which edition of the package this is, as its publisher numbers them."
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,100}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 100 characters, not blank, with no control or invisible characters",
+      "description": "Whose package it is."
+    },
+    "license": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,100}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 100 characters, not blank, with no control or invisible characters",
+      "description": "The licence its text is under."
+    },
+    "description": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+      "description": "The principle."
+    },
+    "why": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+      "description": "What went wrong without it."
+    },
+    "boundaries": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "string",
+        "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+        "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters"
+      },
+      "description": "Cases that look like a place and are not, or are one and look otherwise."
+    },
+    "activation": {
+      "type": "string",
+      "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+      "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+      "description": "When the principle's work is in hand."
+    },
+    "needs": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "pattern": "\\A(?=.{1,100}\\z)[a-z0-9]+(?:-[a-z0-9]+)*\\z",
+        "x-unmatched-advice": "must be lower-kebab-case, of at most 100 characters"
+      },
+      "description": "Ids of the principles this one relies on."
+    },
+    "kinds": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "must",
+          "because",
+          "met_when"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\A(?=.{1,100}\\z)[a-z0-9]+(?:-[a-z0-9]+)*\\z",
+            "x-unmatched-advice": "must be lower-kebab-case, of at most 100 characters"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "The kind of place, in a few words."
+          },
+          "must": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "What a place of this kind must do."
+          },
+          "because": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "What goes wrong where it does not."
+          },
+          "met_when": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "How to tell that one place does it."
+          },
+          "find_by": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+              "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters"
+            },
+            "description": "Words and acts to search a project for."
+          },
+          "example": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "The publisher's own text at one such place."
+          },
+          "cost": {
+            "type": "integer",
+            "description": "The bytes of the publisher's own text there, where every session loads it."
+          },
+          "checked_by": {
+            "type": "string",
+            "pattern": "\\A(?=.*\\S)[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]{1,1000}\\z",
+            "x-unmatched-advice": "must be one line of 1 to 1000 characters, not blank, with no control or invisible characters",
+            "description": "Says this kind needs a command that enforces it, and what that command must catch."
+          }
+        }
+      },
+      "description": "The kinds of place that carry the principle."
+    }
+  }
+}

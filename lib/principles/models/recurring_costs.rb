@@ -20,6 +20,10 @@ module Principles
       # How many seconds reading may take before it stops: a session start waits on it (047 R9).
       BUDGET = 5.0 #: Float
 
+      # How many seconds reading for every refusal may take: no session start waits on it, and a rate is not known
+      # from part of a window.
+      REFUSALS_BUDGET = 60.0 #: Float
+
       # What the window held: its days, how many transcripts and tool calls it read, how many of those calls
       # subagents made, each cost that recurred, the calls counted under each shape, and what its time budget left
       # unread.

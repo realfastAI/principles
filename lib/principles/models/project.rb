@@ -7,7 +7,7 @@ require_relative "../data/principles_store"
 require_relative "../data/repository"
 require_relative "../data/claude_code_home"
 require_relative "../data/user_request_logging_folder"
-require_relative "candidate_inventory"
+require_relative "candidate_survey"
 require_relative "entry_files"
 require_relative "pi_use"
 require_relative "member"
@@ -20,6 +20,7 @@ require_relative "locate_refusal"
 require_relative "audit_records"
 require_relative "project_history"
 require_relative "principle_history"
+require_relative "principle_package"
 require_relative "principles_folder_move"
 require_relative "sent_answer"
 require_relative "guidance_search_paths"
@@ -27,7 +28,6 @@ require_relative "request_logging"
 require_relative "transcript_reading"
 require_relative "session_registry"
 require_relative "user_settings_entries"
-require_relative "survey_search_paths"
 require_relative "installed_plugins"
 require_relative "plugin_reference"
 require_relative "project_harness"
@@ -234,16 +234,19 @@ module Principles
       #: (String, stdin: String?, given: String?) -> SentAnswer
       def answer(file, stdin:, given:) = SentAnswer.read(@files, file, stdin:, given:)
 
-      # What list-candidate-files found, as CandidateInventory reads it from the project, after a commit when given.
-      #: (?after: String?, ?also: Array[String], ?only: Array[String], ?running_in_pi: bool) -> CandidateInventory
-      def candidate_files(after: nil, also: [], only: [], running_in_pi: false)
-        search_paths = SurveySearchPaths.new(recorded: guidance_search_paths.globs, also:, only:,
-                                             pi_resources: (pi.resources(running_in_pi:) if only.empty?))
-        CandidateInventory.read(@files, history, search_paths:, after:, mapped: after ? principles.readable_paths : [])
-      end
+      # The principle's package in folder, which a publisher gave and may lie outside the project.
+      #: (String) -> PrinciplePackage
+      def principle_package(folder) = PrinciplePackage.read(@files, folder)
 
-      #: (Array[String]) -> CandidateInventory
-      def candidate_outlines(paths) = CandidateInventory.requested(@files, history, paths:)
+      # path as it is inside the project, when it names a file or folder there, else nil.
+      #: (String) -> String?
+      def held(path) = @files.held(path)
+
+      # The survey of the files here that look like agent guidance.
+      #: () -> CandidateSurvey
+      def survey
+        CandidateSurvey.new(@files, history, recorded: -> { guidance_search_paths }, mapped: -> { principles })
+      end
 
       private
 

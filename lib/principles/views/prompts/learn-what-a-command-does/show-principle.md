@@ -5,6 +5,7 @@ member is changed, unassessed, locator_lost or unavailable. A member that is loc
 members. A member from an installed plugin carries `source`, with `read_only: true`; one no installed plugin gives is
 `plugin_unresolved`, with its `reason` and no `repair_with`. `--member MEMBER_ID` prints that member alone, its
 `last_assessment` and any `last_acknowledgement` since; an unknown id is `unknown_member`. A `name` leads its member.
+`sources` gives each package this principle was ported from; see `add-source --help`.
 
 To find every place that carries a principle, as before changing it everywhere it is stated, give `--lines` rather
 than reading or scripting over this JSON: it prints one member a line, with tab-separated fields, its id, which names
@@ -52,8 +53,7 @@ commands can show here; list-candidate-files leaves an ignored file out of what 
 This tool only prints them here; it never writes them to a map or an audit record, but an audit answer quoting one is
 committed in the record, so leave a personal command out of it. It does not read user, managed, plugin or skill and
 agent frontmatter hooks, `prompt` or `agent` handlers, or `disableAllHooks`. `hook_settings_not_read` names each of
-those two settings files this tool could not read, with its refusal code, so an unreadable file is not taken for one
-without hooks.
+those two settings files this tool could not read, with its refusal code, since it may hold hooks.
 
 `file_bytes` counts source bytes shared by every member in the file; `estimated_tokens` is source characters divided by
 four, rounded up, not a tokenizer count. These are source measurements, not injected context sizes: host processing and

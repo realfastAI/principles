@@ -75,6 +75,15 @@ module Principles
         end
       end
 
+      # Refuses the first of several ids given with --member that no map has: a second value after --member is read as
+      # an id, so its repair says how to name another member too.
+      #: (Array[String]) -> void
+      def refuse_unknown_beside_members(given)
+        id = (given - ids).first or return
+        FormerPrincipleIds.new(@files).refuse(id)
+        raise UnknownPrinciple.new(id).refusal_beside_members
+      end
+
       # The map named id, refused when there is none; Data::MapFiles refuses one that is unparseable.
       #: (String) -> Principle
       def find(id)

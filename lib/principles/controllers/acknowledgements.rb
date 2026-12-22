@@ -35,6 +35,7 @@ module Principles
       #: (Array[String], Array[String], to_fill: bool) -> Hash[String, untyped]
       def across(ids, member_ids, to_fill:)
         naming_the_executable(rerun: across_audit(ids, member_ids)) do
+          @principles.refuse_unknown_beside_members(ids)
           by_principle = members_by_principle(ids, member_ids)
           request = across_of(by_principle).request_id
           principles = by_principle.transform_values { it.map(&:asked) }

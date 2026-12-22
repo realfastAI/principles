@@ -83,12 +83,13 @@ module Principles
       def auditable? = !@members.empty?
 
       # The map's version: the digest of what its JSON says, so any change to it gives a new version, and a hand
-      # edit or a formatter that only reorders its keys does not. The ids it had before a rename say nothing of the
-      # principle, so a rename alone leaves its version as its last audit recorded it.
+      # edit or a formatter that only reorders its keys does not. The ids it had before a rename and the packages it was
+      # ported from say nothing of what the principle asks, so a rename or a source recorded alone leaves its version
+      # as its last audit recorded it.
       #: () -> String
-      def version = JsonDigest.new(@fields.except("former_ids")).to_s
+      def version = JsonDigest.new(@fields.except("former_ids", "sources")).to_s
 
-      # Whether other would write the same file as this principle, so saving it would change nothing.
+      # Whether other asks the same as this principle, whatever ids it had or packages it came from.
       #: (Principle) -> bool
       def same_as?(other) = version == other.version
 

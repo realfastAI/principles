@@ -231,6 +231,19 @@
       ]
     },
     {
+      "name": "show-port-steps", "usage": "show-port-steps PATH", "group": "read", "options": [],
+      "summary": "Every step of porting a packaged principle here.",
+      "help": "learn-what-a-command-does/show-port-steps",
+      "steps": [
+        { "id": "show-the-packaged-principle", "actor": "cli",
+          "does": "Writes nothing. Reads principle.json in the folder PATH, refusing one that is missing, not whole or in a format this version does not read, and prints as Markdown, with no JSON around it, each step of the port with its command: what the principle is and whose, the principles mapped here, each kind of place that carries it with how to judge one, how to map a place, how to record the source and how to check the port.",
+          "refuses": ["unreadable_file", "not_a_file", "unparseable_json", "invalid_package", "newer_package_format", "invalid_answer"] },
+        { "id": "find-the-places", "actor": "agent",
+          "does": "Follow the page: choose the principle to extend or map, search the project for places of each kind, judge each by what the page says one must do, then write, map and audit them.",
+          "cannot_check": "whether every place was found." }
+      ]
+    },
+    {
       "name": "show-carrier-practices", "usage": "show-carrier-practices KIND", "group": "read", "options": [],
       "summary": "Show the practices for judging and editing one carrier kind, such as a rule or a skill.",
       "help": "learn-what-a-command-does/show-carrier-practices",
@@ -280,7 +293,7 @@
       ]
     },
     {
-      "name": "list-recurring-costs", "usage": "list-recurring-costs [--short | --calls SHAPE | --refusals-per-audit [--since TIME]]", "group": "read", "options": ["short", "calls", "refusals-per-audit", "since"],
+      "name": "list-recurring-costs", "usage": "list-recurring-costs [--calls SHAPE | [--short] [--refusals-per-audit [--since TIME]]]", "group": "read", "options": ["short", "calls", "refusals-per-audit", "since"],
       "summary": "List costs that recur.",
       "help": "learn-what-a-command-does/list-recurring-costs",
       "steps": [
@@ -400,7 +413,7 @@
       ]
     },
     {
-      "name": "change-activation", "usage": "change-activation ID (--when-files GLOB [--when-files GLOB ...] | --when-invoked | --always)", "group": "write-map", "options": ["when-files", "when-invoked", "always"],
+      "name": "change-activation", "usage": "change-activation ID (--when-files GLOB... | --when-invoked | --always)", "group": "write-map", "options": ["when-files", "when-invoked", "always"],
       "summary": "Record when a principle's work is in hand.",
       "help": "learn-what-a-command-does/change-activation",
       "steps": [
@@ -418,12 +431,27 @@
           "does": "Loads the map, or starts sticking-to-your-principles only after verifying its map path is absent at committed HEAD, requiring any prior removal to be committed. Then finds the member's text, so a locator that matches nothing is refused now rather than at the audit. With --plugin, finds the plugin's install in Claude Code's record instead.",
           "refuses": ["invalid_answer", "unjustified_member", "ending_without_start", "ambiguous_passage_end", "map_removal_not_committed", "git_history_unavailable", "plugin_component_not_plain", "plugin_member_located", "plugin_not_installed", "plugin_from_directory_marketplace", "plugin_marketplace_unknown", "plugin_component_linked", "plugin_component_not_found"], "refuses_like": ["read-map", "locate-text", "read-plugin-registry"] },
         { "id": "write-member", "actor": "cli",
-          "does": "Refuses a member already in the map, or one raising its format without --raise-format, then adds it with its role (unnamed if naming raises it); the first member of sticking-to-your-principles creates its map. Reports, without deciding, other maps holding a whole-file member's file whole, and those whose member set nearly matches this one's.",
+          "does": "Refuses a member already in the map, or one raising its format without --raise-format, then adds it with its role (unnamed if naming raises it); the first member of sticking-to-your-principles creates its map. Its status says when it and another principle's member are passages sharing a line; already_mapped_by names those. Reports, without deciding, other maps holding a whole-file member's file whole, and those whose member set nearly matches this one's.",
           "refuses": ["member_exists", "format_raise_not_agreed"] },
         { "id": "add-next-or-audit", "actor": "agent",
           "does": "Add the next member the same way. Once the map lists every member, commit it: in git, that commit is the members' baseline until their first full audit, which may come later; outside git, the first full audit gives them one.",
           "answer_with": "start-audit", "answer_usage": "start-audit ID",
           "answer_when": "When you choose to start the first full audit" }
+      ]
+    },
+    {
+      "name": "add-source", "usage": "add-source ID PATH [--placed KIND=MEMBER]... [--left-out \"KIND: REASON\"]... [--not-covered \"PATH: REASON\"]...", "group": "write-map", "options": ["placed", "left-out", "not-covered"],
+      "summary": "Record the package ID was ported from.",
+      "help": "learn-what-a-command-does/add-source",
+      "steps": [
+        { "id": "account-for-each-kind", "actor": "cli",
+          "does": "Reads the package in the folder PATH, as show-port-steps does, and refuses, naming every problem at once, unless each of its kinds is placed in a member of ID or left out with a reason, never both, and each path not covered is in the project and not its root.",
+          "refuses": ["invalid_source", "unreadable_file", "not_a_file", "unparseable_json", "invalid_package", "newer_package_format", "invalid_answer"], "refuses_like": ["read-map"] },
+        { "id": "write-source", "actor": "cli",
+          "does": "Writes the entry under the package's id in the map's sources, in place of any it had, and leaves the map's version, and so every assessment, as it was. Prints the bytes each kind's members' text holds in files every session loads, text there before the port included, beside its publisher's where the package gives them, naming any member it could not count." },
+        { "id": "say-what-was-not-covered", "actor": "agent",
+          "does": "Name anything still unnamed by giving the whole add-source again, tell the user what the port did not cover, and commit the map.",
+          "cannot_check": "whether every place was found." }
       ]
     },
     {
@@ -493,8 +521,8 @@
       ]
     },
     {
-      "name": "start-audit", "usage": "start-audit ID [ID ...] [--member MEMBER ... | --open-findings] [--as template [--part members/ID ...] | --as request | --as read-to-judge | --instruction FIELD | --part PART ... [--logged-requests WINDOW]]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part", "logged-requests"],
-      "summary": "Ask for an assessment of every member and the set.",
+      "name": "start-audit", "usage": "start-audit ID [ID ...] [[--member MEMBER]... | --open-findings] [--as template [--part members/ID]... | --as request | --as read-to-judge | --instruction FIELD | [--part PART]... [--logged-requests WINDOW]]", "group": "write-audit-record", "options": ["member", "write-ups", "open-findings", "as", "instruction", "part", "logged-requests"],
+      "summary": "Ask to assess ID's members.",
       "help": "learn-what-a-command-does/start-audit",
       "steps": [
         { "id": "snapshot-members", "actor": "cli",
@@ -524,8 +552,8 @@
       ]
     },
     {
-      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|- [--raise-format|--keep-format]", "group": "write-audit-record", "options": ["file", "raise-format", "keep-format", "short"], "requires": ["file"],
-      "summary": "Give the answer a request asked for.",
+      "name": "submit-answer", "usage": "submit-answer [REQUEST_ID] --file FILE|- [--raise-format|--keep-format] [--short]", "group": "write-audit-record", "options": ["file", "raise-format", "keep-format", "short"], "requires": ["file"],
+      "summary": "Answer a request.",
       "help": "learn-what-a-command-does/submit-answer",
       "steps": [
         { "id": "match-request", "actor": "cli",

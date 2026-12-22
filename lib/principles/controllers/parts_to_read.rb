@@ -6,6 +6,7 @@ require_relative "../models/evidence_lines_since"
 require_relative "../models/turn_position"
 require_relative "../models/loading_decision"
 require_relative "../models/other_principles"
+require_relative "../models/principle_sources"
 require_relative "../models/prior_decision_fields"
 require_relative "../models/recent_decision_commits"
 require_relative "../models/uncommitted_outside_the_map"
@@ -15,6 +16,7 @@ require_relative "../views/open_findings_elsewhere_result"
 require_relative "../views/other_principles_unjudged_result"
 require_relative "../views/outside_the_map_result"
 require_relative "../views/package_since_last_audit_result"
+require_relative "../views/ported_packages_result"
 require_relative "../views/prior_findings_result"
 require_relative "../views/fixed_at_last_and_earlier_audits_result"
 require_relative "../views/commits_under_the_principle"
@@ -34,7 +36,7 @@ module Principles
                   Views::FixedAtLastAndEarlierAuditsResult::EARLIER_PART,
                   Views::OpenFindingsElsewhereResult::PART, Views::LoadsToCheckResult::PART,
                   Views::PackageSinceLastAuditResult::PART, Views::AlwaysLoadedBytesResult::PART,
-                  Views::OtherPrinciplesUnjudgedResult::PART,
+                  Views::OtherPrinciplesUnjudgedResult::PART, Views::PortedPackagesResult::PART,
                   Views::CommitsUnderThePrinciple::PART].freeze #: Array[String]
 
       # audit is the audit asked of the principle's map, listing the members its request lists and audited_files the
@@ -49,14 +51,13 @@ module Principles
         @audited_files = audited_files
       end
 
-      # What the agent reads beside the members, in order: the files outside the map that differ from the
-      # base commit, which a check and the answer's evidence read as they are now; the prior findings;
-      # the findings other principles leave open on members sharing these lines; and the members to
-      # check against the activation; each when it lists any; on the meta-principle's audit, the release
-      # since its last audit, the other principles with members no audit has judged and the bytes every session
-      # loads; and what the logged requests show of the members, unless scanned is false, for a read that prints none
-      # of it; in git, first, the commits that changed the map or a member's file since the last full audit, to find
-      # a recent decision in.
+      # What the agent reads beside the members, in order: the files outside the map that differ from the base commit,
+      # which a check and the answer's evidence read as they are now; the prior findings; the findings other principles
+      # leave open on members sharing these lines; what each port of the principle left out; and the members to check
+      # against the activation; each when it lists any; on the meta-principle's audit, the release since its last audit,
+      # the other principles with members no audit has judged and the bytes every session loads; and what the logged
+      # requests show of the members, unless scanned is false, for a read that prints none of it; in git, first, the
+      # commits that changed the map or a member's file since the last full audit, to find a recent decision in.
       # window is the logged requests the agent chose that part reads, or that it chose none yet.
       #: (Models::PriorFindings, Hash[String, untyped]?, scanned: bool, window: Models::LoggedRequestsWindow)
       #|   -> Array[Views::RequestPart]
@@ -64,7 +65,7 @@ module Principles
         map = @audit.map
         [recent_decision_commits(prior), outside_the_map, prior_findings_part(prior), fixed_at_last_and_earlier_audits,
          Views::OpenFindingsElsewhereResult.new(@listing.open_findings_elsewhere).part,
-         loads_part(loads), package_since_last_audit(map),
+         ported_packages(map), loads_part(loads), package_since_last_audit(map),
          other_principles_unjudged(map), always_loaded_bytes(map, prior), logged_requests_part(scanned, window)].compact
       end
 
@@ -76,6 +77,9 @@ module Principles
       def logged_requests_part(scanned, window)
         handed(LoggedRequestsPart, audit: @audit, listing: @listing).part(scanned:, window:)
       end
+
+      #: (Models::Principle) -> Views::RequestPart?
+      def ported_packages(map) = Views::PortedPackagesResult.new(Models::PrincipleSources.new(map).left_out).part
 
       # The part listing the members to check against the activation, each decision's template printing the
       # placeholders an answer leaves as printed to give none; nil when none is listed.

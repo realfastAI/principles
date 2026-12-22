@@ -4,6 +4,7 @@
 require_relative "command"
 require_relative "../models/member_state"
 require_relative "../models/meta_principle"
+require_relative "../models/principle_sources"
 require_relative "../views/principle_read_result"
 require_relative "one_member_shown"
 
@@ -61,7 +62,8 @@ module Principles
       def members(id, loads:)
         principle = @principles.find(id)
         audit = @audit_records.find(id)
-        shown = principle_shown(principle, audit, loads: loads)
+        sources = Models::PrincipleSources.new(principle).to_h
+        shown = principle_shown(principle, audit, loads: loads).merge(sources.empty? ? {} : { "sources" => sources })
         return shown unless audit
 
         shown.merge("last_audit" => audit.last_audit(map_version: principle.version))

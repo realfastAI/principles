@@ -80,6 +80,15 @@ module Principles
         absolute.start_with?("#{@root}/") && File.directory?(absolute)
       end
 
+      # path as it is inside the project, when it names a file or folder there; nil for any other, the root included.
+      #: (String) -> String?
+      def held(path)
+        relative = path.start_with?("/") ? path_in_project(path) : path
+        return unless relative && (file?(relative) || folder?(relative))
+
+        File.expand_path(relative, @root).delete_prefix("#{@root}/")
+      end
+
       # Existing root names, with their actual spellings on this filesystem.
       #: () -> Array[String]?
       def root_entries

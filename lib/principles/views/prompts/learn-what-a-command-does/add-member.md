@@ -65,12 +65,13 @@ least two thirds of `members_in_either`. Either asks whether each should hold on
 When the new member shares a line with members already mapped, `added` names them, since one edit there shows as a
 change to each: `overlaps` lists those in this principle, and `mapped_elsewhere` those in other principles, each with
 its principle, its id, its role there and its `first_line` and `last_line`, a linked file's under the path it was mapped
-by. Check that your role fits beside theirs. When `mapped_elsewhere` has any, the question opens by naming those
-principles: if this one restates one of them, map its other places there and remove it; if not, say in each description
-how they differ. A member spanning exactly the new member's lines is marked: in this principle by `same_lines_as`, in
-another by `"same_lines": true`. Equal lines may still differ within a line, so for `same_lines_as` decide whether they
-are one member mapped twice, and keep one, or two meant to share those lines, and say why in the role. A
-`mapped_elsewhere` entry holding all the new member's lines gives `"spans_these_lines": true`, and one lying within them
-`"within_these_lines": true`. An edit to the held text edits the holder; one outside the shared lines reaches only the
-holder. Where two share a first or last line, a passage can start or end partway through it, so the question asks you to
-check the text there, unless the holder is a whole file. Each field appears only when non-empty.
+by. Check that your role fits beside theirs. The member is added and the exit is 0, but where it and one in
+`mapped_elsewhere` are both passages, `status` is `added_decide_if_same_principle`, not `question`, and
+`already_mapped_by` gives each such principle its passages: if this one should not hold it too, `remove-member` it; else
+say in each description how they differ, or join two that as wholes say one thing. A whole file, new or mapped before,
+shares lines with every passage in it, so it is only in `mapped_elsewhere`. A member spanning exactly the new member's
+lines is marked: in this principle by `same_lines_as`, in another by `"same_lines": true`. Equal lines may still differ
+within a line, so for `same_lines_as` keep one if they are one member mapped twice, or say in the role why two share
+them. A `mapped_elsewhere` entry holding all the new member's lines gives `"spans_these_lines": true`, and one within
+them `"within_these_lines": true`. An edit to the held text edits the holder; one outside the shared lines reaches only
+the holder. The question says when to check the text on a first or last line two share. Empty fields are left out.

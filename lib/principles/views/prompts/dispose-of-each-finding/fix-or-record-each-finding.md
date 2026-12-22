@@ -16,8 +16,8 @@ null, as that check by name, where it goes and how it is verified. `list-open-fi
 finding's next move.
 If a fix settles only part of a finding, keep it fixed and give the rest as its `unfixed_part`, rather than deferring
 the whole finding:
-`{"id": NEW_ID, "problem": ..., "action": "deferred", "reason": ..., "recorded_at": ..., "waits_on": ...}`, or
-`"action": "accepted"`. The record keeps the finding fixed and raises that part as a new finding of the same members,
+`{"id": NEW_ID, "problem": ..., "action": "deferred", "reason": ..., "recorded_at": ..., "waits_on": ..., "check_to_add": ...}`,
+or `"action": "accepted"`. The record keeps the finding fixed and raises that part as a new finding of the same members,
 under an id no other finding has.
 If a fix rewrites the heading or the quoted text that locates a member, or the member's passage should be narrower
 or wider, move the member with `move-member`, then list the move in the answer as

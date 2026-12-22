@@ -5,7 +5,9 @@ require "time"
 
 require_relative "command"
 require_relative "../models/refusals_per_audit"
+require_relative "../views/counted_call"
 require_relative "../views/recurring_costs_result"
+require_relative "../views/refusals_per_audit_result"
 
 module Principles
   # Each runs one command: reads models, applies their rules and prints through a view.
@@ -19,14 +21,11 @@ module Principles
       def call(command, _id, options)
         naming_the_executable do
           unknown(command) unless command == "list-recurring-costs"
+          next refusals(options) if options["refusals_per_audit"]
           next pointer if options["short"]
 
-          since = (Time.iso8601(options["since"]) if options["since"])
-          counted = count(since:)
-          next refusals(counted, since) if options["refusals_per_audit"]
-
           shape = options["calls"]
-          shape ? calls(counted, shape) : listed(counted)
+          shape ? calls(count, shape) : listed(count)
         end
       end
 
@@ -44,9 +43,12 @@ module Principles
                                                 listing: invocation.without_project.in_project("list-recurring-costs"))
       end
 
-      # The costs the project's transcripts show in the window, read now, starting at since when the agent gave it.
-      #: (?since: Time?) -> Models::RecurringCosts::Counted
-      def count(since: nil) = @project.transcript_reading.recurring_costs.counted(now: Time.now, since:)
+      # The costs the project's transcripts show in the window, read now for up to budget seconds, starting at since
+      # when the agent gave it.
+      #: (?since: Time?, ?budget: Float) -> Models::RecurringCosts::Counted
+      def count(since: nil, budget: Models::RecurringCosts::BUDGET)
+        @project.transcript_reading.recurring_costs.counted(now: Time.now, since:, budget:)
+      end
 
       # The calls counted under one shape, handed to the view as plain values.
       #: (Models::RecurringCosts::Counted, String) -> Hash[String, untyped]
@@ -55,16 +57,25 @@ module Principles
         Views::RecurringCostsResult.new.calls(window: window(counted), shape:, calls:)
       end
 
-      # Every principles refusal the window held, handed to the view as plain values.
-      # since is the start the agent gave, if any, which the window names.
-      #: (Models::RecurringCosts::Counted, Time?) -> Hash[String, untyped]
-      def refusals(counted, since)
-        refusals = counted.refusals.map { |code, call| [*made(call), code] }
-        per_audit = Models::RefusalsPerAudit.new(refusals: refusals.size,
+      # Every principles refusal the window held, whole or in short as options ask. The window starts at the time
+      # --since gives, if any, which it then names.
+      #: (Hash[String, untyped]) -> (Hash[String, untyped] | Views::Lines)
+      def refusals(options)
+        since = (Time.iso8601(options["since"]) if options["since"])
+        counted = count(since:, budget: Models::RecurringCosts::REFUSALS_BUDGET)
+        result = refusals_per_audit(counted, window(counted, since:))
+        options["short"] ? result.in_short : result.to_h
+      end
+
+      # The refusals counted and the audits completed in window, handed to the view as plain values.
+      #: (Models::RecurringCosts::Counted, Views::RecurringCostsResult::Window) -> Views::RefusalsPerAuditResult
+      def refusals_per_audit(counted, window)
+        refusals = counted.refusals.map { |code, call| [made(call), code] }
+        per_audit = Models::RefusalsPerAudit.new(refusals: refusals.size, transcripts: counted.transcripts,
+                                                 all_read: counted.unread.empty?,
                                                  audits: @project.audit_records.completed_since(counted.since))
-        Views::RecurringCostsResult.new.refusals(window: window(counted, since:), refusals:, audits: per_audit.audits,
-                                                 per_audit: per_audit.ratio,
-                                                 known_from: Models::RefusalsPerAudit::KNOWN_FROM)
+        Views::RefusalsPerAuditResult.new(window:, refusals:, audits: per_audit.audits, per_audit: per_audit.rate,
+                                          known_from: Models::RefusalsPerAudit::KNOWN_FROM)
       end
 
       # What the window held, handed to the view as plain values.
@@ -74,9 +85,12 @@ module Principles
         Views::RecurringCostsResult.new.listed(window: window(counted), rows:)
       end
 
-      # A call as the view names it: its time, whether a subagent made it, its session and its program.
-      #: (Models::RecurringCost::Call) -> [Time, bool, String, String?]
-      def made(call) = [call.at, call.origin.subagent, call.origin.session, call.program]
+      # A call as the view names it.
+      #: (Models::RecurringCost::Call) -> Views::CountedCall
+      def made(call)
+        Views::CountedCall.new(at: call.at, subagent: call.origin.subagent, session: call.origin.session,
+                               program: call.program)
+      end
 
       # What the window held, as the view states it.
       #: (Models::RecurringCosts::Counted, ?since: Time?) -> Views::RecurringCostsResult::Window

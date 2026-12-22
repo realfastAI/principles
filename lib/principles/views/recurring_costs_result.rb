@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative "prompts"
+require_relative "counted_call"
 require_relative "problem_lines"
 
 module Principles
@@ -43,7 +44,7 @@ module Principles
           left = @unread.map { UNREAD.fetch(it) }.join(" and ")
           read = left.empty? ? "all read" : "#{left} left unread at the time budget"
           calls, by_subagents = @tool_calls
-          span = @since ? "since #{@since.utc.strftime("%m-%d %H:%M UTC")}" : "#{@days} days"
+          span = @since ? "since #{@since.utc.strftime(CountedCall::MINUTE)}" : "#{@days} days"
           "#{span}: #{RecurringCostsResult.of(@transcripts, "transcript")}, " \
             "#{RecurringCostsResult.of(calls, "tool call")}, #{by_subagents} of them by subagents, #{read}"
         end
@@ -65,29 +66,13 @@ module Principles
           "wrote" => [] }
       end
 
-      # The calls counted under one shape, the oldest first, each by its time, whether a subagent made it, its session
-      # and the program it ran, or none for the person's own.
-      #: (window: Window, shape: String, calls: Array[[Time, bool, String, String?]]) -> Hash[String, untyped]
+      # The calls counted under one shape, the oldest first.
+      #: (window: Window, shape: String, calls: Array[CountedCall]) -> Hash[String, untyped]
       def calls(window:, shape:, calls:)
         { "status" => "recurring_cost_calls_listed",
           "window" => window.line,
           "shape" => shape,
-          "calls" => calls.map { call(*it) },
-          "wrote" => [] }
-      end
-
-      # Every principles refusal in the window, the oldest first, each as calls names a call, then its code, how many
-      # there were, how many audits completed in the window, and the refusals per audit, or nil while fewer than
-      # known_from completed.
-      #: (window: Window, refusals: Array[[Time, bool, String, String?, String]], audits: Integer,
-      #|  per_audit: Float?, known_from: Integer) -> Hash[String, untyped]
-      def refusals(window:, refusals:, audits:, per_audit:, known_from:)
-        { "status" => "refusals_per_audit_listed",
-          "window" => window.line,
-          "refusals" => refusals.map { refusal(*it) },
-          "refusal_count" => refusals.size,
-          "audits_completed" => audits,
-          "refusals_per_audit" => per_audit || "not known: under #{known_from} audits completed in the window",
+          "calls" => calls.map(&:line),
           "wrote" => [] }
       end
 
@@ -108,18 +93,6 @@ module Principles
 
       private
 
-      #: (Time, bool, String, String?) -> String
-      def call(at, subagent, session, program)
-        "#{minute(at)}, #{subagent ? "subagent" : "main session"}, session #{session}: " \
-          "#{program || "the person's own, no command"}"
-      end
-
-      #: (Time, bool, String, String?, String) -> String
-      def refusal(at, subagent, session, program, code) = "#{call(at, subagent, session, program)}, code #{code}"
-
-      #: (Time) -> String
-      def minute(at) = at.utc.strftime("%m-%d %H:%M UTC")
-
       #: (Integer, String) -> String
       def of(count, thing) = RecurringCostsResult.of(count, thing)
 
@@ -129,7 +102,7 @@ module Principles
         made = programs.first(PROGRAMS).map { |program, times| "#{program} #{times}" }.join(", ")
         from = made.empty? ? "" : ", from #{made}"
         "#{count} in #{days} days (#{count - subagents} main session, #{subagents} subagents), " \
-          "latest #{minute(latest)}: #{shape}#{from}"
+          "latest #{latest.utc.strftime(CountedCall::MINUTE)}: #{shape}#{from}"
       end
     end
   end

@@ -22,6 +22,7 @@ require_relative "controllers/members_in_logged_requests"
 require_relative "controllers/context_budget"
 require_relative "controllers/carrier_practices"
 require_relative "controllers/principle_id_change"
+require_relative "controllers/porting"
 require_relative "controllers/recurring_costs"
 require_relative "controllers/transcript_reading_switch"
 
@@ -67,6 +68,7 @@ module Principles
       "change-description" => Route.new(Controllers::Mapping, %w[id]),
       "change-activation" => Route.new(Controllers::Mapping, %w[id]),
       "change-principle-id" => Route.new(Controllers::PrincipleIdChange, %w[id new_id]),
+      "add-source" => Route.new(Controllers::Porting, %w[id path]),
       "add-member" => Route.new(Controllers::MemberEntries, %w[id path]),
       "move-member" => Route.new(Controllers::MemberEntries, %w[id member]),
       "change-member-role" => Route.new(Controllers::MemberEntries, %w[id member]),
@@ -90,6 +92,7 @@ module Principles
       "list-recurring-costs" => Route.new(Controllers::RecurringCosts, []),
       "turn-on-transcript-reading" => Route.new(Controllers::TranscriptReadingSwitch, []),
       "turn-off-transcript-reading" => Route.new(Controllers::TranscriptReadingSwitch, []),
+      "show-port-steps" => Route.new(Controllers::Porting, %w[path]),
       "show-carrier-practices" => Route.new(Controllers::CarrierPractices, %w[kind]),
       "report-at-session-start" => Route.new(Controllers::SessionStartReport, [], reads_hook_input: true),
       "report-after-commit" => Route.new(Controllers::AfterCommitReport, [], reads_hook_input: true),

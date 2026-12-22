@@ -24,13 +24,16 @@ module Principles
       # What an edit to one of them reaches when it lies within this member's lines.
       WITHIN = "Every edit to the text of each marked within_these_lines is an edit to this member's too. " #: String
 
-      # text_check says whether a member holding another's lines is not a whole file, so the text needs checking.
+      # already_mapped_by gives, by principle, the ids of those in other maps that share lines with it as one passage
+      # with another; text_check says whether a member holding another's lines is not a whole file, so the text needs
+      # checking.
       #: (?overlaps: Array[String], ?same_lines_as: Array[String], ?mapped_elsewhere: Array[Hash[String, untyped]],
-      #|  ?text_check: bool) -> void
-      def initialize(overlaps: [], same_lines_as: [], mapped_elsewhere: [], text_check: false)
+      #|  ?already_mapped_by: Hash[String, Array[String]], ?text_check: bool) -> void
+      def initialize(overlaps: [], same_lines_as: [], mapped_elsewhere: [], already_mapped_by: {}, text_check: false)
         @overlaps = overlaps
         @same_lines_as = same_lines_as
         @mapped_elsewhere = mapped_elsewhere
+        @already_mapped_by = already_mapped_by
         @text_check = text_check
         freeze
       end
@@ -42,20 +45,30 @@ module Principles
           .reject { |_field, shared| shared.empty? }
       end
 
-      # The warning, naming each other principle mapping a passage these lines overlap, that principle_id may restate
-      # it: a near-duplicate principle forming, which usually maps an overlapping passage rather than the same lines,
-      # and which the same_lines sentence, about which member to keep, did not stop in use. None when no
-      # other principle maps any of these lines. It names principles, not members: mapped_elsewhere lists those, and a
-      # whole file overlaps every member mapped in it.
-      #: (String) -> String
-      def belongs_elsewhere(principle_id)
-        return "" if @mapped_elsewhere.empty?
+      # The status that says what to decide, and each other principle mapping a passage that shares these lines, with
+      # its members there; nil when none does. An agent adding several from a script reads the exit status, the status
+      # and the top-level keys, and missed what mapped_elsewhere said.
+      #: () -> Hash[String, untyped]?
+      def already_mapped
+        return if @already_mapped_by.empty?
 
-        names = @mapped_elsewhere.map { it.fetch("principle_id") }.uniq
+        { "status" => "added_decide_if_same_principle", "already_mapped_by" => @already_mapped_by }
+      end
+
+      # The warning, naming each other principle mapping a passage these lines overlap, which asks whether principle_id
+      # should hold this passage too, and gives take_back, the command that removes it there. Joining the principles
+      # comes last, since one shared passage says little of the rest. Without it a near-duplicate principle formed,
+      # which the same_lines sentence, about which member to keep, did not stop. None when no other
+      # principle maps such a passage. It names principles, not members: already_mapped_by lists those.
+      #: (String, take_back: String) -> String
+      def belongs_elsewhere(principle_id, take_back:)
+        return "" if @already_mapped_by.empty?
+
+        names = @already_mapped_by.keys
         holders = ProseList.new(names).to_s
-        "This passage overlaps #{names.one? ? "one #{holders} maps" : "ones #{holders} map"} (mapped_elsewhere): if " \
-          "#{principle_id} restates it, map #{principle_id}'s other places in #{holders} and remove #{principle_id}; " \
-          "if they differ, say how in each description. "
+        "This passage overlaps #{names.one? ? "one #{holders} maps" : "ones #{holders} map"} (mapped_elsewhere): " \
+          "should #{principle_id} hold it too?\nIf not, take it back: #{take_back}\nIf so, say in each description " \
+          "how they differ or, if as wholes they say one thing, join them. "
       end
 
       # The sentences the question carries for them, or none.

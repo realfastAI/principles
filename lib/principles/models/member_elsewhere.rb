@@ -20,6 +20,7 @@ module Principles
         @span = span
         @relation = relation_to(located) #: String?
         @text_check_needed = text_check_needed_against?(located) #: bool
+        @between_passages = !span.whole_file? && !located.whole_file? #: bool
         freeze
       end
 
@@ -27,6 +28,14 @@ module Principles
       # member: one holds the other's lines, and the one holding them is not a whole file.
       #: () -> bool
       def text_check_needed? = @text_check_needed
+
+      # Whether both it and the located member are passages, narrower than their file, so the lines they share may
+      # say one thing twice. A whole file shares lines with every passage in it, whatever each says.
+      #: () -> bool
+      def between_passages? = @between_passages
+
+      #: () -> String
+      def member_id = @member.id
 
       # The principle whose map holds it.
       #: String
@@ -48,7 +57,7 @@ module Principles
       # true when it has one.
       #: () -> Hash[String, untyped]
       def to_h
-        { "principle_id" => @principle_id, "member_id" => @member.id, "role" => @member.role,
+        { "principle_id" => @principle_id, "member_id" => member_id, "role" => @member.role,
           "first_line" => @span.first_line, "last_line" => @span.last_line, **(@relation ? { @relation => true } : {}) }
       end
 
